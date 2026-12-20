@@ -2073,3 +2073,106 @@ async fn isolated_fair_turns() -> Result<()> {
         .await?;
     result
 }
+
+/// Songs an import left without a cover, or on a compilation, get those of their album.
+async fn exercise_covers(pool: &PgPool, dir: &TestDir, ffmpeg: &Path, ffprobe: &Path) -> Result<()> {
+    use acquisition::covers::Looked;
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    let member = user(pool, "covers@example.invalid", "active").await?;
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await?;
+    let origin = format!("http://{}", listener.local_addr()?);
+    let row = |video: &str, album: &str, cover: &str| json!({
+        "source": "ytmusic", "kind": "song", "provider_id": video, "video_id": video, "audio_verified": true,
+        "music_video_type": "MUSIC_VIDEO_TYPE_ATV", "title": "Fixture Song", "artist": "Fixture Artist", "album": album,
+        "duration_seconds": 3, "artist_ids": ["UC0000000000000000000000"], "thumbnail_url": format!("https://covers.example/{cover}")
+    });
+    let page = json!({"has_more": false, "results": [row("covers_0001", "Fixture Album", "own"), row("covers_0009", "Real Album", "real")]}).to_string();
+    let down = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let off = down.clone();
+    tokio::spawn(async move {
+        while let Ok((mut socket, _)) = listener.accept().await {
+            let mut request = [0; 4096];
+            let _ = socket.read(&mut request).await;
+            let status = if off.load(std::sync::atomic::Ordering::SeqCst) { "503 Service Unavailable" } else { "200 OK" };
+            let _ = socket.write_all(format!("HTTP/1.1 {status}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{page}", page.len()).as_bytes()).await;
+        }
+    });
+    let worker = Worker::new(WorkerConfig {
+        lidarr: None,
+        songs: None,
+        acquired_root: dir.0.join("acquired"),
+        original_root: Some(dir.0.join("original")),
+        tools: AudioTools { ffmpeg: ffmpeg.to_owned(), ffprobe: ffprobe.to_owned() },
+        limits: AudioLimits {
+            max_input_bytes: 64 * 1024 * 1024,
+            max_pcm_bytes: 64 * 1024 * 1024,
+            max_probe_bytes: 256 * 1024,
+            max_stderr_bytes: 1024 * 1024,
+            max_duration: Duration::from_secs(60),
+            timeout: Duration::from_secs(30),
+        },
+        max_attempts: 1,
+        redis_url: None,
+        require_library_index: false,
+        catalog_url: Some(origin),
+        music_videos: false,
+    })?;
+    let import: String = sqlx::query_scalar("INSERT INTO spotify_imports(user_id,status,created_at) VALUES($1::uuid,'done',now()-interval '1 hour') RETURNING id::text")
+        .bind(&member).fetch_one(pool).await?;
+    let list: String = sqlx::query_scalar("INSERT INTO spotify_import_sources(import_id,kind,provider_id,title) VALUES($1::uuid,'playlist','list','List') RETURNING id::text")
+        .bind(&import).fetch_one(pool).await?;
+    let song = |video: &'static str, wanted: Option<&'static str>, cover: Option<&'static str>, place: i32| {
+        let (member, import, list) = (member.clone(), import.clone(), list.clone());
+        async move {
+            let id = youtube_track(pool, &member, video, true).await?;
+            sqlx::query("UPDATE tracks SET stage='ready',file_path='/nowhere/'||id||'.opus',artwork_url=$2 WHERE id=$1::uuid").bind(&id).bind(cover).execute(pool).await?;
+            if let Some(album) = wanted {
+                sqlx::query("INSERT INTO spotify_import_items(import_id,source_id,position,kind,title,artists,album,duration_ms,status,track_id)
+                     VALUES($1::uuid,$2::uuid,$3,'song','Fixture Song','[\"Fixture Artist\"]',$4,3000,'imported',$5::uuid)")
+                    .bind(import).bind(list).bind(place).bind(album).bind(&id).execute(pool).await?;
+            }
+            Ok::<_, anyhow::Error>(id)
+        }
+    };
+    let seen = |id: String| async move {
+        Ok::<(Option<String>, Option<String>, Option<String>, bool), anyhow::Error>(sqlx::query_as(
+            "SELECT t.album,t.artwork_url,j.source_snapshot->>'album',t.cover_checked_at IS NOT NULL FROM tracks t JOIN acquisition_jobs j ON j.track_id=t.id WHERE t.id=$1::uuid",
+        ).bind(id).fetch_one(pool).await?)
+    };
+    let s = |text: &str| Some(text.to_owned());
+    // Nothing was said about a song whose cover couldn't be asked for.
+    let plain = song("covers_0001", None, None, 0).await?;
+    down.store(true, std::sync::atomic::Ordering::SeqCst);
+    ensure!(worker.cover_one(pool).await? == Looked::Unavailable);
+    ensure!(seen(plain.clone()).await? == (s("Fixture Album"), None, s("Fixture Album"), false));
+    down.store(false, std::sync::atomic::Ordering::SeqCst);
+    ensure!(worker.cover_one(pool).await? == Looked::Asked);
+    ensure!(seen(plain).await? == (s("Fixture Album"), s("https://covers.example/own"), s("Fixture Album"), true));
+    // The album the import named, with its cover, replaces the compilation's.
+    let moved = song("covers_0002", Some("Real Album"), Some("https://covers.example/hits"), 1).await?;
+    ensure!(worker.cover_one(pool).await? == Looked::Asked);
+    ensure!(seen(moved).await? == (s("Real Album"), s("https://covers.example/real"), s("Real Album"), true));
+    // One the catalog doesn't have leaves the song as it is, and so does another edition of the same album.
+    for (video, wanted, place, looked) in [("covers_0003", "Nowhere", 2, Looked::Asked), ("covers_0004", "Fixture Album (Deluxe)", 3, Looked::Known)] {
+        let id = song(video, Some(wanted), Some("https://covers.example/mine"), place).await?;
+        ensure!(worker.cover_one(pool).await? == looked, "{video}");
+        ensure!(seen(id).await? == (s("Fixture Album"), s("https://covers.example/mine"), s("Fixture Album"), true), "{video}");
+    }
+    ensure!(worker.cover_one(pool).await? == Looked::Nothing);
+    Ok(())
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+#[ignore = "requires task-owned local PostgreSQL and trusted fixture audio tools"]
+async fn isolated_covers() -> Result<()> {
+    let ffmpeg = tool("ACQUISITION_TEST_FFMPEG")?;
+    let ffprobe = tool("ACQUISITION_TEST_FFPROBE")?;
+    let dir = TestDir::new()?;
+    let (admin, pool, db) = isolated_database().await?;
+    let result = exercise_covers(&pool, &dir, &ffmpeg, &ffprobe).await;
+    pool.close().await;
+    let drop_result = sqlx::query(&format!("DROP DATABASE \"{db}\" WITH (FORCE)")).execute(&admin).await;
+    admin.close().await;
+    drop_result?;
+    result
+}

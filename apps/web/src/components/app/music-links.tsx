@@ -1,28 +1,9 @@
 import React from "react";
 import Link from "@/browser/link";
-import { albumPlayerId, artistPlayerId, type PlayerItem } from "@/lib/player-protocol";
+import { albumPlayerId, artistPlayerId, splitArtists, type PlayerItem } from "@/lib/player-protocol";
 import { ExplicitMark } from "@/components/ui/primitives";
 
-const joined = /,\s+|\s+&\s+|\s+(?:feat\.?|ft\.?|featuring|with)\s+/i;
-const listJoined = /,\s+|\s+(?:feat\.?|ft\.?|featuring)\s+/i;
-
-/**
- * Splits a credit line like "A, B & C" into artists. When catalog ids are known the split is trusted only if the counts
- * match (so "Simon & Garfunkel" stays whole); otherwise only list separators split, and "Tyler, The Creator" is kept together.
- */
-export function splitArtists(artist: string, ids: readonly string[] = []): string[] {
-  const whole = artist.trim();
-  if (!whole) return [];
-  const parts = whole.split(joined).map((part) => part.trim()).filter(Boolean);
-  if (ids.length > 1 && parts.length === ids.length) return parts;
-  if (ids.length > 0) return [whole];
-  const merged: string[] = [];
-  for (const part of whole.split(listJoined).map((value) => value.trim()).filter(Boolean)) {
-    if (merged.length && /^the\s/i.test(part)) merged[merged.length - 1] += `, ${part}`;
-    else merged.push(part);
-  }
-  return merged.length ? merged : [whole];
-}
+export { splitArtists };
 
 /** One link per credited artist, like Spotify, so a song with several artists lets you pick whose page to open. */
 export function ArtistLinks({ artist, artistIds = [], hrefFor }: { artist: string; artistIds?: readonly string[]; hrefFor: (name: string, id?: string) => string }) {

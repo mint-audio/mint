@@ -14,7 +14,7 @@ What both apps share about search (filters, recent picks, lyric lines, credits) 
 - **Imported by:** [`analysis`](analysis.md), [`collections`](collections.md), [`mix`](mix.md), [`mobile`](mobile.md), [`playback`](playback.md), [`providers`](providers.md), [`web-shell`](web-shell.md)
 - **Live detail:** `npm run agents -- map library` (exports, line counts, cross-domain import edges).
 
-### Owned files (87)
+### Owned files (88)
 
 - `apps/web/src/browser/` `artist-follows.test.ts`, `artist-follows.ts`, `artist-page.test.tsx`, `artist-page.tsx`, `catalog-api.test.ts`, `catalog-api.ts`, `catalog-artist-menu.ts`, `catalog-pages.tsx`, `library-home.tsx`, `search-recents.ts`
 - `apps/web/src/components/` `artwork.tsx`
@@ -30,7 +30,7 @@ What both apps share about search (filters, recent picks, lyric lines, credits) 
 - `services/pipeline-rs/` `.gitignore`, `Cargo.lock`, `Cargo.toml`, `README.md`, `build.rs`
 - `services/pipeline-rs/scripts/` `generate-search-unassigned.mjs`, `generate-search-unicode.mjs`
 - `services/pipeline-rs/src/` `analysis_media.rs`, `analysis_worker.rs`, `catalog_priority.rs`, `db.rs`, `files.rs`, `lib.rs`, `main.rs`, `model.rs`, `playback_cleanup.rs`, `search_request.rs`, `search_unicode_data.rs`, `status.rs`, `storage.rs`, `video_credit.rs`
-- `services/pipeline-rs/src/acquisition/` `choose.rs`, `db.rs`, `download.rs`, `links.rs`, `media.rs`, `mod.rs`, `offers.rs`, `provider.rs`, `source.rs`, `suppliers.rs`, `tidy.rs`, `upgrade.rs`, `videos.rs`
+- `services/pipeline-rs/src/acquisition/` `choose.rs`, `covers.rs`, `db.rs`, `download.rs`, `links.rs`, `media.rs`, `mod.rs`, `offers.rs`, `provider.rs`, `source.rs`, `suppliers.rs`, `tidy.rs`, `upgrade.rs`, `videos.rs`
 - `services/pipeline-rs/tests/` `acquisition.rs`, `analysis_media.rs`, `analysis_worker.rs`, `end_to_end.rs`, `search_request_node_reference.mjs`
 - `services/pipeline-rs/tests/support/` `download_contract.rs`, `download_fixture.rs`
 

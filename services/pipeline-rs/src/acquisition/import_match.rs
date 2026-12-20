@@ -209,14 +209,18 @@ pub fn duration_similarity(spotify_ms: Option<i32>, seconds: Option<i64>) -> Opt
 
 pub fn album_bonus(spotify: Option<&str>, candidate: Option<&str>) -> f64 {
     let (Some(a), Some(b)) = (spotify, candidate) else { return 0.0 };
-    let (a, b) = (fold(a), fold(b));
-    if a.is_empty() || b.is_empty() {
+    if fold(a).is_empty() || fold(b).is_empty() {
         0.0
-    } else if a == b || core_title(&a) == core_title(&b) {
+    } else if core_title(a) == core_title(b) {
         0.1
     } else {
         0.0
     }
+}
+
+/// Whether two album names mean the same album; another edition of it counts too.
+pub fn same_album(a: Option<&str>, b: Option<&str>) -> bool {
+    album_bonus(a, b) > 0.0
 }
 
 pub struct Wanted<'a> {

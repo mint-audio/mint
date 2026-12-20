@@ -33,6 +33,7 @@ pub mod suppliers;
 mod media;
 mod provider;
 mod source;
+pub mod covers;
 mod tidy;
 mod upgrade;
 pub mod videos;
@@ -238,6 +239,7 @@ impl Worker {
             tokio::join!(
                 lanes,
                 self.upkeep(pool, halted.clone()),
+                self.covers(pool, halted.clone()),
                 self.videos(pool, halted.clone(), woken.clone()),
                 self.swaps(pool, halted.clone(), woken.clone())
             )

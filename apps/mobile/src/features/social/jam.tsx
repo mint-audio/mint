@@ -1,3 +1,4 @@
+import { libraryLinks } from "@mint/client/playback";
 import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { AppState } from "react-native";
 import { useQuiet } from "../../hooks/useQuiet";
@@ -24,6 +25,7 @@ export type Song = {
 export const asTrack = (song: Song): Track => ({
   id: song.trackId, title: song.title, artist: song.artist, album: song.album ?? undefined,
   thumb: song.artworkUrl ?? undefined, duration: (song.durationSec ?? 0) * 1000, explicit: song.explicit,
+  ...libraryLinks(song.artist, song.album),
 });
 
 export type Entry = Song & { entryId: number; addedBy: Member };

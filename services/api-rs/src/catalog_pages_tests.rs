@@ -473,6 +473,8 @@ async fn pages_are_annotated_with_library_state_and_links_are_exact() -> anyhow:
             == Ok(Some("MPREb_fixture01".into()))
     );
     ensure!(search_album_id(&origin, "Other", "Fixture Album").await == Ok(None));
+    ensure!(album_id_of(&origin, "Fixture Artist, A Guest", "Fixture Album").await == Ok(Some("MPREb_fixture01".into())));
+    ensure!(album_id_of(&origin, "Other, Fixture Artist", "Fixture Album").await == Ok(None));
     ensure!(search_album_id(&origin, "Fixture Artist", "Fixture").await == Ok(None));
     task.abort();
     pool.close().await;

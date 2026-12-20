@@ -9,9 +9,9 @@ Each domain is a bounded context an agent session can hold at once. Cards list o
 | [`desktop`](desktop.md) | The Electron program around the web build of the Expo listener: window, tray, media buttons, kept files, Discord, signed updates and the installer | 25 | — |
 | [`mobile`](mobile.md) | iOS and Android listening, mobile navigation, authenticated playback and offline storage | 256 | `api-contracts` `collections` `devices` `library` `mix` `playback` `providers` `realtime` `web-shell` `wrapped` |
 | [`api-contracts`](api-contracts.md) | Rust API routes, authorization, and browser request and response contracts | 210 | `collections` `mix` `playback` `providers` `wrapped` |
-| [`platform`](platform.md) | Mint server composition, fresh database bootstrap, and application statistics | 80 | — |
+| [`platform`](platform.md) | Mint server composition, fresh database bootstrap, and application statistics | 81 | — |
 | [`playback`](playback.md) | Browser transport, queues, audio delivery, DSP, DJ timing, and lyrics | 65 | `acquisition` `analysis` `api-contracts` `collections` `devices` `library` `mix` `providers` `realtime` `web-shell` |
-| [`library`](library.md) | Read-only media indexing, library browsing, and artwork | 87 | `api-contracts` `collections` `platform` `playback` `providers` `realtime` `web-shell` `wrapped` |
+| [`library`](library.md) | Read-only media indexing, library browsing, and artwork | 88 | `api-contracts` `collections` `platform` `playback` `providers` `realtime` `web-shell` `wrapped` |
 | [`collections`](collections.md) | Likes, playlists, shared collections, and discovery shelves | 44 | `acquisition` `analysis` `api-contracts` `library` `mix` `playback` `providers` `realtime` `web-shell` |
 | [`providers`](providers.md) | Spotify imports, external metadata, and chart browse | 45 | `api-contracts` `collections` `library` `playback` `realtime` `web-shell` |
 | [`acquisition`](acquisition.md) | Explicit member requests, matching, and Rust acquisition jobs | 10 | `api-contracts` `collections` `playback` `realtime` `web-shell` |

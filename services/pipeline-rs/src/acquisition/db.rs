@@ -249,7 +249,7 @@ async fn settle_pick_in(
     let other_version = version_flags(old_title) != version_flags(&source.title)
         || core_title(old_title) != core_title(&source.title);
     sqlx::query(
-        "update tracks set artwork_url=coalesce($2,artwork_url),
+        "update tracks set artwork_url=coalesce($2,artwork_url),cover_checked_at=now(),
            blocked_video_ids=case when $3 then array_remove(blocked_video_ids,$4) else blocked_video_ids end
          where id=$1::uuid",
     )
@@ -326,6 +326,8 @@ pub(crate) async fn repin(
         return Ok(false);
     }
     for source in sources {
+        // Only the audio changes: the song stays on its album, even when the other upload is on a compilation.
+        let source = &PinnedSong { album: claim.snapshot.album.clone().or_else(|| source.album.clone()), ..source.clone() };
         if !repin_in(&mut tx, &claim.snapshot.track_id, source).await? {
             continue;
         }
@@ -503,6 +505,9 @@ pub(crate) async fn upgrade(
     };
     let pick = pick.unwrap_or_default();
     let moved = source.video_id != old.source.video_id;
+    // Only a version somebody picked brings its own album along.
+    let album = if picked { None } else { old.source.album.clone() };
+    let source = &PinnedSong { album: album.or_else(|| source.album.clone()), ..source.clone() };
     if same != Some(true)
         || state != "complete"
         // Somebody may have picked yet another version meanwhile.

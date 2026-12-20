@@ -1,4 +1,5 @@
 // Every station and which ones are saved, shared by Home, the hub, the station page and the library.
+import { libraryLinks } from "@mint/client/playback";
 import { useEffect, useMemo, useSyncExternalStore } from "react";
 import { openedStation, stationContext, stationPath, stationsHere, stationsPath, type Station, type StationSong } from "@mint/client/stations";
 import { keep } from "../../hooks/useRequest";
@@ -52,6 +53,7 @@ export function stationSong(song: StationSong): Song {
   return {
     title: song.title, artist: song.artist, album: song.album ?? undefined, thumb: song.artworkUrl ?? undefined,
     duration: (song.durationSec ?? 0) * 1000, explicit: song.explicit, listed: song.library, videoId: song.videoId,
+    ...(song.library ? libraryLinks(song.artist, song.album) : {}),
     context: song.videoId && (song.importable || song.library) ? stationContext(song) : undefined,
   };
 }

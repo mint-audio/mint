@@ -171,6 +171,33 @@ function identity(value: string) {
 export const albumPlayerId = (artist: string, album: string) => `al_${identity(JSON.stringify([artist, album]))}`;
 export const artistPlayerId = (artist: string) => `ar_${identity(artist)}`;
 
+const joined = /,\s+|\s+&\s+|\s+(?:feat\.?|ft\.?|featuring|with)\s+/i;
+const listJoined = /,\s+|\s+(?:feat\.?|ft\.?|featuring)\s+/i;
+
+/**
+ * Splits a credit line like "A, B & C" into artists. When catalog ids are known the split is trusted only if the counts
+ * match (so "Simon & Garfunkel" stays whole); otherwise only list separators split, and "Tyler, The Creator" is kept together.
+ */
+export function splitArtists(artist: string, ids: readonly string[] = []): string[] {
+  const whole = artist.trim();
+  if (!whole) return [];
+  const parts = whole.split(joined).map((part) => part.trim()).filter(Boolean);
+  if (ids.length > 1 && parts.length === ids.length) return parts;
+  if (ids.length > 0) return [whole];
+  const merged: string[] = [];
+  for (const part of whole.split(listJoined).map((value) => value.trim()).filter(Boolean)) {
+    if (merged.length && /^the\s/i.test(part)) merged[merged.length - 1] += `, ${part}`;
+    else merged.push(part);
+  }
+  return merged.length ? merged : [whole];
+}
+
+/** Where a song of the library leads: the page of its first artist, and its album if it has one. */
+export const libraryLinks = (artist: string, album?: string | null) => ({
+  artistId: artist.trim() ? artistPlayerId(splitArtists(artist)[0] ?? artist) : undefined,
+  albumId: album ? albumPlayerId(artist, album) : undefined,
+});
+
 /** Decodes artist/album player ids back to names so catalog-only pages can show a title before anything is imported. */
 export function collectionIdentity(id: string): { artist: string; album?: string } | null {
   const match = /^(ar|al)_([A-Za-z0-9_-]{1,8000})$/.exec(id);

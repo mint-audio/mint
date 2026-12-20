@@ -19,6 +19,7 @@ import { SongVersionsSheet, useVersionsOffered } from "./versions";
 import { FeatureActions, FeatureOpenings } from "../features/plugins/actions";
 import { shareSong } from "./share";
 import { colors } from "./theme";
+import { artistPlayerId, splitArtists } from "@mint/client/playback";
 import { Sheet, SheetRow, sheetStyles, useSheet } from "./sheets";
 
 export function Actions({ screen, track, add, remove, from, close }: {
@@ -29,6 +30,10 @@ export function Actions({ screen, track, add, remove, from, close }: {
   const radio = useRadio(screen);
   // A saved song that is linked belongs to the artist of the song that describes it.
   const described = useDescribedArtist(client, add ? null : track.id), artistId = described ?? track.artistId;
+  const credited = splitArtists(track.artist);
+  // Everyone on a song of the library has a page of their own.
+  const artists = artistId?.startsWith("ar_") && credited.length > 1 ? credited.slice(0, 5).map(name => ({ id: artistPlayerId(name), name, label: `Go to ${name}` }))
+    : artistId ? [{ id: artistId, name: track.artist, label: "Go to artist" }] : [];
   const saved = screen.downloads.some(t => t.id === track.id);
   const liked = screen.liked.has(track.id);
   const blocks = client.read<Blocks>("get:/api/music/preferences") ?? {};
@@ -81,7 +86,7 @@ export function Actions({ screen, track, add, remove, from, close }: {
           {!add && row(Radio, "Start radio", () => radio(described ? { artist: described } : { track }))}
           {!add && !screen.offline && <FeatureOpenings kind="song" id={track.id} title={track.title} close={close} />}
           {track.albumId && row(Disc3, "Go to album", () => go({ kind: "album", id: track.albumId, title: track.album }))}
-          {artistId && row(UserRound, "Go to artist", () => go({ kind: "artist", id: artistId, title: track.artist }))}
+          {artists.map(({ id, name, label }) => <React.Fragment key={id}>{row(UserRound, label, () => go({ kind: "artist", id, title: name }))}</React.Fragment>)}
           {row(Share, "Share", () => shareSong(screen, track, screen.route.kind === "album" ? screen.route.id : undefined))}
           {versions && row(Layers, "Versions", () => open(done => <SongVersionsSheet screen={screen} close={done}
             song={add ? () => add.id() : track.id} album={track.albumId ? albumRef(track.albumId) : null} />))}

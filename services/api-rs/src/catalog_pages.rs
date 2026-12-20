@@ -1726,6 +1726,16 @@ pub(super) async fn search_artist_id(origin: &url::Url, name: &str) -> Result<Op
         .map(|row| row.provider_id))
 }
 
+/// The album of a song. A song with guests names them too, but the album is the first one's.
+async fn album_id_of(origin: &url::Url, artist: &str, album: &str) -> Result<Option<String>, ()> {
+    let found = search_album_id(origin, artist, album).await?;
+    let lead = artist.split([',', '&']).next().unwrap_or_default().trim();
+    if found.is_some() || lead.is_empty() || lead == artist.trim() {
+        return Ok(found);
+    }
+    search_album_id(origin, lead, album).await
+}
+
 pub(super) async fn search_album_id(
     origin: &url::Url,
     artist: &str,
@@ -1853,7 +1863,7 @@ pub(super) async fn album_link(
         async {
             timeout(
                 Duration::from_secs(12),
-                search_album_id(origin, &artist, &album),
+                album_id_of(origin, &artist, &album),
             )
             .await
             .map_err(|_| ())?

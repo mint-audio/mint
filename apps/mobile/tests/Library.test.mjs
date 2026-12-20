@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { collectionIdentity } from "@mint/client/playback";
 import { addSongs, loadPage, loadPages, mergePages } from "../src/features/library/data.ts";
 
 const song = { id: "song", title: "Echo", artist: "Sol", stage: "ready", durationSec: 123, artworkUrl: "/api/artwork/song" };
@@ -69,4 +70,14 @@ test("adding a song uses the newest revision, retries one conflict and never a l
   failures = [new Error("timeout")];
   await assert.rejects(addSongs(client, "list", ["song"]), /timeout/);
   assert.equal(sent.length, 1);
+});
+
+test("songs of playlists and likes lead to their artist and album", async () => {
+  const load = async track => (await loadPage({ request: async () => ({ tracks: [track], nextPage: null }) }, "/api/music/likes", 0)).rows[0].track;
+  const guests = await load({ ...song, artist: "Sol, Luna & Mar", album: "Tides" });
+  assert.deepEqual(collectionIdentity(guests.artistId), { artist: "Sol" });
+  assert.deepEqual(collectionIdentity(guests.albumId), { artist: "Sol, Luna & Mar", album: "Tides" });
+  const single = await load({ ...song, album: null });
+  assert.ok(single.artistId);
+  assert.equal(single.albumId, undefined);
 });

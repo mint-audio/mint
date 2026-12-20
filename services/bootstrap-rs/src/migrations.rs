@@ -293,4 +293,10 @@ const MIGRATIONS: &[Migration] = &[
         checksum: "363d3cb1e1de4b7bf86e170e703710fff88f32b868931f48c12c05eb312be4b4",
         sql: include_str!("../migrations/0048_plugin_features.sql"),
     },
+    Migration {
+        version: 49,
+        name: "0049_covers",
+        checksum: "274c52e0aa55c695871d2f49d22525d34aaa819f381b50dc0a5285a265df136b",
+        sql: include_str!("../migrations/0049_covers.sql"),
+    },
 ];

@@ -1,4 +1,5 @@
 import type { PlaylistRole, PlaylistShare } from "@mint/client/playlists";
+import { libraryLinks } from "@mint/client/playback";
 import type { SmartRules } from "@mint/client/smart-playlists";
 import type { Client, Track } from "../../types";
 import { savedAnswer } from "../../hooks/useRequest.ts";
@@ -51,7 +52,7 @@ export function row(song: Song, key = song.id, event?: Play): Row {
   return {
     key, event, playable: stage === "ready" || stage === "analyzing",
     track: { id, artist, title, album: album ?? undefined, thumb: artworkUrl,
-      duration: durationSec == null ? undefined : durationSec * 1000, explicit },
+      duration: durationSec == null ? undefined : durationSec * 1000, explicit, ...libraryLinks(artist, album) },
   };
 }
 

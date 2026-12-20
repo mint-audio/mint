@@ -105,6 +105,18 @@ fn valid_metadata(item: &ImportMetadata) -> bool {
 /// An eligible catalog row: whether it is marked explicit, how well it matches, and its evidence.
 type Match = (bool, f64, PinnedSong, Option<String>);
 
+/// How far the length may differ when a row is taken for its album.
+const ALBUM_SONG_LENGTH: u32 = 5;
+
+/// Whether `source` is the song on the very album that was asked for. The same song is often on
+/// compilations too, with another name and cover.
+fn on_album(item: &ImportMetadata, source: &PinnedSong) -> bool {
+    import_match::same_album(item.album.as_deref(), source.album.as_deref())
+        && import_match::core_title(&item.title) == import_match::core_title(&source.title)
+        && import_match::artist_similarity(&item.artists, &source.artist) >= 1.0
+        && item.duration_ms.is_none_or(|ms| (ms / 1000).abs_diff(source.duration) <= ALBUM_SONG_LENGTH)
+}
+
 /// Whether a catalog row is marked explicit, its evidence and its cover, if Mint may use it at all.
 fn eligible(row: &Value) -> Option<(bool, PinnedSong, Option<String>)> {
     if row.get("source").and_then(Value::as_str) != Some("ytmusic")
@@ -163,7 +175,9 @@ fn matches(item: &ImportMetadata, page: &Value) -> Vec<Match> {
         })
         .collect();
     // Stable, so equally good rows keep the catalog's own order.
-    found.sort_by(|a, b| b.0.cmp(&a.0).then(b.1.total_cmp(&a.1)));
+    found.sort_by(|a, b| {
+        b.0.cmp(&a.0).then(on_album(item, &b.2).cmp(&on_album(item, &a.2))).then(b.1.total_cmp(&a.1))
+    });
     found
 }
 
@@ -459,6 +473,84 @@ fn catalog(origin: Option<&str>) -> Option<(reqwest::Client, Url)> {
     Some((client, url))
 }
 
+fn album_query(item: &ImportMetadata) -> Option<String> {
+    let query = format!("{} {} {}", item.artists.first()?, import_match::core_title(&item.title), item.album.as_deref()?);
+    (query.len() <= 256).then_some(query)
+}
+
+/// Asks once more with the album's name when `found` is the song on another album.
+async fn from_album(
+    client: &reqwest::Client,
+    url: &Url,
+    item: &ImportMetadata,
+    found: &VerifiedImport,
+    clean: bool,
+) -> Option<VerifiedImport> {
+    let Source::Catalog(source) = &found.source else { return None };
+    if on_album(item, source) {
+        return None;
+    }
+    let page = search_page(client, url, &album_query(item)?, "song").await.ok()??;
+    select(item, &page, clean)
+        .filter(|other| other.explicit >= found.explicit)
+        .filter(|other| matches!(&other.source, Source::Catalog(source) if on_album(item, source)))
+}
+
+/// A cover for a saved song, and the album it belongs to.
+pub(super) struct Cover {
+    pub album: Option<String>,
+    pub artwork: String,
+}
+
+/// The cover of `source` in the catalog. With `wanted`, what an import asked for, the album it named is
+/// preferred over the one the song was found on. An error when the catalog can't say.
+pub(super) async fn cover(
+    origin: &str,
+    source: &PinnedSong,
+    wanted: Option<&ImportMetadata>,
+) -> Result<Option<Cover>, ()> {
+    let (client, url) = catalog(Some(origin)).ok_or(())?;
+    let item = recording(source);
+    let mut own = None;
+    let asked = wanted.and_then(album_query).into_iter().chain(album_query(&item)).chain(queries(&item).into_iter().take(1));
+    let mut seen = std::collections::HashSet::new();
+    for query in asked.filter(|query| seen.insert(query.clone())).collect::<Vec<_>>() {
+        let Some(page) = search_page(&client, &url, &query, "song").await? else { continue };
+        if let Some(cover) = wanted.and_then(|wanted| album_cover(wanted, &page)) {
+            return Ok(Some(cover));
+        }
+        own = own.or_else(|| own_cover(&item, source, &page));
+        // Without another album to look for, the first cover will do.
+        if own.is_some() && wanted.is_none() {
+            break;
+        }
+    }
+    Ok(own)
+}
+
+fn album_cover(wanted: &ImportMetadata, page: &Value) -> Option<Cover> {
+    matches(wanted, page)
+        .into_iter()
+        .find(|(_, _, found, artwork)| artwork.is_some() && on_album(wanted, found))
+        .and_then(|(_, _, found, artwork)| Some(Cover { album: found.album, artwork: artwork? }))
+}
+
+fn own_cover(item: &ImportMetadata, source: &PinnedSong, page: &Value) -> Option<Cover> {
+    let rows: Vec<_> = page["results"].as_array()?.iter().filter_map(eligible).collect();
+    rows.iter()
+        .find(|(_, found, artwork)| artwork.is_some() && found.video_id == source.video_id)
+        .or_else(|| {
+            // Any song of the album wears the same cover.
+            rows.iter().find(|(_, found, artwork)| {
+                artwork.is_some()
+                    && found.album.is_some()
+                    && found.album == source.album
+                    && import_match::artist_similarity(&item.artists, &found.artist) >= 1.0
+            })
+        })
+        .and_then(|(_, _, artwork)| Some(Cover { album: source.album.clone(), artwork: artwork.clone()? }))
+}
+
 /// Search the configured catalog only. Metadata supplied by an import is not source evidence.
 /// `clean` is for members who only get clean songs.
 pub async fn resolve_import(origin: Option<&str>, item: &ImportMetadata, clean: bool) -> ImportResolution {
@@ -476,7 +568,8 @@ pub async fn resolve_import(origin: Option<&str>, item: &ImportMetadata, clean: 
             Ok(Some(page)) => {
                 any = true;
                 if let Some(verified) = select(item, &page, clean) {
-                    return ImportResolution::Resolved(Box::new(verified));
+                    let better = from_album(&client, &url, item, &verified, clean).await;
+                    return ImportResolution::Resolved(Box::new(better.unwrap_or(verified)));
                 }
             }
         }
@@ -647,7 +740,6 @@ pub async fn admit_import_in(
         let ready = matches!(stage.as_str(), "ready" | "analyzing");
         let consistent = row.try_get::<String, _>("title")? == source.title
             && row.try_get::<String, _>("artist")? == source.artist
-            && row.try_get::<Option<String>, _>("album")? == source.album
             && row
                 .try_get::<Option<i32>, _>("duration_sec")?
                 .is_some_and(|duration| {
@@ -681,7 +773,8 @@ pub async fn admit_import_in(
             })
             && row.try_get::<Option<Value>, _>("source_choices")?.is_none()
             && (ready || row.try_get::<Option<String>, _>("file_path")?.is_none())
-            && stored.as_ref() == Some(&snapshot);
+            // The album may have been corrected since; see `covers`.
+            && stored.as_ref().and_then(PinnedSong::from_snapshot).is_some_and(|stored| stored.video_id == source.video_id);
         let job_state: String = job.try_get("state")?;
         if !consistent
             || !matches!(
@@ -709,6 +802,11 @@ pub async fn admit_import_in(
             .bind((source.video_id == *chosen).then_some(verified.explicit)).fetch_one(&mut **tx).await?;
         (id, "queued".to_owned())
     };
+    // The cover belongs to the upload that was found, not to one that has taken its place.
+    if let Some(artwork) = verified.thumbnail_url().filter(|_| source.video_id == *chosen) {
+        sqlx::query("UPDATE tracks SET artwork_url=$2,cover_checked_at=now() WHERE id=$1::uuid AND coalesce(artwork_url,'')=''")
+            .bind(&id).bind(artwork).execute(&mut **tx).await?;
+    }
     if stage == "failed" {
         sqlx::query("UPDATE tracks SET stage='queued',progress=0,error=NULL,detail='Requested selected audio source',updated_at=now() WHERE id=$1::uuid")
             .bind(&id).execute(&mut **tx).await?;
@@ -749,6 +847,36 @@ mod tests {
             "title": "Fixture Song", "artist": "Fixture Artist", "album": "Fixture Album",
             "duration_seconds": 200, "artist_ids": ["UC0000000000000000000000"]
         }]})
+    }
+
+    #[test]
+    fn the_song_on_its_own_album_comes_before_a_compilation() {
+        let item = metadata();
+        let mut page = page();
+        let plain = page["results"][0].clone();
+        let rows = page["results"].as_array_mut().unwrap();
+        rows.clear();
+        for (id, album, artist, seconds) in [
+            ("fixture_hit", "Greatest Viral Hits", "Fixture Artist", 200),
+            ("fixture_oth", "Fixture Album", "Other Artist", 200),
+            ("fixture_own", "Fixture Album (Deluxe Edition)", "Fixture Artist", 204),
+        ] {
+            let mut row = plain.clone();
+            for (key, value) in [("video_id", json!(id)), ("provider_id", json!(id)), ("album", json!(album)), ("artist", json!(artist)),
+                ("duration_seconds", json!(seconds)), ("thumbnail_url", json!(format!("https://covers.example/{id}")))] {
+                row[key] = value;
+            }
+            rows.push(row);
+        }
+        let found = select(&item, &page, false).unwrap();
+        assert!(found.matches_video_id("fixture_own"));
+        assert_eq!(found.thumbnail_url(), Some("https://covers.example/fixture_own"));
+        // The compilation's song takes its album's cover, or its own when no album was named.
+        assert_eq!(album_cover(&item, &page).unwrap().artwork, "https://covers.example/fixture_own");
+        let (_, hit, _) = eligible(&page["results"][0]).unwrap();
+        assert_eq!(own_cover(&recording(&hit), &hit, &page).unwrap().artwork, "https://covers.example/fixture_hit");
+        let elsewhere = ImportMetadata { album: Some("Unheard".into()), ..item };
+        assert!(album_cover(&elsewhere, &page).is_none());
     }
 
     #[test]
