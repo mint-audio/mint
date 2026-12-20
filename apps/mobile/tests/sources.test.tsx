@@ -82,7 +82,7 @@ it("searches only the library without plugins", async () => {
   const { screen, asked } = fake(library);
   await search(screen);
   ui.getByText("No matches");
-  expect(asked.filter(path => !path.startsWith("/api/player/catalog?kind=library") && path !== "/api/music/collections")).toEqual([]);
+  expect(asked.filter(path => !path.startsWith("/api/player/catalog?kind=library") && path !== "/api/music/collections" && !path.startsWith("/api/people/find"))).toEqual([]);
 });
 
 it("keeps a plugin song's origin, and never plays its playlist as one of the library", async () => {

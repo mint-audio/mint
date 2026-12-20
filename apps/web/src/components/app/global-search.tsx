@@ -119,10 +119,10 @@ function subscribeRecent(listener: () => void) {
 }
 
 export function GlobalSearch({ initialQuery, discoverySeeds, discoveryAvailable = true, catalogSearchAvailable = true,
-  onQueryChange, onFilterChange, providerResults, onOpenProviderArtist, onOpenProviderAlbum, onRetryProvider, renderProviderSong, emptyState,
+  onQueryChange, onFilterChange, people, providerResults, onOpenProviderArtist, onOpenProviderAlbum, onRetryProvider, renderProviderSong, emptyState,
   playlists = emptyPlaylists, lyrics = emptyLyrics, onPick, footer }: {
   initialQuery: string; discoverySeeds: TrackView[]; discoveryAvailable?: boolean; catalogSearchAvailable?: boolean;
-  onQueryChange?: (query: string) => void; onFilterChange?: (filter: SearchFilter) => void; providerResults?: ProviderSearchResults | null;
+  /** Members with that name, which the page finds itself. */ people?: ReactNode; onQueryChange?: (query: string) => void; onFilterChange?: (filter: SearchFilter) => void; providerResults?: ProviderSearchResults | null;
   onOpenProviderArtist?: (artist: ProviderResult) => void; /** A playlist opens like an album. */ onOpenProviderAlbum?: (album: ProviderResult, kind?: "playlist") => void;
   onRetryProvider?: () => void;
   renderProviderSong?: ProviderSongRenderer;
@@ -422,7 +422,8 @@ export function GlobalSearch({ initialQuery, discoverySeeds, discoveryAvailable 
     {normalized.length >= 2 && activeLocal?.errors ? <p role="status" className="mt-5 text-sm text-warn">
       Some library results couldn’t load. <button type="button" className="underline" onClick={retrySearch}>Retry</button>
     </p> : null}
-    {normalized.length >= 2 && <>
+    {normalized.length >= 2 && filter === "People" && people}
+    {normalized.length >= 2 && filter !== "People" && <>
       <SearchResults groups={groups} recordings={visibleExternal} catalogSongs={visibleCatalogSongs}
         catalogAlbums={visibleCatalogAlbums} requests={requests} playable={playable} filter={filter}
         query={normalized} localLoading={localLoading} catalogArtists={activeExternal?.artists ?? emptyArtists}
@@ -436,6 +437,7 @@ export function GlobalSearch({ initialQuery, discoverySeeds, discoveryAvailable 
         remember(query);
         onPick?.({ id: playlist.id, kind: "playlist", title: playlist.title, subtitle: "", thumb: coverUrls(playlist)[0] ?? null, href: `/app/collection/${encodeURIComponent(playlist.id)}` });
       }} />}
+      {people}
       {footer}
       {(localLoading || externalLoading || providerLoading) && <SearchSkeleton />}
       {(!!provider?.error || !!provider?.silent?.length) && <p role="alert" className="mt-5 text-sm text-warn">

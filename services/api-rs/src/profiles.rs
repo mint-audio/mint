@@ -1,0 +1,236 @@
+//! Every member's own page: their name and photo, the playlists they show there, who they follow and who follows them.
+//! Who is on this Mint isn't listed: a page is found by name, or through somebody who already leads to it.
+use super::{music_state_routes as routes, *};
+use serde_json::{json, Value};
+use sqlx::{Postgres, Row, Transaction};
+
+#[cfg(test)]
+#[path = "profiles_tests.rs"]
+mod tests;
+
+pub(super) fn routes() -> Router<State> {
+    use axum::routing::put;
+    Router::new()
+        .route("/api/people/find", get(find))
+        .route("/api/people/{id}", get(page))
+        .route("/api/people/{id}/follow", put(follow).delete(follow))
+        .route("/api/people/{id}/followers", get(followers))
+        .route("/api/people/{id}/following", get(following))
+        .layer(middleware::from_fn(private_transport))
+}
+
+const PLAYLISTS: i64 = 200;
+const LISTED: i64 = 500;
+const ARTISTS: i64 = 10;
+
+/// One member in a list. `$1` is who looks.
+const PERSON: &str = "u.id,left(u.name,200) AS name,(u.id=$1) AS me,\
+    EXISTS(SELECT 1 FROM user_follows f WHERE f.user_id=$1 AND f.followed_id=u.id) AS following,\
+    (SELECT count(*) FROM user_follows f JOIN users x ON x.id=f.user_id AND x.status='active' WHERE f.followed_id=u.id) AS followers";
+
+fn person(row: &sqlx::postgres::PgRow) -> sqlx::Result<Value> {
+    Ok(json!({
+        "userId": row.try_get::<Uuid, _>("id")?,
+        "name": row.try_get::<String, _>("name")?,
+        "me": row.try_get::<bool, _>("me")?,
+        "following": row.try_get::<bool, _>("following")?,
+        "followers": row.try_get::<i64, _>("followers")?,
+    }))
+}
+
+async fn find(AxumState(state): AxumState<State>, request: Request) -> Response {
+    let session = match routes::browser_authorize(&state, request.headers(), request.method()).await {
+        Ok(session) => session,
+        Err(response) => return response,
+    };
+    let query = url::form_urlencoded::parse(request.uri().query().unwrap_or("").as_bytes())
+        .find(|(key, _)| key == "q")
+        .map(|(_, value)| value.trim().to_owned())
+        .unwrap_or_default();
+    if !(2..=100).contains(&query.chars().count()) || query.chars().any(char::is_control) {
+        return answer_people(Vec::new());
+    }
+    match limit(&state, &format!("user-search:{}", session.user_id), 60, 60).await {
+        Ok(true) => {}
+        Ok(false) => return error(StatusCode::TOO_MANY_REQUESTS, "Too many searches. Wait a minute and try again."),
+        Err(()) => return unavailable(),
+    }
+    answer(&state, &session, async { named(&state.db, session.user_id, &query).await.map(|people| Some(json!({"people": people}))) }).await
+}
+
+fn answer_people(people: Vec<Value>) -> Response {
+    Json(json!({"people": people})).into_response()
+}
+
+/// Null is somebody who isn't here.
+async fn answer(state: &State, session: &PlaybackSession, work: impl Future<Output = sqlx::Result<Option<Value>>>) -> Response {
+    let work = async {
+        match work.await {
+            Ok(Some(body)) => Ok(body),
+            Ok(None) => Err(error(StatusCode::NOT_FOUND, "That person isn’t on this Mint any more.")),
+            Err(_) => Err(unavailable()),
+        }
+    };
+    match routes::checked(state, session, work).await {
+        Ok(body) => Json(body).into_response(),
+        Err(response) => response,
+    }
+}
+
+/// By name only, and the beginning of any word of it, so typing a letter or two doesn't list everyone.
+async fn named(db: &PgPool, user: Uuid, query: &str) -> sqlx::Result<Vec<Value>> {
+    sqlx::query(&format!(
+        "SELECT {PERSON} FROM users u WHERE u.status='active' AND (u.name ILIKE $2 || '%' ESCAPE '\\' OR u.name ILIKE '% ' || $2 || '%' ESCAPE '\\') \
+         ORDER BY (u.id=$1),following DESC,(u.name ILIKE $2 || '%' ESCAPE '\\') DESC,lower(u.name),u.id LIMIT 20"
+    ))
+    .bind(user)
+    .bind(browser_music::like_pattern(query))
+    .fetch_all(db)
+    .await?
+    .iter()
+    .map(person)
+    .collect()
+}
+
+async fn page(AxumState(state): AxumState<State>, Path(id): Path<String>, request: Request) -> Response {
+    let session = match routes::browser_authorize(&state, request.headers(), request.method()).await {
+        Ok(session) => session,
+        Err(response) => return response,
+    };
+    let Some(id) = routes::uuid(&id) else {
+        return error(StatusCode::BAD_REQUEST, "Invalid request.");
+    };
+    answer(&state, &session, read(&state.db, session.user_id, id)).await
+}
+
+async fn read(db: &PgPool, user: Uuid, id: Uuid) -> sqlx::Result<Option<Value>> {
+    let mut tx = db.begin().await?;
+    sqlx::query("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY").execute(&mut *tx).await?;
+    sqlx::query("SET LOCAL statement_timeout = '4s'").execute(&mut *tx).await?;
+    let row = sqlx::query(&format!(
+        "SELECT {PERSON},u.share_artists,u.created_at,\
+           (SELECT count(*) FROM user_follows f JOIN users x ON x.id=f.followed_id AND x.status='active' WHERE f.user_id=u.id) AS follows \
+         FROM users u WHERE u.id=$2 AND u.status='active'"
+    ))
+    .bind(user)
+    .bind(id)
+    .fetch_optional(&mut *tx)
+    .await?;
+    let Some(row) = row else { return Ok(None) };
+    let mut body = person(&row)?;
+    let playlists = sqlx::query(&format!(
+        "SELECT c.id,left(c.title,200) AS title,left(c.description,1000) AS description,\
+           CASE WHEN octet_length(c.artwork_url)<=4096 THEN c.artwork_url END AS artwork_url,\
+           (c.owner_id=$1 OR EXISTS(SELECT 1 FROM music_members m WHERE m.collection_id=c.id AND m.user_id=$1 AND m.accepted)) AS saved,\
+           (SELECT count(*) FROM music_entries e JOIN tracks t ON t.id=e.track_id WHERE e.collection_id=c.id AND {}) AS songs \
+         FROM music_collections c WHERE c.owner_id=$2 AND c.on_profile AND (c.rules IS NULL OR c.rules='null'::jsonb) \
+         ORDER BY c.updated_at DESC,c.id LIMIT $3",
+        local_track::upload_access("$1")
+    ))
+    .bind(user)
+    .bind(id)
+    .bind(PLAYLISTS)
+    .fetch_all(&mut *tx)
+    .await?;
+    let ids = playlists.iter().map(|row| row.try_get("id")).collect::<sqlx::Result<Vec<Uuid>>>()?;
+    let mut covers = collections::fixed_covers(&mut tx, user, &ids).await?;
+    let playlists = playlists
+        .iter()
+        .map(|row| {
+            let id: Uuid = row.try_get("id")?;
+            Ok(json!({
+                "id": id,
+                "title": row.try_get::<String, _>("title")?,
+                "description": row.try_get::<String, _>("description")?,
+                "artworkUrl": row.try_get::<Option<String>, _>("artwork_url")?,
+                "artworkUrls": covers.remove(&id).unwrap_or_default(),
+                "songs": row.try_get::<i64, _>("songs")?,
+                "saved": row.try_get::<bool, _>("saved")?,
+            }))
+        })
+        .collect::<sqlx::Result<Vec<_>>>()?;
+    let artists = if row.try_get::<bool, _>("share_artists")? { artists(&mut tx, user, id).await? } else { Vec::new() };
+    tx.commit().await?;
+    let more = json!({
+        "follows": row.try_get::<i64, _>("follows")?,
+        "since": row.try_get::<DateTime<Utc>, _>("created_at")?.timestamp_millis(),
+        "playlists": playlists,
+        "artists": artists,
+    });
+    body.as_object_mut().expect("a person is an object").extend(more.as_object().expect("an object").clone());
+    Ok(Some(body))
+}
+
+/// Who they played most in the last four weeks. Songs the visitor can't hear, such as private uploads, don't count.
+async fn artists(tx: &mut Transaction<'_, Postgres>, user: Uuid, id: Uuid) -> sqlx::Result<Vec<Value>> {
+    let rows: Vec<(String, Uuid)> = sqlx::query_as(&format!(
+        "SELECT t.artist,(array_agg(t.id ORDER BY h.created_at DESC,t.id))[1] FROM music_history h JOIN tracks t ON t.id=h.track_id \
+         WHERE h.user_id=$2 AND h.created_at>now()-interval '28 days' AND t.artist<>'' AND octet_length(t.artist)<=400 AND {} \
+         GROUP BY t.artist ORDER BY count(*) DESC,t.artist LIMIT $3",
+        local_track::upload_access("$1")
+    ))
+    .bind(user)
+    .bind(id)
+    .bind(ARTISTS)
+    .fetch_all(&mut **tx)
+    .await?;
+    Ok(rows.into_iter().map(|(name, track)| json!({"name": name, "artworkUrl": format!("/api/artwork/{track}?variant=artist")})).collect())
+}
+
+/// PUT follows, DELETE stops. Doing either twice is fine.
+async fn follow(AxumState(state): AxumState<State>, Path(id): Path<String>, request: Request) -> Response {
+    let on = request.method() == Method::PUT;
+    let session = match routes::browser_authorize(&state, request.headers(), request.method()).await {
+        Ok(session) => session,
+        Err(response) => return response,
+    };
+    let Some(id) = routes::uuid(&id) else {
+        return error(StatusCode::BAD_REQUEST, "Invalid request.");
+    };
+    answer(&state, &session, set_follow(&state.db, session.user_id, id, on)).await
+}
+
+async fn set_follow(db: &PgPool, user: Uuid, id: Uuid, on: bool) -> sqlx::Result<Option<Value>> {
+    if on {
+        let there: bool = sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM users WHERE id=$1 AND id<>$2 AND status='active')").bind(id).bind(user).fetch_one(db).await?;
+        if !there {
+            return Ok(None);
+        }
+        sqlx::query("INSERT INTO user_follows(user_id,followed_id) VALUES($1,$2) ON CONFLICT DO NOTHING").bind(user).bind(id).execute(db).await?;
+    } else {
+        sqlx::query("DELETE FROM user_follows WHERE user_id=$1 AND followed_id=$2").bind(user).bind(id).execute(db).await?;
+    }
+    Ok(Some(json!({"following": on})))
+}
+
+async fn followers(state: AxumState<State>, id: Path<String>, request: Request) -> Response {
+    around(state, id, request, "u.id=x.user_id AND x.followed_id=$2").await
+}
+
+async fn following(state: AxumState<State>, id: Path<String>, request: Request) -> Response {
+    around(state, id, request, "u.id=x.followed_id AND x.user_id=$2").await
+}
+
+async fn around(AxumState(state): AxumState<State>, Path(id): Path<String>, request: Request, joined: &'static str) -> Response {
+    let session = match routes::browser_authorize(&state, request.headers(), request.method()).await {
+        Ok(session) => session,
+        Err(response) => return response,
+    };
+    let Some(id) = routes::uuid(&id) else {
+        return error(StatusCode::BAD_REQUEST, "Invalid request.");
+    };
+    answer(&state, &session, list(&state.db, session.user_id, id, joined)).await
+}
+
+async fn list(db: &PgPool, user: Uuid, id: Uuid, joined: &str) -> sqlx::Result<Option<Value>> {
+    let name: Option<String> = sqlx::query_scalar("SELECT left(name,200) FROM users WHERE id=$1 AND status='active'").bind(id).fetch_optional(db).await?;
+    let Some(name) = name else { return Ok(None) };
+    let rows = sqlx::query(&format!("SELECT {PERSON} FROM user_follows x JOIN users u ON {joined} AND u.status='active' ORDER BY x.created_at DESC,u.id LIMIT $3"))
+        .bind(user)
+        .bind(id)
+        .bind(LISTED)
+        .fetch_all(db)
+        .await?;
+    // A list of your own needs no name.
+    Ok(Some(json!({"name": (id != user).then_some(name), "people": rows.iter().map(person).collect::<sqlx::Result<Vec<_>>>()?})))
+}

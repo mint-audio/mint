@@ -7,9 +7,9 @@ Each domain is a bounded context an agent session can hold at once. Cards list o
 | Domain | Scope | Files | Imports from |
 | --- | --- | ---: | --- |
 | [`desktop`](desktop.md) | The Electron program around the web build of the Expo listener: window, tray, media buttons, kept files, Discord, signed updates and the installer | 25 | — |
-| [`mobile`](mobile.md) | iOS and Android listening, mobile navigation, authenticated playback and offline storage | 258 | `api-contracts` `collections` `devices` `library` `mix` `playback` `providers` `realtime` `web-shell` `wrapped` |
-| [`api-contracts`](api-contracts.md) | Rust API routes, authorization, and browser request and response contracts | 210 | `collections` `mix` `playback` `providers` `wrapped` |
-| [`platform`](platform.md) | Mint server composition, fresh database bootstrap, and application statistics | 82 | — |
+| [`mobile`](mobile.md) | iOS and Android listening, mobile navigation, authenticated playback and offline storage | 260 | `api-contracts` `collections` `devices` `library` `mix` `playback` `providers` `realtime` `web-shell` `wrapped` |
+| [`api-contracts`](api-contracts.md) | Rust API routes, authorization, and browser request and response contracts | 214 | `collections` `mix` `playback` `providers` `wrapped` |
+| [`platform`](platform.md) | Mint server composition, fresh database bootstrap, and application statistics | 83 | — |
 | [`playback`](playback.md) | Browser transport, queues, audio delivery, DSP, DJ timing, and lyrics | 65 | `acquisition` `analysis` `api-contracts` `collections` `devices` `library` `mix` `providers` `realtime` `web-shell` |
 | [`library`](library.md) | Read-only media indexing, library browsing, and artwork | 87 | `api-contracts` `collections` `platform` `playback` `providers` `realtime` `web-shell` `wrapped` |
 | [`collections`](collections.md) | Likes, playlists, shared collections, and discovery shelves | 44 | `acquisition` `analysis` `api-contracts` `library` `mix` `playback` `providers` `realtime` `web-shell` |
@@ -19,12 +19,12 @@ Each domain is a bounded context an agent session can hold at once. Cards list o
 | [`devices`](devices.md) | Browser device registry, handoff, and playback commands | 8 | `api-contracts` `playback` `realtime` `web-shell` |
 | [`workers`](workers.md) | Volunteer acquisition and analysis worker protocol and integration | 29 | `acquisition` `api-contracts` `collections` `web-shell` |
 | [`realtime`](realtime.md) | WebSocket gateway, Redis events, and browser subscriptions | 14 | `acquisition` |
-| [`web-shell`](web-shell.md) | Static React shell, routes, account screens, and shared UI | 166 | `acquisition` `analysis` `api-contracts` `collections` `devices` `library` `mcp` `mix` `playback` `providers` `realtime` `workers` `wrapped` |
+| [`web-shell`](web-shell.md) | Static React shell, routes, account screens, and shared UI | 168 | `acquisition` `analysis` `api-contracts` `collections` `devices` `library` `mcp` `mix` `playback` `providers` `realtime` `workers` `wrapped` |
 | [`deploy`](deploy.md) | Launcher, Linux installer, standalone releases, and CI | 45 | — |
 | [`local-plugins`](local-plugins.md) | The contract Mint shares with its plugins, on the web and as programs on the server | 32 | — |
 | [`catalog`](catalog.md) | Catalog storage, search, MusicBrainz ingestion, and music search through plugins | 36 | — |
 | [`agent-tooling`](agent-tooling.md) | Ownership map, repository skills, bounded context, and task coordination | 57 | — |
-| [`handbook`](handbook.md) | Public setup, product and design guidance, and operator documentation | 81 | — |
+| [`handbook`](handbook.md) | Public setup, product and design guidance, and operator documentation | 82 | — |
 | [`mcp`](mcp.md) | Remote Rust Model Context Protocol server and public /api/v1 developer REST API mounted in Mint, exposing member and admin actions, including issue-report triage, to agents and integrations | 28 | — |
 | [`wrapped`](wrapped.md) | Yearly listening recap: scheduled build/delivery, story viewer, social sharing and the Top Songs playlist | 12 | `api-contracts` `collections` `mobile` `playback` `web-shell` |
 | [`mix`](mix.md) | Pages that a plugin draws itself in a sealed frame: the bridge, the kit, the places that open them and their page in the phone app. Mix is the first | 20 | `api-contracts` `collections` `library` `mobile` `playback` `web-shell` `wrapped` |

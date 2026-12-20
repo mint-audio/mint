@@ -5,13 +5,14 @@ import { Text, TextInput } from "../../ui/text";
 import * as DocumentPicker from "expo-document-picker";
 import { File, Paths } from "expo-file-system";
 import { SHARE_LISTENING, photoPath } from "@mint/client/people";
+import { SHARE_ARTISTS } from "@mint/client/profiles";
 import type { ScreenProps } from "../../types";
 import { Button } from "../../ui/primitives";
 import { Row, useAction } from "../settings/ui";
 import { s } from "../settings/styles";
 import { Avatar, PeopleContext, usePeople } from "./avatar";
 
-export function Profile({ client, offline, notify }: Pick<ScreenProps, "client" | "offline" | "notify">) {
+export function Profile({ client, offline, notify, go }: Pick<ScreenProps, "client" | "offline" | "notify" | "go">) {
   const store = useContext(PeopleContext)?.store, people = usePeople(), me = people?.me;
   const { id, email } = client.user, name = me?.name ?? client.user.name;
   const [draft, setDraft] = useState<string>();
@@ -42,6 +43,7 @@ export function Profile({ client, offline, notify }: Pick<ScreenProps, "client" 
     {/* A server from before profiles has no `me`. */}
     {me && store && <>
       {draft === undefined ? <View style={s.controls}>
+        {me.shareArtists !== undefined && <Button primary label="View profile" disabled={offline} onPress={() => go({ kind: "member", id, title: "Profile" })} />}
         <Button label={busy ? "Saving…" : "Change photo"} disabled={closed} onPress={() => void run(pick)} />
         {photoPath(people, id) && <Button label="Remove photo" disabled={closed} onPress={() => void run(store.removePhoto)} />}
         <Button label="Edit name" disabled={closed} onPress={() => setDraft(name)} />
@@ -55,6 +57,8 @@ export function Profile({ client, offline, notify }: Pick<ScreenProps, "client" 
       </>}
       <Row icon="people-outline" title={SHARE_LISTENING.title} detail={SHARE_LISTENING.detail} checked={me.shareListening} disabled={closed}
         onPress={() => void run(() => store.saveProfile({ shareListening: !me.shareListening }))} />
+      {me.shareArtists !== undefined && <Row icon="star-outline" title={SHARE_ARTISTS.title} detail={SHARE_ARTISTS.detail} checked={me.shareArtists} disabled={closed}
+        onPress={() => void run(() => store.saveProfile({ shareArtists: !me.shareArtists }))} />}
     </>}
   </View>;
 }

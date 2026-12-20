@@ -21,7 +21,10 @@ export function songPath(song: { id?: string; videoId?: string | null; title: st
 export const songAlbumPath = (song: { id: string; title: string; album?: string; albumId: string }) =>
   `${albumPath(song.albumId)}${song.album ? "" : `&q=${part(short(song.title))}`}&song=${part(song.id)}`;
 
-export type LinkTarget = { host: string; kind: "song" | "album" | "artist" | "playlist" | "station" | "blend" | "jam" | "blendInvite" | "sharedPlaylist" | "search" | "plugin"; id: string; /** Of a plugin: which of its pages, and what that shows. */ page?: string; item?: string; /** The song to point out in an album. */ song?: string };
+/** A member's own page, or who they follow or are followed by. */
+export const memberPath = (id: string, around?: "followers" | "following") => `/app/people/${part(id)}${around ? `/${around}` : ""}`;
+
+export type LinkTarget = { host: string; kind: "song" | "album" | "artist" | "playlist" | "station" | "blend" | "jam" | "blendInvite" | "sharedPlaylist" | "search" | "plugin" | "member"; id: string; /** Of a plugin or member: which of its pages, and what that shows. */ page?: string; item?: string; /** The song to point out in an album. */ song?: string };
 
 const pages: [RegExp, LinkTarget["kind"]][] = [
   [/^song\/([0-9a-f-]{36})$/i, "song"], [/^(?:library\/albums|album)\/([^/]+)$/, "album"], [/^(?:library\/artists|artist)\/([^/]+)$/, "artist"],
@@ -42,6 +45,8 @@ export function linkTarget(link: string): LinkTarget | null {
     }
     const plugin = /^plugin\/([a-z0-9_-]{1,40})\/([a-z0-9_-]{1,40})(?:\/([A-Za-z0-9_-]{1,100}))?$/.exec(path);
     if (plugin) return { host, kind: "plugin", id: plugin[1]!, page: plugin[2]!, ...(plugin[3] ? { item: plugin[3] } : {}) };
+    const member = /^people\/([0-9a-f-]{36})(?:\/(followers|following))?$/i.exec(path);
+    if (member) return { host, kind: "member", id: member[1]!.toLowerCase(), ...(member[2] ? { page: member[2] } : {}) };
     for (const [pattern, kind] of pages) {
       const found = pattern.exec(path)?.[1];
       if (!found) continue;

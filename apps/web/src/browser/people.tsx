@@ -1,4 +1,6 @@
+import { memberPath } from "@mint/client/links";
 import { pictureUrl } from "@mint/client/picture";
+import { SHARE_ARTISTS } from "@mint/client/profiles";
 import { useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { Search, UserPlus } from "lucide-react";
 import { PEOPLE_EVERY_MS, SHARE_LISTENING, createPeople, inviteText, photoPath, type Listening, type MemberInvite, type Person } from "@mint/client/people";
@@ -12,9 +14,10 @@ import { playAlong, stopListeningWith } from "@/lib/play-along";
 import { musicRequest, onlyLike } from "@/lib/music-client";
 import { blendJoinPath } from "./blend-state";
 import { avatarHue, initialOf, jamPath } from "./jam-state";
+import Link from "./link";
 import { navigate } from "./navigation";
 
-async function ask(path: string, method = "GET", data?: unknown): Promise<unknown> {
+export async function ask(path: string, method = "GET", data?: unknown): Promise<unknown> {
   const response = await fetch(path, { method, credentials: "same-origin", mode: "cors", cache: "no-store", redirect: "error",
     signal: AbortSignal.timeout(15_000),
     ...(data === undefined ? {} : { headers: { "content-type": "application/json" }, body: JSON.stringify(data) }) });
@@ -70,7 +73,7 @@ export function PeopleHost({ userId }: { userId: string }) {
   return null;
 }
 
-export const avatarSizes = { sm: "size-6 text-[0.65rem]", row: "size-8 text-sm", md: "size-10 text-sm", lg: "size-14 text-lg" } as const;
+export const avatarSizes = { sm: "size-6 text-[0.65rem]", row: "size-8 text-sm", md: "size-10 text-sm", lg: "size-14 text-lg", page: "size-40 text-6xl sm:size-48" } as const;
 export type AvatarSize = keyof typeof avatarSizes;
 
 /** A member's face everywhere in Mint. Their name is always beside it, so it stays silent for screen readers. */
@@ -109,8 +112,8 @@ export function Invites() {
 }
 
 /** What others on this Mint let you hear along with, on Home. */
-export function ListeningNow() {
-  const listening = usePeople()?.listening ?? [];
+export function ListeningNow({ only }: { /** On this member's own page. */ only?: string } = {}) {
+  const listening = (usePeople()?.listening ?? []).filter(({ userId }) => !only || userId === only);
   const player = usePlayer(), account = useAccountPlayback();
   const { showToast } = useToast();
   const person = useSyncExternalStore(playAlong.subscribe, () => playAlong.person, () => null);
@@ -134,7 +137,7 @@ export function ListeningNow() {
           <span className="absolute -bottom-1.5 -right-1.5"><Avatar {...item} size="sm" ring="ring-bg" /></span>
         </span>
         <div className="min-w-0 flex-1">
-          <p className="truncate text-sm text-muted">{item.name}{item.jamCode && " · in a Jam"}</p>
+          <p className="truncate text-sm text-muted">{only ? item.name : <Link href={memberPath(item.userId)} className="rounded hover:underline focus-visible:outline-2 focus-visible:outline-mint">{item.name}</Link>}{item.jamCode && " · in a Jam"}</p>
           <p className="truncate font-semibold">{item.track.title}</p>
           <p className="truncate text-sm text-muted">{item.track.explicit && <ExplicitMark />}{item.track.artist}</p>
         </div>
@@ -184,6 +187,7 @@ export function Profile({ id, name, email, badge }: { id: string; name: string; 
       {/* A server from before profiles has no `me`. */}
       {me && <div className="flex w-full flex-wrap gap-2">
         {draft === null ? <>
+          {me.shareArtists !== undefined && <Link href={memberPath(id)} className="inline-flex min-h-9 items-center rounded-full bg-mint px-4 text-sm font-bold text-mint-ink hover:bg-mint-strong focus-visible:outline-2 focus-visible:outline-mint">View profile</Link>}
           <input ref={picker} type="file" hidden accept="image/jpeg,image/png,image/webp" aria-label="Photo" onChange={(event) => {
             const file = event.target.files?.[0];
             event.target.value = "";
@@ -205,6 +209,11 @@ export function Profile({ id, name, email, badge }: { id: string; name: string; 
       <p className="flex-1 text-sm font-semibold">{SHARE_LISTENING.title}
         <span className="block text-xs font-normal text-muted">{SHARE_LISTENING.detail}</span></p>
       <Switch label={SHARE_LISTENING.title} checked={me.shareListening} disabled={busy} onCheckedChange={(shareListening) => void run(() => store.saveProfile({ shareListening }))} />
+    </div>}
+    {me?.shareArtists !== undefined && <div className="flex items-center gap-4 border-t border-line/50 px-4 py-3 sm:px-5">
+      <p className="flex-1 text-sm font-semibold">{SHARE_ARTISTS.title}
+        <span className="block text-xs font-normal text-muted">{SHARE_ARTISTS.detail}</span></p>
+      <Switch label={SHARE_ARTISTS.title} checked={me.shareArtists} disabled={busy} onCheckedChange={(shareArtists) => void run(() => store.saveProfile({ shareArtists }))} />
     </div>}
   </>;
 }

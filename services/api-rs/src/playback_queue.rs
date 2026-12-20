@@ -676,7 +676,7 @@ async fn native_playlist(
     if imported {
         return Ok(PlaylistSource::Imported);
     }
-    let row = sqlx::query("SELECT rules IS NOT NULL AND rules <> 'null'::jsonb AS smart, CASE WHEN octet_length(rules::text) <= 8192 THEN rules END AS rules FROM music_collections c WHERE c.id=$1 AND (c.owner_id=$2 OR EXISTS(SELECT 1 FROM music_members m WHERE m.collection_id=c.id AND m.user_id=$2 AND m.accepted)) FOR SHARE OF c")
+    let row = sqlx::query("SELECT rules IS NOT NULL AND rules <> 'null'::jsonb AS smart, CASE WHEN octet_length(rules::text) <= 8192 THEN rules END AS rules FROM music_collections c WHERE c.id=$1 AND (c.owner_id=$2 OR EXISTS(SELECT 1 FROM music_members m WHERE m.collection_id=c.id AND m.user_id=$2 AND m.accepted) OR c.on_profile) FOR SHARE OF c")
         .bind(collection_id).bind(user).fetch_optional(&mut **tx).await?
         .ok_or_else(|| error(404, "Playlist not found or invitation not accepted."))?;
     if row.try_get::<bool, _>("smart")? {
@@ -714,7 +714,7 @@ fn default_source_parts(
         Scope::NativeLiked(_) => ("tracks t", "EXISTS(SELECT 1 FROM music_likes l WHERE l.track_id=t.id AND l.user_id=$5) AND ($6::uuid IS NULL OR t.id=$6)".into(), "t.artist,t.album,t.title,t.id", "NULL::uuid"),
         Scope::Artist(_) => ("tracks t", "t.artist=$5".into(), "t.artist,t.album,t.title,t.id", "NULL::uuid"),
         Scope::Album(_, _) => ("tracks t", format!("{}={} AND coalesce(t.album,'')=$6", album_artist("t.artist"), album_artist("$5::text")), "t.artist,t.album,t.title,t.id", "NULL::uuid"),
-        Scope::Playlist(_) if native_playlist => ("music_entries e JOIN music_collections c ON c.id=e.collection_id JOIN LATERAL (SELECT * FROM tracks WHERE id=e.track_id OFFSET 0) t ON true", "c.id=$6 AND (c.rules IS NULL OR c.rules='null'::jsonb) AND (c.owner_id=$5 OR EXISTS(SELECT 1 FROM music_members m WHERE m.collection_id=c.id AND m.user_id=$5 AND m.accepted))".into(), "e.position,e.id", "e.id"),
+        Scope::Playlist(_) if native_playlist => ("music_entries e JOIN music_collections c ON c.id=e.collection_id JOIN LATERAL (SELECT * FROM tracks WHERE id=e.track_id OFFSET 0) t ON true", "c.id=$6 AND (c.rules IS NULL OR c.rules='null'::jsonb) AND (c.owner_id=$5 OR EXISTS(SELECT 1 FROM music_members m WHERE m.collection_id=c.id AND m.user_id=$5 AND m.accepted) OR c.on_profile)".into(), "e.position,e.id", "e.id"),
         Scope::Playlist(_) => ("playlist_tracks e JOIN playlists p ON p.id=e.playlist_id JOIN LATERAL (SELECT * FROM tracks WHERE id=e.track_id OFFSET 0) t ON true", "p.id=$6 AND p.user_id=$5".into(), "e.position,t.id", "NULL::uuid"),
     }
 }

@@ -92,6 +92,7 @@ mod music_state_routes;
 mod music_videos;
 mod pace;
 mod people;
+mod profiles;
 mod phone_app;
 mod plugins;
 mod playback_queue;
@@ -699,6 +700,7 @@ pub fn router(state: State) -> Router {
         .merge(jams::routes(trust_proxy))
         .merge(blends::routes())
         .merge(people::routes())
+        .merge(profiles::routes())
         .merge(browser_utilities::routes())
         .merge(song_admin::routes())
         .merge(stations::routes())

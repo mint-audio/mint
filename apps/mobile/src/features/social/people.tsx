@@ -71,9 +71,9 @@ export function Invites({ screen }: { screen: ScreenProps }) {
 }
 
 /** What others on this Mint let you hear along with, on Home. */
-export function ListeningNow({ screen: { client, offline, go, notify, ...screen } }: { screen: ScreenProps }) {
+export function ListeningNow({ screen: { client, offline, go, notify, ...screen }, only }: { screen: ScreenProps; /** On this member's own page. */ only?: string }) {
   const player = screen.player as NativePlayer;
-  const store = useContext(PeopleContext)?.store, listening = usePeople()?.listening ?? [], along = alongFor(client);
+  const store = useContext(PeopleContext)?.store, listening = (usePeople()?.listening ?? []).filter(({ userId }) => !only || userId === only), along = alongFor(client);
   const person = useSyncExternalStore(along.subscribe, () => along.person);
   if (!listening.length || offline) return null;
   async function press({ userId, name, jamCode }: Listening) {
@@ -98,7 +98,7 @@ export function ListeningNow({ screen: { client, offline, go, notify, ...screen 
         <Avatar person={item} size={26} style={{ position: "absolute", right: -5, bottom: -5, borderWidth: 2, borderColor: colors.bg }} />
       </View>
       <View style={{ flex: 1, gap: 2, marginLeft: 4 }}>
-        <Text numberOfLines={1} style={s.hint}>{item.name}{item.jamCode ? " · in a Jam" : ""}</Text>
+        <Text numberOfLines={1} style={s.hint} {...only ? {} : { accessibilityRole: "link", onPress: () => go({ kind: "member", id: item.userId, title: item.name }) }}>{item.name}{item.jamCode ? " · in a Jam" : ""}</Text>
         <Text numberOfLines={1} style={s.name}>{item.track.title}</Text>
         <ArtistLine explicit={item.track.explicit} style={s.hint}>{item.track.artist}</ArtistLine>
       </View>

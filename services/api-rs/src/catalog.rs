@@ -387,7 +387,7 @@ async fn browser_playlist(
                 "SELECT CASE WHEN octet_length(c.title)<=4000 THEN c.title END AS title,\
                  c.rules IS NOT NULL AND c.rules <> 'null'::jsonb AS smart \
                  FROM music_collections c WHERE c.id=$1 AND \
-                 (c.owner_id=$2 OR EXISTS(SELECT 1 FROM music_members m WHERE m.collection_id=c.id AND m.user_id=$2 AND m.accepted))",
+                 (c.owner_id=$2 OR EXISTS(SELECT 1 FROM music_members m WHERE m.collection_id=c.id AND m.user_id=$2 AND m.accepted) OR c.on_profile)",
             )
             .bind(id)
             .bind(user)
@@ -409,7 +409,7 @@ async fn browser_playlist(
             ),
             PlaylistSource::Fixed => (
                 "music_entries e JOIN music_collections c ON c.id=e.collection_id JOIN tracks t ON t.id=e.track_id CROSS JOIN (SELECT $5::jsonb AS filters) f",
-                "c.id=$4::text::uuid AND (c.rules IS NULL OR c.rules='null'::jsonb) AND (c.owner_id=$3::text::uuid OR EXISTS(SELECT 1 FROM music_members m WHERE m.collection_id=c.id AND m.user_id=$3::text::uuid AND m.accepted))",
+                "c.id=$4::text::uuid AND (c.rules IS NULL OR c.rules='null'::jsonb) AND (c.owner_id=$3::text::uuid OR EXISTS(SELECT 1 FROM music_members m WHERE m.collection_id=c.id AND m.user_id=$3::text::uuid AND m.accepted) OR c.on_profile)",
                 "e.id",
                 super::song_sort::entry_order(match sort {
                     "newest" => Some(SongSort::Recent),
@@ -486,7 +486,7 @@ async fn browser_playlist(
         PlaylistSource::Fixed => {
             "SELECT EXISTS(SELECT 1 FROM music_collections c WHERE c.id=$1 AND \
              (c.rules IS NULL OR c.rules='null'::jsonb) AND \
-             (c.owner_id=$2 OR EXISTS(SELECT 1 FROM music_members m WHERE m.collection_id=c.id AND m.user_id=$2 AND m.accepted)))"
+             (c.owner_id=$2 OR EXISTS(SELECT 1 FROM music_members m WHERE m.collection_id=c.id AND m.user_id=$2 AND m.accepted) OR c.on_profile))"
         }
     };
     match timeout(

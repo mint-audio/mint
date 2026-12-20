@@ -155,7 +155,7 @@ async fn collections(AxumState(state): AxumState<State>, request: Request) -> Re
     }
 }
 
-fn like_pattern(value: &str) -> String {
+pub(super) fn like_pattern(value: &str) -> String {
     value
         .chars()
         .flat_map(|c| match c {

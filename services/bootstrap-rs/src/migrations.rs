@@ -305,4 +305,10 @@ const MIGRATIONS: &[Migration] = &[
         checksum: "78bae17b996e3b58a5ef7572c381723b5501346ead9603d89f291f0092328bee",
         sql: include_str!("../migrations/0050_import_services.sql"),
     },
+    Migration {
+        version: 51,
+        name: "0051_profiles_and_follows",
+        checksum: "13e7af263b1f92f9bfd09eeef4483ee92f8490531bf7d1c73e1dd4b18985dfdb",
+        sql: include_str!("../migrations/0051_profiles_and_follows.sql"),
+    },
 ];

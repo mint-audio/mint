@@ -15,6 +15,7 @@ import { Art, Button, Chip } from "../ui/primitives";
 import { colors } from "../ui/theme";
 import { SearchField } from "../ui/primitives";
 import { Shelves } from "./HomeScreen";
+import { PeopleMatches } from "./ProfileScreen";
 import { StationGroups } from "./StationScreen";
 import { browseAllStyles } from "../ui/cards";
 import { Clock, Search as SearchIcon, X } from "../ui/icons";
@@ -165,6 +166,7 @@ export function Results({ screen, query, filter, recent, pick, opened }: Props &
       <Cards screen={screen} title="Albums" tiles={albumTiles} onOpen={open} />
       <Cards screen={screen} title="Playlists" tiles={playlistTiles} onOpen={open} />
       <Shelves screen={screen} shelves={shelves} />
+      {settled && <PeopleMatches screen={screen} typed={query} />}
     </>}
     {!tiles && <LyricMatches screen={screen} matches={lines} onPlay={({ item, positionMs }) => {
       const track = item as Track;
@@ -226,6 +228,11 @@ function Recent({ screen, recent, pick, clear }: Props & { recent: string[]; pic
     </View>;
 }
 
+/** This remounts for each query, so typing on starts the wait again. */
+function PeoplePage({ screen, typed }: Props & { typed: string }) {
+  return <PeopleMatches only screen={screen} typed={useAfter(350) ? typed : ""} />;
+}
+
 export function Search({ screen }: Props) {
   const { client, route } = screen;
   const [text, setText] = useState(route.id ?? "");
@@ -258,7 +265,7 @@ export function Search({ screen }: Props) {
       </View>
     </ScrollView> : <>
       <View><Tabs labels={[...searchFilters]} active={searchFilters.indexOf(filter)} select={i => setFilter(searchFilters[i])} /></View>
-      <Results key={normalized} screen={screen} query={normalized} filter={filter} recent={recent} pick={setText} opened={opened} />
+      {filter === "People" ? <PeoplePage key={normalized} screen={screen} typed={normalized} /> : <Results key={normalized} screen={screen} query={normalized} filter={filter} recent={recent} pick={setText} opened={opened} />}
     </>}
   </View>;
 }

@@ -32,6 +32,7 @@ import type { List } from "../features/library/downloads";
 import { AddToPlaylist, PlaylistForm } from "../features/library/controls";
 import { JamContext } from "../features/social/jam";
 import type { NativePlayer } from "../features/player/engine";
+import { canShow, showDone, showLabel } from "@mint/client/profiles";
 import { openActions } from "@mint/client/features";
 import { useStage } from "../features/apps/stage";
 import { useFeatures } from "../features/plugins/load";
@@ -458,7 +459,7 @@ export function Songs(screen: ScreenProps) {
     onEndReached={() => { if (page && !error) void load(page); }}
     ListHeaderComponent={<View style={s.section}>
       {history ? <HistoryControls {...{ client, revision, busy, change, refresh }} /> :
-        page && <CollectionHeader liked={!detail} uris={covers} title={detail?.title ?? "Liked Songs"} byline={detail ? detail.ownerName : "Your favorites"}
+        page && <CollectionHeader liked={!detail} uris={covers} title={detail?.title ?? "Liked Songs"} byline={detail ? detail.ownerName : "Your favorites"} onByline={detail?.saved === undefined ? undefined : () => go({ kind: "member", id: detail.ownerId, title: detail.ownerName })}
           meta={`${detail?.rules ? "Smart playlist" : "Playlist"} · ${plural(route.kind === "likes" && page.next === null ? songs.length : page.total ?? 0, "song")}${detail ? ` · ${Math.round(detail.durationTotal / 60)} min` : ""}`}
           description={detail?.description} disabled={!playable.length && !partial} loading={waiting} onPlay={() => play()} onShuffle={() => play(undefined, true)}>
           <DownloadButton screen={screen} list={kept} disabled={!songs.length && !partial} />
@@ -471,6 +472,7 @@ export function Songs(screen: ScreenProps) {
       {!history && page && <View style={s.wrap}>
         {stage.able && playable.length > 2 && openings.map(({ feature, action }) => <Chip key={`${feature.id}:${action.id}`} label={action.name}
           onPress={() => stage.tap(feature.id, { action: action.id, page: action.opens!, about: detail ? { kind: "playlist", id: detail.id, title: detail.title } : { kind: "liked", title: "Liked Songs" } })} />)}
+        {detail?.saved === false && <Chip label="Save to library" active onPress={() => void change(path, "PATCH", { action: "save" }, () => notify("Saved to your library"))} />}
         {detail && !detail.rules && <>
           {canEdit && <><Chip label="+ Songs" onPress={() => setPanel("add")} />
           <Chip label="Reorder" onPress={() => { setQuery(""); arrange(""); setPanel("order"); }} /></>}
@@ -486,10 +488,12 @@ export function Songs(screen: ScreenProps) {
             void change(playlists, "POST", { title, sourceCollectionId: detail.id }, ({ id }) => go({ kind: "playlist", id, title }));
           }} />}
           {!detail.rules && !!page?.rows.length && <Button label={playlistBlockLabel(keptOut)} disabled={locked || screen.offline} onPress={keepOut} />}
-          <Button label={owner ? "Delete playlist" : "Leave playlist"} disabled={locked} onPress={() =>
+          {canShow(detail) && <Button label={showLabel(!!detail.onProfile)} disabled={locked || screen.offline} onPress={() =>
+            void change(path, "PATCH", { action: "profile", shown: !detail.onProfile }, () => notify(showDone(!detail.onProfile)))} />}
+          {detail.saved !== false && <Button label={owner ? "Delete playlist" : "Leave playlist"} disabled={locked} onPress={() =>
             confirm(owner ? "Delete playlist?" : "Leave playlist?",
               owner ? "Removes this playlist for everyone it’s shared with. Songs stay in your library." : "You will lose access to this playlist.",
-              owner ? "Delete" : "Leave", () => owner ? patch({ action: "delete" }, back) : change(path, "PATCH", { action: "leave" }, back))} />
+              owner ? "Delete" : "Leave", () => owner ? patch({ action: "delete" }, back) : change(path, "PATCH", { action: "leave" }, back))} />}
         </View>
       </>}
       {!!songs.length && <>

@@ -127,7 +127,7 @@ fn record(row: &PgRow) -> Result<Value, CollectionError> {
     )
 }
 // Never transfer unbounded legacy text or rule JSON from PostgreSQL.
-const RECORD: &str = "id,owner_id,\
+const RECORD: &str = "id,owner_id,on_profile,\
     CASE WHEN octet_length(title)<=16384 THEN title END AS title,\
     CASE WHEN octet_length(description)<=16384 THEN description END AS description,\
     CASE WHEN octet_length(artwork_url)<=16384 THEN artwork_url END AS artwork_url,\
@@ -154,15 +154,19 @@ async fn access(
     if row.get::<Uuid, _>("owner_id") == user {
         return Ok((row, "owner"));
     }
-    let can_edit: bool = sqlx::query_scalar(
+    let can_edit: Option<bool> = sqlx::query_scalar(
         "SELECT can_edit FROM music_members WHERE collection_id=$1 AND user_id=$2 AND accepted",
     )
     .bind(id)
     .bind(user)
     .fetch_optional(&mut **tx)
-    .await?
-    .ok_or_else(missing)?;
-    Ok((row, member_role(can_edit)))
+    .await?;
+    match can_edit {
+        Some(can_edit) => Ok((row, member_role(can_edit))),
+        // Anyone may open and play what its owner shows on their page.
+        None if row.get::<bool, _>("on_profile") => Ok((row, "viewer")),
+        None => Err(missing()),
+    }
 }
 pub(super) fn member_role(can_edit: bool) -> &'static str {
     if can_edit {
@@ -425,6 +429,10 @@ async fn collection_detail_inner(
     }
     let obj = result.as_object_mut().expect("record is object");
     obj.insert("ownerName".into(), json!(owner_name));
+    // False for someone who only found it on its owner's page.
+    let saved = owner || members.iter().any(|member| member["userId"] == json!(user));
+    obj.insert("saved".into(), json!(saved));
+    obj.insert("onProfile".into(), json!(row.get::<bool, _>("on_profile")));
     obj.insert("members".into(), json!(members));
     obj.insert("role".into(), json!(role));
     obj.insert("entries".into(), json!(entries));
@@ -668,6 +676,15 @@ pub async fn mutate_browser_collection_in(
         fields(data, &["action"])?;
         return leave_collection_in(tx, user, id).await;
     }
+    if action == "save" {
+        fields(data, &["action"])?;
+        return save_shown_in(tx, user, id).await;
+    }
+    if action == "profile" {
+        fields(data, &["action", "shown"])?;
+        let shown = data.get("shown").and_then(Value::as_bool).ok_or_else(invalid)?;
+        return show_in(tx, user, id, shown).await;
+    }
     if !matches!(action, "invite" | "revoke" | "role" | "share") {
         return mutate_collection_in(tx, user, id, input).await;
     }
@@ -886,6 +903,41 @@ fn share_code(input: &str) -> Result<String, CollectionError> {
         return Err(stopped());
     }
     Ok(code)
+}
+
+/// Puts a playlist from someone's page in the caller's library, to listen to.
+async fn save_shown_in(tx: &mut Transaction<'_, Postgres>, user: Uuid, id: Uuid) -> Result<Value, CollectionError> {
+    limits(tx).await?;
+    let (_, role) = access(tx, user, id, true).await?;
+    if role != "owner" {
+        sqlx::query(
+            "INSERT INTO music_members(collection_id,user_id,accepted,can_edit) VALUES($1,$2,true,false) \
+             ON CONFLICT(collection_id,user_id) DO UPDATE SET accepted=true",
+        )
+        .bind(id)
+        .bind(user)
+        .execute(&mut **tx)
+        .await?;
+    }
+    Ok(json!({"id":id,"saved":true}))
+}
+
+/// Shows a playlist on its owner's page, or takes it off. Its songs stay as they are, so nothing else has to reload.
+async fn show_in(tx: &mut Transaction<'_, Postgres>, user: Uuid, id: Uuid, shown: bool) -> Result<Value, CollectionError> {
+    limits(tx).await?;
+    let (row, role) = access(tx, user, id, true).await?;
+    if role != "owner" {
+        return Err(error(403, "Only the owner can show a playlist on their profile."));
+    }
+    if shown && row.get::<bool, _>("smart") {
+        return Err(error(400, "Smart playlists can't be shown on a profile."));
+    }
+    sqlx::query("UPDATE music_collections SET on_profile=$2 WHERE id=$1")
+        .bind(id)
+        .bind(shown)
+        .execute(&mut **tx)
+        .await?;
+    Ok(json!({"id":id,"onProfile":shown}))
 }
 
 /// Removes the caller's accepted access; owners delete instead of leaving.

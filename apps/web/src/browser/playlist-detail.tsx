@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import type { TrackView } from "@mint/core/events";
 import { coverUrls } from "@mint/client/library";
 import { allBlocked, playlistBlockDone, playlistBlockLabel, playlistBlockPath } from "@mint/client/taste";
+import { memberPath } from "@mint/client/links";
 import { canEditPlaylist } from "@mint/client/playlists";
 import { Check, ListMusic, Pencil, Play, Plus, Search, SlidersHorizontal, UserPlus } from "lucide-react";
 import { Artwork, PlaylistCover } from "@/components/artwork";
@@ -101,6 +102,8 @@ export function PlaylistDetailView({ initial, sort = "", onSort }: {
   const total = first.entryTotal;
   const duplicate = () => void musicRequest<{ id: string }>("collections", "POST", { title: `${data.title} (copy)`.slice(0, 200), sourceCollectionId: id })
     .then((copy) => navigate(playlistHref(copy.id))).catch((failure: unknown) => setError(errorMessage(failure)));
+  const save = () => void musicRequest(`collections/${encodeURIComponent(id)}`, "PATCH", { action: "save" })
+    .then(() => showToast("Saved to Your Library", "success"), (failure: unknown) => showToast(errorMessage(failure), "error"));
   const keptOut = allBlocked(blocks, data.entries.map((entry) => entry.track.id));
   const keepOut = () => void musicRequest(playlistBlockPath(id).replace("/api/music/", ""), keptOut ? "DELETE" : "PUT")
     .then(() => showToast(playlistBlockDone(!keptOut), "success"), (failure: unknown) => showToast(errorMessage(failure), "error"));
@@ -165,7 +168,7 @@ export function PlaylistDetailView({ initial, sort = "", onSort }: {
         className="text-sm text-muted" onSave={(description) => change({ action: "update", description })}>
         <p className="text-sm leading-relaxed text-muted">{data.description || "Add a description"}</p>
       </EditableText>}
-      metadata={<PlaylistByline name={data.ownerName ?? (owner ? "You" : "Owner")} songs={total} duration={seconds > 0 ? totalDuration(seconds) : null}
+      metadata={<PlaylistByline name={data.saved === undefined ? data.ownerName ?? (owner ? "You" : "Owner") : <Link href={memberPath(data.ownerId)} className="rounded hover:underline focus-visible:outline-2 focus-visible:outline-mint">{data.ownerName}</Link>} songs={total} duration={seconds > 0 ? totalDuration(seconds) : null}
         avatars={<span className="flex -space-x-2">
           <Avatar userId={data.ownerId} name={data.ownerName ?? "?"} size="row" ring="ring-bg" />
           {members.slice(0, 3).map((member) => <Avatar key={member.userId} {...member} size="row" ring="ring-bg" />)}
@@ -176,6 +179,7 @@ export function PlaylistDetailView({ initial, sort = "", onSort }: {
       {smart ? canEdit && <button type="button" className={pillButton} onClick={() => setChoosing(true)}><SlidersHorizontal className="size-4" aria-hidden />Change songs</button>
         : <EnhanceButton on={enhance.on} busy={enhance.loading} onToggle={() => enhance.setOn(!enhance.on)} />}
       {owner && !smart && <button type="button" className={pillButton} onClick={menu.openPeople}><UserPlus className="size-4" aria-hidden />Share</button>}
+      {data.saved === false && <button type="button" className={pillButton} onClick={save}><Plus className="size-4" aria-hidden />Save to Your Library</button>}
       {more.trigger({ className: "sm:opacity-100" })}
       {more.menu}
       {menu.dialogs}

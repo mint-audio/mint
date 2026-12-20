@@ -2,10 +2,10 @@
 import { playerItemSchema, type PlayerItem } from "./playback";
 import { normalizeSearchText } from "./search-identity";
 
-export const searchFilters = ["All", "Songs", "Artists", "Albums", "Playlists"] as const;
+export const searchFilters = ["All", "Songs", "Artists", "Albums", "Playlists", "People"] as const;
 export type SearchFilter = typeof searchFilters[number];
 /** What each filter looks up beyond the library. */
-export const filterKind = { All: null, Songs: "song", Artists: "artist", Albums: "album", Playlists: "playlist" } as const;
+export const filterKind = { All: null, Songs: "song", Artists: "artist", Albums: "album", Playlists: "playlist", People: null } as const;
 
 export type RecentPick = {
   /** A song's id in Mint, or its video when it was not in the library. */

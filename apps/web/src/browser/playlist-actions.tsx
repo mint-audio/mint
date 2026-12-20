@@ -3,6 +3,7 @@ import { Check, Link2, Share2, X } from "lucide-react";
 import {
   accessChoices, canEditPlaylist, linkAccess, memberAccess, playlistJoinPath, type LinkAccess, type PlaylistRole, type PlaylistShare,
 } from "@mint/client/playlists";
+import { canShow, showDone, showLabel } from "@mint/client/profiles";
 import type { ActionMenuItem } from "@/components/app/action-menu";
 import { usePlayer } from "@/components/app/player";
 import { openPlaylistPicker } from "@/components/app/playlist-picker";
@@ -25,7 +26,7 @@ import { useCopy } from "./use-copy";
 export type PlaylistDetail = CollectionDetail & { ownerName?: string; members?: { userId: string; name: string; canEdit?: boolean }[] };
 /** One 100-entry page of a playlist; `entryTotal` and `durationTotal` cover the whole playlist. */
 export type PlaylistPage = PlaylistDetail & { hasMore: boolean; entryTotal: number; durationTotal: number };
-export type PlaylistRef = { id: string; title: string; role: PlaylistRole; rules: unknown; /** Its own picture, if it has one. */ artworkUrl?: string | null; /** Known only in the library lists. */ pinned?: boolean; folderId?: string | null };
+export type PlaylistRef = { id: string; title: string; role: PlaylistRole; rules: unknown; /** Its own picture, if it has one. */ artworkUrl?: string | null; /** On its owner's page. */ onProfile?: boolean; /** False when it was only opened from there. */ saved?: boolean; /** Known only in the library lists. */ pinned?: boolean; folderId?: string | null };
 
 export const pillButton = "inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-elevated px-4 py-2 text-sm font-semibold hover:bg-hover focus-visible:outline-2 focus-visible:outline-mint disabled:opacity-40";
 export const primaryButton = "inline-flex min-h-11 items-center justify-center rounded-full bg-mint px-5 text-sm font-bold text-mint-ink hover:bg-mint-strong focus-visible:outline-2 focus-visible:outline-mint disabled:opacity-40";
@@ -109,8 +110,10 @@ export function usePlaylistMenu(playlist: PlaylistRef | null, { onDeleted }: { o
     ...(playlist.artworkUrl && canEditPlaylist(playlist) ? [{ label: "Use album covers", onSelect: () => void changePlaylist(playlist.id, { action: "update", artworkUrl: null })
       .catch((failure: unknown) => showToast(errorMessage(failure), "error")) }] : []),
     ...(owner && playlist.rules === null ? [{ label: "Share", onSelect: () => setDialog("people") }] : []),
-    owner ? { label: "Delete playlist", onSelect: () => setDialog("delete"), danger: true }
-      : { label: "Leave playlist", onSelect: () => setDialog("leave"), danger: true },
+    ...(canShow(playlist) ? [{ label: showLabel(!!playlist.onProfile), onSelect: () => void musicRequest(`collections/${encodeURIComponent(playlist.id)}`, "PATCH", { action: "profile", shown: !playlist.onProfile })
+      .then(() => showToast(showDone(!playlist.onProfile), "success"), (failure: unknown) => showToast(errorMessage(failure), "error")) }] : []),
+    ...(playlist.saved === false ? [] : [owner ? { label: "Delete playlist", onSelect: () => setDialog("delete"), danger: true }
+      : { label: "Leave playlist", onSelect: () => setDialog("leave"), danger: true }]),
   ];
   const finish = async (action: () => Promise<unknown>) => {
     setBusy(true); setError("");

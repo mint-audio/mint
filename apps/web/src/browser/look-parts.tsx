@@ -10,7 +10,7 @@ export function LookScene() {
   return look === "plain" ? null : <div aria-hidden className="look-scene"><i />{["front", "right", "back", "left"].map((side) => <b key={side} data-side={side} />)}</div>;
 }
 
-const titles: Partial<Record<string, string>> = { home: "", search: "Search", collections: "Your Library", collection: "Playlist", library: "Library", album: "Album", artist: "Artist", song: "Song", stations: "Stations", station: "Station", settings: "Settings", wrapped: "Wrapped" };
+const titles: Partial<Record<string, string>> = { home: "", search: "Search", collections: "Your Library", collection: "Playlist", library: "Library", member: "Profile", album: "Album", artist: "Artist", song: "Song", stations: "Stations", station: "Station", settings: "Settings", wrapped: "Wrapped" };
 
 export function WindowBar({ route, plugin }: { route: string; /** The plugin whose page is open. */ plugin?: string }) {
   const { theme } = useTheme(), feature = useFeatures().find(({ id }) => id === plugin);

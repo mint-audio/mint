@@ -42,6 +42,7 @@ import { searchOn, searchStart, type PluginRow, type SearchFrom } from "@mint/cl
 import { withoutTwins } from "@mint/client/plugin-links";
 import { BrowserArtistPage, LibraryArtistPage } from "./artist-page";
 import { BrowserAlbumPage, BrowserSongPage, LibraryAlbumCompletion, albumPageHref, artistPageHref } from "./catalog-pages";
+import { AroundPage, PeopleMatches, ProfilePage } from "./profiles";
 import { SearchLanding } from "./search-landing";
 import { addPick } from "./search-recents";
 import { filterKind, findPlaylists, lyricMatches, lyricsSearchPath, songSearch, type LyricMatch, type SearchFilter } from "@mint/client/search";
@@ -398,6 +399,7 @@ function MemberPage({ user, route, onSignOut }: { user: BrowserUser; route: Brow
     footer={route.collection && <LibraryCatalogLinks key={JSON.stringify(route.collection)} collection={route.collection} />} />;
   if (route.kind === "artist") return <BrowserArtistPage key={route.id} id={route.id} />;
   if (route.kind === "song") return <BrowserSongPage key={route.id} id={route.id} />;
+  if (route.kind === "member") return route.around ? <AroundPage key={`${route.id}/${route.around}`} id={route.id} around={route.around} /> : <ProfilePage key={route.id} id={route.id} />;
   if (route.kind === "album") return <BrowserAlbumPage key={route.id} id={route.id} />;
   if (route.kind === "blend-join") return <BlendJoinPage key={route.code} code={route.code} />;
   if (route.kind === "playlist-join") return <PlaylistJoinPage key={route.code} code={route.code} />;
@@ -539,6 +541,7 @@ function MemberSearch() {
       onQueryChange={changeQuery} onFilterChange={setFilter} providerResults={shown}
       playlists={playlists} lyrics={lyrics.query === normalized ? lyrics.matches : undefined} onPick={addPick}
       footer={!!list?.rows.length && <PagesFooter more={!!next} loading={list.loading} error={list.failed ? "More results couldn’t load." : ""} retry={() => void loadMore()} sentinel={sentinel} />}
+      people={(filter === "All" || filter === "People") && <PeopleMatches typed={normalized} only={filter === "People"} />}
       emptyState={() => <SearchLanding />}
       onOpenProviderArtist={(artist) => {
         const href = artistPageHref(artist.id);

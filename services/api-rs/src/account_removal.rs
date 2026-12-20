@@ -28,7 +28,7 @@ pub(super) async fn remove(
          ), gone AS (
            DELETE FROM music_members m USING next n WHERE m.collection_id=n.collection_id AND m.user_id=n.user_id
          )
-         UPDATE music_collections c SET owner_id=n.user_id,revision=revision+1 FROM next n WHERE c.id=n.collection_id",
+         UPDATE music_collections c SET owner_id=n.user_id,on_profile=false,revision=revision+1 FROM next n WHERE c.id=n.collection_id",
     )
     .bind(user)
     .execute(&mut *conn)

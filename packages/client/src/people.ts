@@ -22,7 +22,8 @@ const peopleSchema = z.object({
   listening: z.array(listener).default([]),
   /** Who has a photo, and its name on the server. */
   photos: z.record(z.string(), z.uuid()).default({}),
-  me: z.object({ name: z.string(), shareListening: z.boolean() }).nullable().default(null),
+  /** `shareArtists` is missing on a server from before profiles had a page. */
+  me: z.object({ name: z.string(), shareListening: z.boolean(), shareArtists: z.boolean().optional() }).nullable().default(null),
 });
 export type People = z.infer<typeof peopleSchema>;
 
@@ -79,7 +80,7 @@ export function createPeople(ask: Ask) {
       if (!playing) await load();
       return playing;
     },
-    async saveProfile(change: { name?: string; shareListening?: boolean }) { await ask("/api/profile", "PATCH", change); await load(); },
+    async saveProfile(change: { name?: string; shareListening?: boolean; shareArtists?: boolean }) { await ask("/api/profile", "PATCH", change); await load(); },
     async removePhoto() { await ask("/api/profile/photo", "DELETE"); await load(); },
     /** Asks someone into a Jam or Blend you are in. */
     async invite(kind: "jam" | "blend", id: string, userId: string) { await ask("/api/people/invites", "POST", { kind, id, userId }); },

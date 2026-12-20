@@ -3,7 +3,8 @@ import React, { useState } from "react";
 import { FeatureActions } from "../plugins/actions";
 import { ActivityIndicator, View } from "react-native";
 import { Text } from "../../ui/text";
-import { Check, Folder as FolderIcon, FolderInput, FolderX, Pencil, Pin, Layers, PinOff, Share, Trash2 } from "../../ui/icons";
+import { canShow, showLabel } from "@mint/client/profiles";
+import { Check, Folder as FolderIcon, FolderInput, FolderX, Pencil, Pin, Layers, PinOff, Share, Trash2, UserRound } from "../../ui/icons";
 import { pinPath, removeLabels } from "@mint/client/library";
 import { canEditPlaylist } from "@mint/client/playlists";
 import type { ScreenProps } from "../../types";
@@ -107,6 +108,8 @@ export function ItemMenu({ entry, folders, screen, refresh, close }: MenuProps &
         create={name => client.request<{ id: string }>(`${music}/folders`, "POST", { title: name })} move={folderId => change(organize({ folderId }))} />)} />}
     {(kind === "blend" || (playlist && canEditPlaylist(playlist))) && <SheetRow label="Rename" icon={icon(Pencil)} disabled={offline}
       onPress={() => open(done => <NameSheet title={`Rename ${title}`} label="Name" initial={title} max={kind === "blend" ? 60 : 200} save={rename} close={done} />)} />}
+    {playlist && canShow(playlist) && <SheetRow label={showLabel(!!playlist.onProfile)} icon={icon(UserRound)} disabled={offline}
+      onPress={() => run(() => client.request(path, "PATCH", { action: "profile", shown: !playlist.onProfile }))} />}
     {share && <SheetRow label="Share" icon={icon(Share)} onPress={() => { close(); share(); }} />}
     {versions && <SheetRow label="Versions" icon={icon(Layers)} onPress={() => open(done => <AlbumVersionsSheet screen={screen} album={albumRef(id)} close={done} />)} />}
     {kind === "album" && <FeatureActions screen={screen} kind="album" id={id} title={title} close={close} />}

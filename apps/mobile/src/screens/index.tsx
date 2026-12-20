@@ -23,6 +23,7 @@ import { Report } from "./ReportScreen";
 import { Releases } from "./SavedAlbumsScreen";
 import { Downloads } from "./DownloadsScreen";
 import { FeaturePages, FeatureSettings } from "./FeatureScreen";
+import { AroundPage, ProfilePage } from "./ProfileScreen";
 import Social from "./SocialScreen";
 
 export function RouteScreen(props: ScreenProps) {
@@ -54,6 +55,7 @@ export function RouteScreen(props: ScreenProps) {
     case "downloads": return <Downloads key={key} {...props} />;
     case "plugin": return <FeaturePages key={`${key}:${page}/${item}`} screen={props} />;
     case "plugins": return <FeatureSettings key={key} screen={props} />;
+    case "member": return page ? <AroundPage key={`${key}:${page}`} screen={props} /> : <ProfilePage key={key} screen={props} />;
     case "social": return <Social {...props} />;
     default: return null;
   }

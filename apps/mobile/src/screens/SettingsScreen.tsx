@@ -44,7 +44,7 @@ export function Account({ client, go, logout, offline, notify, player }: ScreenP
     notify("Saved to the folder you chose");
   }
   return <Page>
-    <Profile client={client} offline={offline} notify={notify} />
+    <Profile client={client} offline={offline} notify={notify} go={go} />
     <View style={s.card}>
       {!!billing?.available && (billing.selling || billing.paying) && <Row icon="card-outline" title="Your plan" detail={membershipLine(billing)} onPress={() => go({ kind: "plan" })} />}
       <Row icon="options-outline" title="Sound" disabled={!!device} detail={device ? `Play on this ${HERE} to change its sound` : "Equalizer, crossfade, even volume and speed"}

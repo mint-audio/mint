@@ -2,6 +2,7 @@
     ("first-steps", include_str!("../../../docs/help/first-steps.md")),
     ("sign-in", include_str!("../../../docs/help/sign-in.md")),
     ("your-data", include_str!("../../../docs/help/your-data.md")),
+    ("profiles", include_str!("../../../docs/help/profiles.md")),
     ("apps", include_str!("../../../docs/help/apps.md")),
     ("a-song-wont-play", include_str!("../../../docs/help/a-song-wont-play.md")),
     ("sound", include_str!("../../../docs/help/sound.md")),

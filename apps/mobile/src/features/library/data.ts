@@ -12,6 +12,7 @@ export const playlists = `${music}/collections`;
 export const playlistPath = (id: string) => `${playlists}/${encodeURIComponent(id)}`;
 
 export type Playlist = {
+  ownerId: string; /** It shows on its owner's page; missing from an older server. */ onProfile?: boolean;
   id: string; title: string; description: string; artworkUrl: string | null; artworkUrls?: string[];
   rules: SmartRules | null; role: PlaylistRole; revision: number;
 };
@@ -30,7 +31,7 @@ export type Artist = { id: string; name: string; thumbnailUrl: string | null; fo
 export type Member = { userId: string; name: string; /** Missing from an older server, where everyone can. */ canEdit?: boolean };
 
 export type Detail = Playlist & {
-  entryTotal: number; durationTotal: number; ownerName: string;
+  entryTotal: number; durationTotal: number; ownerName: string; /** False when it was only opened from its owner's page; missing from an older server. */ saved?: boolean;
   members: Member[]; collaborators: (Member & { accepted: boolean })[];
   /** Only for the owner of a fixed playlist; missing from an older server. */ share?: PlaylistShare;
 };

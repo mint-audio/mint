@@ -18,6 +18,7 @@ export const collectionRecordSchema = z.object({
 });
 export const collectionSummarySchema = collectionRecordSchema.extend({
   role: z.enum(["owner", "editor", "viewer"]), pinned: z.boolean(), folderId: z.string().nullable(),
+  /** It shows on its owner's page; missing from an older server. */ onProfile: z.boolean().optional(),
 });
 export type CollectionSummary = z.infer<typeof collectionSummarySchema>;
 export const collectionListSchema = z.object({
@@ -29,6 +30,7 @@ export const collectionListSchema = z.object({
 });
 export type CollectionList = z.infer<typeof collectionListSchema>;
 export const collectionDetailSchema = collectionRecordSchema.extend({
+  onProfile: z.boolean().optional(), /** False when it was only opened from its owner's page. */ saved: z.boolean().optional(),
   role: z.enum(["owner", "editor", "viewer"]),
   entries: z.array(z.object({ entryId: z.uuid(), position: z.number().int(), track: trackViewSchema })),
   collaborators: z.array(z.object({ userId: z.uuid(), accepted: z.boolean(), canEdit: z.boolean().optional(), name: z.string(), email: z.string() })),

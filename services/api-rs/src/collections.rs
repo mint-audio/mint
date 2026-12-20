@@ -43,7 +43,7 @@ pub(super) async fn list(state: &State, user: Uuid) -> Result<Value, ()> {
                     (octet_length(c.title)>16384 OR octet_length(c.description)>16384
                      OR coalesce(octet_length(c.artwork_url)>16384,false)
                      OR coalesce(octet_length(c.rules::text)>16384,false)) AS oversized,
-                    c.revision,c.created_at,c.updated_at,coalesce(o.pinned,false) AS pinned,o.folder_id,m.can_edit
+                    c.revision,c.on_profile,c.created_at,c.updated_at,coalesce(o.pinned,false) AS pinned,o.folder_id,m.can_edit
                  FROM music_collections c LEFT JOIN music_organization o
                    ON o.collection_id=c.id AND o.user_id=$1
                  LEFT JOIN music_members m ON m.collection_id=c.id AND m.user_id=$1 AND m.accepted
@@ -72,6 +72,7 @@ pub(super) async fn list(state: &State, user: Uuid) -> Result<Value, ()> {
                     "createdAt":created.to_rfc3339_opts(chrono::SecondsFormat::Millis,true),
                     "updatedAt":updated.to_rfc3339_opts(chrono::SecondsFormat::Millis,true),
                     "role":if owner == user { "owner" } else { collection_store::member_role(row.try_get::<Option<bool>,_>("can_edit")?.unwrap_or(false)) },
+                    "onProfile":row.try_get::<bool,_>("on_profile")?,
                     "pinned":row.try_get::<bool,_>("pinned")?,
                     "folderId":row.try_get::<Option<Uuid>,_>("folder_id")?
                 }));

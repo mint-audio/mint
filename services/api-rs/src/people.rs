@@ -39,7 +39,7 @@ async fn answer(state: &State, session: &PlaybackSession, work: impl Future<Outp
 }
 
 async fn overview(db: &PgPool, user: Uuid) -> sqlx::Result<Value> {
-    let me = sqlx::query("SELECT name,share_listening FROM users WHERE id=$1").bind(user).fetch_one(db).await?;
+    let me = sqlx::query("SELECT name,share_listening,share_artists FROM users WHERE id=$1").bind(user).fetch_one(db).await?;
     let photos: Vec<(Uuid, Uuid)> = sqlx::query_as(
         "SELECT p.user_id,p.token FROM user_photos p JOIN users u ON u.id=p.user_id WHERE u.status='active' ORDER BY (u.id=$1) DESC LIMIT 1000",
     )
@@ -48,7 +48,7 @@ async fn overview(db: &PgPool, user: Uuid) -> sqlx::Result<Value> {
     .await?;
     let photos: serde_json::Map<String, Value> = photos.into_iter().map(|(id, token)| (id.to_string(), json!(token))).collect();
     Ok(json!({
-        "me": {"name": me.try_get::<String, _>("name")?, "shareListening": me.try_get::<bool, _>("share_listening")?},
+        "me": {"name": me.try_get::<String, _>("name")?, "shareListening": me.try_get::<bool, _>("share_listening")?, "shareArtists": me.try_get::<bool, _>("share_artists")?},
         "photos": photos,
         "listening": listening(db, user).await?,
         "invites": invites(db, user).await?,
@@ -145,6 +145,7 @@ async fn report(db: &PgPool, user: Uuid, id: Uuid) -> sqlx::Result<Value> {
 struct ProfileBody {
     name: Option<String>,
     share_listening: Option<bool>,
+    share_artists: Option<bool>,
 }
 
 async fn change_profile(AxumState(state): AxumState<State>, request: Request) -> Response {
@@ -161,10 +162,11 @@ async fn change_profile(AxumState(state): AxumState<State>, request: Request) ->
         name => name.flatten(),
     };
     answer(&state, &session, async {
-        sqlx::query("UPDATE users SET name=coalesce($2,name),share_listening=coalesce($3,share_listening),updated_at=now() WHERE id=$1")
+        sqlx::query("UPDATE users SET name=coalesce($2,name),share_listening=coalesce($3,share_listening),share_artists=coalesce($4,share_artists),updated_at=now() WHERE id=$1")
             .bind(session.user_id)
             .bind(name)
             .bind(body.share_listening)
+            .bind(body.share_artists)
             .execute(&state.db)
             .await
             .map_err(|_| unavailable())?;

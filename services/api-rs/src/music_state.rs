@@ -240,7 +240,7 @@ pub async fn set_playlist_exclusion_in_tx(
 ) -> Result<()> {
     let open: bool = sqlx::query_scalar(
         "SELECT EXISTS(SELECT 1 FROM music_collections c WHERE c.id=$2 AND (c.owner_id=$1 OR EXISTS( \
-           SELECT 1 FROM music_members m WHERE m.collection_id=c.id AND m.user_id=$1 AND m.accepted)))",
+           SELECT 1 FROM music_members m WHERE m.collection_id=c.id AND m.user_id=$1 AND m.accepted) OR c.on_profile))",
     )
     .bind(user_id)
     .bind(playlist)
