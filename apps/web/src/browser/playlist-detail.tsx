@@ -2,12 +2,14 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import type { TrackView } from "@mint/core/events";
 import { coverUrls } from "@mint/client/library";
 import { allBlocked, playlistBlockDone, playlistBlockLabel, playlistBlockPath } from "@mint/client/taste";
+import { isEnhanced, keptOrder, mixEntries } from "@mint/client/enhance";
 import { memberPath } from "@mint/client/links";
+import { playlistKind } from "@mint/client/profiles";
 import { canEditPlaylist } from "@mint/client/playlists";
-import { Check, ListMusic, Pencil, Play, Plus, Search, SlidersHorizontal, UserPlus } from "lucide-react";
+import { Check, ListMusic, Pencil, Play, Plus, Search } from "lucide-react";
 import { Artwork, PlaylistCover } from "@/components/artwork";
 import { ExplicitMark } from "@/components/ui/primitives";
-import { useActionMenu, type ActionMenuItem } from "@/components/app/action-menu";
+import { useActionMenu } from "@/components/app/action-menu";
 import { trackPlayerItem } from "@/lib/player-protocol";
 import { PlaylistShelves } from "./features/shelf";
 import { MusicTrackList, CollectionHeader, PlaylistActions, PlaylistByline, playlistTitle } from "@/components/app/music-track-list";
@@ -28,7 +30,7 @@ import {
   changePlaylist, errorMessage, loadPlaylistPage, pillButton, playlistHref, SongSortSelect, usePlaylistMenu, type PlaylistDetail, type PlaylistPage,
 } from "./playlist-actions";
 import { Avatar } from "./people";
-import { EnhanceButton, EnhancedRowActions, EnhancePanel, isEnhanced, mixEntries, useEnhance } from "./playlist-mix";
+import { EnhancedRowActions, EnhancePanel, useEnhance } from "./playlist-mix";
 import { SmartRulesDialog, SmartStarts } from "./smart-playlist";
 
 export function totalDuration(seconds: number) {
@@ -96,29 +98,19 @@ export function PlaylistDetailView({ initial, sort = "", onSort }: {
   // Mint picks the songs of a smart playlist, so only its details and rules can change.
   const smart = data.rules, owner = data.role === "owner", canEdit = canEditPlaylist(data), canAdd = canEdit && !smart;
   const [choosing, setChoosing] = useState(false);
-  const menu = usePlaylistMenu(data);
   const change = async (body: Record<string, unknown>) => { setError(""); await changePlaylist(id, body); };
   const run = (body: Record<string, unknown>) => void change(body).catch((failure: unknown) => setError(errorMessage(failure)));
   const total = first.entryTotal;
-  const duplicate = () => void musicRequest<{ id: string }>("collections", "POST", { title: `${data.title} (copy)`.slice(0, 200), sourceCollectionId: id })
-    .then((copy) => navigate(playlistHref(copy.id))).catch((failure: unknown) => setError(errorMessage(failure)));
-  const save = () => void musicRequest(`collections/${encodeURIComponent(id)}`, "PATCH", { action: "save" })
-    .then(() => showToast("Saved to Your Library", "success"), (failure: unknown) => showToast(errorMessage(failure), "error"));
   const keptOut = allBlocked(blocks, data.entries.map((entry) => entry.track.id));
   const keepOut = () => void musicRequest(playlistBlockPath(id).replace("/api/music/", ""), keptOut ? "DELETE" : "PUT")
     .then(() => showToast(playlistBlockDone(!keptOut), "success"), (failure: unknown) => showToast(errorMessage(failure), "error"));
-  // The page has its own buttons for these.
-  const shown = ["Play", "Shuffle", ...(owner ? ["Rename", "Share"] : [])];
-  const items = menu.items.filter((item) => !shown.includes(item.label));
-  const moreItems: ActionMenuItem[] = [
-    ...(canAdd ? [{ label: "Add songs", onSelect: () => { addSongs.current?.scrollIntoView({ block: "center" }); addSongs.current?.focus(); } }] : []),
-    ...items.filter((item) => !item.danger),
-    ...(smart ? [] : [{ label: "Duplicate", onSelect: duplicate }]),
-    // A smart playlist has no songs of its own.
-    ...(data.rules === null && data.entries.length ? [{ label: playlistBlockLabel(keptOut), onSelect: keepOut }] : []),
-    ...items.filter((item) => item.danger),
-  ];
-  const more = useActionMenu(data.title, moreItems);
+  const menu = usePlaylistMenu(data, { page: { enhanced: enhance.on, keptOut, empty: !data.entries.length, can: {
+    enhance: () => enhance.setOn(!enhance.on),
+    add: () => { addSongs.current?.scrollIntoView({ block: "center" }); addSongs.current?.focus(); },
+    rules: () => setChoosing(true),
+    ...(data.entries.length ? { keepOut } : {}),
+  } } });
+  const more = useActionMenu(data.title, menu.items);
   const playable = data.entries.some((entry) => ["ready", "analyzing"].includes(entry.track.stage));
   const seconds = first.durationTotal;
   const members = (data.members ?? []).filter((member) => member.userId !== data.ownerId);
@@ -126,7 +118,7 @@ export function PlaylistDetailView({ initial, sort = "", onSort }: {
   const rows = mixed ? mixEntries(data.entries.map((entry) => ({ key: entry.entryId, track: entry.track })), enhance.picks) : data.entries.map((entry) => ({ key: entry.entryId, track: entry.track }));
   /** Adds suggestions for good and moves each to where it was shown, so it visibly stays put instead of dropping to the end. */
   const keep = async (trackIds: string[]) => {
-    const kept = new Set(trackIds), known = new Set(data.entries.map((entry) => entry.entryId));
+    const known = new Set(data.entries.map((entry) => entry.entryId));
     await addToPlaylist(id, trackIds);
     // Rows in another order say nothing about where a song belongs.
     if (!sort) try {
@@ -136,17 +128,8 @@ export function PlaylistDetailView({ initial, sort = "", onSort }: {
         everything.push(...result.entries);
         if (!result.hasMore) break;
       }
-      const added = new Map<string, string[]>();
-      for (const entry of everything) if (!known.has(entry.entryId) && kept.has(entry.track.id)) added.set(entry.track.id, [...(added.get(entry.track.id) ?? []), entry.entryId]);
-      const live = new Set(everything.map((entry) => entry.entryId)), order: string[] = [];
-      for (const row of rows) {
-        if (!isEnhanced(row.key)) { if (live.has(row.key)) order.push(row.key); continue; }
-        const entryId = added.get(row.track.id)?.shift();
-        if (entryId) order.push(entryId);
-      }
-      const placed = new Set(order);
-      for (const entry of everything) if (!placed.has(entry.entryId)) order.push(entry.entryId);
-      if (order.some((entryId, index) => everything[index]?.entryId !== entryId)) await changePlaylist(id, { action: "reorder", entryIds: order });
+      const order = keptOrder(rows, known, everything.map((entry) => ({ entryId: entry.entryId, trackId: entry.track.id })));
+      if (order) await changePlaylist(id, { action: "reorder", entryIds: order });
     } catch { /* the songs are in the playlist; only their position is best effort */ }
     enhance.accepted(trackIds);
   };
@@ -159,7 +142,7 @@ export function PlaylistDetailView({ initial, sort = "", onSort }: {
 
   return <section className="mx-auto max-w-6xl">
     <CollectionHeader artworkUrl={cover[0]} artwork={<PlaylistCover urls={cover} icon={<ListMusic className="size-16" />} eager className="size-full rounded-none" />}
-      eyebrow={<p className="text-sm font-semibold text-muted"><Link href="/app/collection" className="hover:underline">{smart ? "Smart playlist" : "Playlist"}</Link></p>}
+      eyebrow={<p className="text-sm font-semibold text-muted"><Link href="/app/collection" className="hover:underline">{playlistKind(data)}</Link></p>}
       title={<EditableText editable={owner} value={data.title} label="Playlist name" maxLength={200} className="text-3xl font-extrabold tracking-tight sm:text-5xl"
         onSave={(title) => change({ action: "update", title })}>
         <h1 className={playlistTitle}>{data.title}</h1>
@@ -176,10 +159,6 @@ export function PlaylistDetailView({ initial, sort = "", onSort }: {
         extra={!!members.length && <span>+ {members.length === 1 ? members[0]!.name : `${members.length} people`}</span>} />} />
 
     <PlaylistActions title={data.title} disabled={!player?.ready || player.busy || !playable} onPlay={() => play(false)} onShuffle={() => play(true)}>
-      {smart ? canEdit && <button type="button" className={pillButton} onClick={() => setChoosing(true)}><SlidersHorizontal className="size-4" aria-hidden />Change songs</button>
-        : <EnhanceButton on={enhance.on} busy={enhance.loading} onToggle={() => enhance.setOn(!enhance.on)} />}
-      {owner && !smart && <button type="button" className={pillButton} onClick={menu.openPeople}><UserPlus className="size-4" aria-hidden />Share</button>}
-      {data.saved === false && <button type="button" className={pillButton} onClick={save}><Plus className="size-4" aria-hidden />Save to Your Library</button>}
       {more.trigger({ className: "sm:opacity-100" })}
       {more.menu}
       {menu.dialogs}

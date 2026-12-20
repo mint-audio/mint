@@ -7,6 +7,7 @@ import { searchesText } from "@mint/client/plugins";
 import { pickSubtitle, pickVideo, songSearch, type RecentPick } from "@mint/client/search";
 import { usePlayer } from "@/components/app/player";
 import { useImportStore } from "./imports";
+import { PeopleStrip } from "./profiles";
 import { PluginHint } from "./plugin-hint";
 import { useSources } from "./sources";
 import { addPick, clearPicks, removePick, useRecentPicks } from "./search-recents";
@@ -48,6 +49,7 @@ export function SearchLanding() {
         {picks.slice(0, 6).map((pick) => <RecentRow key={`${pick.kind}:${pick.id}`} pick={pick} />)}
       </ul>
     </section>}
+    <PeopleStrip />
     <StationGroups quiet />
     {!picks.length && stations?.length === 0 && <p className="text-muted">{searchesText(sources)}</p>}
     <PluginHint />

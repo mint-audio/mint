@@ -773,7 +773,7 @@ mod tests {
             sqlx::query("INSERT INTO sessions(id,user_id,expires_at,user_agent) VALUES($1,$2,now()+interval '1 hour','browser')")
                 .bind(hex::encode(Sha256::digest(format!("member-{id}")))).bind(uuid(id)).execute(&pool).await?;
         }
-        let playlist: Uuid = sqlx::query_scalar("INSERT INTO music_collections(owner_id,title) VALUES($1,'Lullabies') RETURNING id")
+        let playlist: Uuid = sqlx::query_scalar("INSERT INTO music_collections(owner_id,title,on_profile) VALUES($1,'Lullabies',false) RETURNING id")
             .bind(uuid(1)).fetch_one(&pool).await?;
         sqlx::query("WITH t AS (INSERT INTO tracks(title,artist,stage) SELECT 'Song '||n,'Artist','ready' FROM generate_series(1,3) n RETURNING id) \
             INSERT INTO music_entries(collection_id,track_id,position) SELECT $1,id,row_number() OVER () FROM t")

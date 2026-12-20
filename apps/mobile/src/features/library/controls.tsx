@@ -31,11 +31,10 @@ function RuleFields({ rules, saved, set }: { rules: SmartRules; saved: SmartRule
 
 export function PlaylistForm({ initial, fixed, busy, save, close }: {
   initial?: Playlist; fixed?: boolean; busy: boolean; close(): void;
-  save(data: { title: string; description: string; rules?: SmartRules; artworkUrl?: null }): void;
+  save(data: { title: string; description: string; rules?: SmartRules }): void;
 }) {
   const [title, setTitle] = useState(initial?.title ?? "");
   const [description, setDescription] = useState(initial?.description ?? "");
-  const [albumCovers, setAlbumCovers] = useState(false);
   const [preset, setPreset] = useState<SmartPreset>();
   const [edited, setEdited] = useState(initial?.rules);
   const rules = initial ? edited : preset?.rules;
@@ -49,15 +48,13 @@ export function PlaylistForm({ initial, fixed, busy, save, close }: {
   function submit() {
     try {
       setError("");
-      save({ title: title.trim(), description, ...(rules && { rules: smartRules(rules) }),
-        ...(albumCovers && { artworkUrl: null }) });
+      save({ title: title.trim(), description, ...(rules && { rules: smartRules(rules) }) });
     } catch (e) { setError(message(e)); }
   }
   return <View style={s.panel}>
-    <Text style={s.heading}>{initial ? "Edit playlist" : "New playlist"}</Text>
+    <Text style={s.heading}>{initial ? "Edit details" : "New playlist"}</Text>
     <Field label="Playlist name" value={title} change={setTitle} />
     <Field label="Description" value={description} max={2000} multiline change={setDescription} />
-    {!!initial?.artworkUrl && <View style={s.wrap}><Chip label="Use album covers" active={albumCovers} onPress={() => setAlbumCovers(!albumCovers)} /></View>}
     {!initial && !fixed && <View style={{ gap: 8 }}>
       <Text style={s.name}>Let Mint fill it</Text>
       <View style={s.wrap}>{smartPresets.map(item => <Chip key={item.id} label={item.title} active={preset === item} onPress={() => pick(item)} />)}</View>
@@ -71,25 +68,24 @@ export function PlaylistForm({ initial, fixed, busy, save, close }: {
   </View>;
 }
 
-/** Takes every song of an album or list to the Playlists page, to choose where they go. */
-export function AddToPlaylist({ screen, title, thumb, from, disabled, ids }: {
-  screen: ScreenProps; title: string; thumb?: string; /** A playlist, which is not offered. */ from?: string; disabled?: boolean; ids(): Promise<string[]>;
-}) {
-  const [busy, setBusy] = useState(false);
+type Adding = { screen: ScreenProps; title: string; thumb?: string; /** A playlist, which is not offered. */ from?: string; ids(): Promise<string[]> };
+/** Takes every song of an album or list to the Playlists page, to choose where they go. `still` is false once that should no longer happen. */
+export async function addAll({ screen, title, thumb, from, ids }: Adding, still = () => true) {
+  try {
+    const songs = await ids();
+    if (!still()) return;
+    if (songs.length) screen.go({ kind: "playlists", adding: { title, detail: plural(songs.length, "song"), thumb, ids: songs, from }, title: "Add to playlist" });
+    else screen.notify("There are no songs to add.");
+  } catch (error) { if (still()) screen.notify(message(error)); }
+}
+
+export function AddToPlaylist({ disabled, ...adding }: Adding & { disabled?: boolean }) {
+  const { screen, title } = adding, [busy, setBusy] = useState(false);
   // A page left while its songs load must not open another one.
   const here = useRef(true);
   useFocusEffect(useCallback(() => { here.current = true; return () => { here.current = false; }; }, []));
-  async function press() {
-    setBusy(true);
-    try {
-      const songs = await ids();
-      if (!here.current) return;
-      if (songs.length) screen.go({ kind: "playlists", adding: { title, detail: plural(songs.length, "song"), thumb, ids: songs, from }, title: "Add to playlist" });
-      else screen.notify("There are no songs to add.");
-    } catch (error) { if (here.current) screen.notify(message(error)); }
-    finally { setBusy(false); }
-  }
-  return <ActionIcon label={`Add ${title} to a playlist`} disabled={disabled || busy || screen.offline} onPress={() => void press()}>
+  const press = () => { setBusy(true); void addAll(adding, () => here.current).finally(() => setBusy(false)); };
+  return <ActionIcon label={`Add ${title} to a playlist`} disabled={disabled || busy || screen.offline} onPress={press}>
     {busy ? <ActivityIndicator color={c.mint} /> : <ListPlus size={24} color={c.muted} />}
   </ActionIcon>;
 }

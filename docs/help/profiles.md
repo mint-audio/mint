@@ -1,20 +1,26 @@
 ---
-title: Your profile and following people
-summary: Show playlists, find people and follow them
+title: People and profiles
+summary: Find people, follow them and see their playlists
 topic: Account
 ---
-## Your profile
+## Find people
 
-**Settings → View profile** opens your page. Others on this Mint see your name, your photo, who you follow and who follows you. Nothing else shows until you choose it.
+**People** lists everyone on this Mint. It is in the sidebar on a computer, and at the top of Home on a phone. You can also type a name in Search. Open somebody to see their page and press **Follow**.
 
-- **Choose playlists** puts playlists on your page. Everyone here can play and save them; only you can change them. You can also do it from a playlist's menu with **Show on my profile**.
-- **Show my top artists** in Settings adds the artists you played most in the last four weeks. Songs from a private session never count.
-- **Show what I'm playing** lets others hear along while you listen.
+## What your page shows
 
-## Find and follow people
+**Settings → View profile** opens yours. Others see:
 
-Type a name in Search and choose **People**. Their page has a **Follow** button, and their followers lead to more people.
+- your name, photo, followers and who you follow
+- your **public playlists**. Playlists are public unless you make them private, and smart playlists always stay yours alone.
+- the artists you played most in the last four weeks. Turn this off in Settings with **Show my top artists**. Songs from a private session never count.
+
+**Show what I'm playing** in Settings lets others hear along while you listen. It is off until you turn it on.
+
+## Make a playlist private
+
+Choose **Make private** in the playlist's menu, or use **Who sees your playlists** on your page to go through them all. Only you and the people you invited can open it then. Whoever saved it before keeps it.
 
 ## Save someone's playlist
 
-Open it from their page and press **Save to Your Library**. It stays up to date when they change it. If they take it off their page later, you keep it.
+Open it and choose **Save to Your Library** in its menu. It stays up to date when they change it.

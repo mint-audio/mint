@@ -1,3 +1,4 @@
+import { playlistMenu } from "@mint/client/playlist-menu";
 import React, { useCallback, useEffect, useState } from "react";
 import type { TrackView } from "@mint/core/events";
 import { Heart } from "lucide-react";
@@ -70,8 +71,8 @@ function Likes() {
 function LikedSongs({ initial, sort, onSort }: { initial: LikesChunk[]; sort: SongSort | ""; onSort: (sort: SongSort | "") => Promise<void> }) {
   const pager = useInfinitePages(useCallback((page: number) => fetchLikes(page, sort), [sort]), initial);
   const collection = { kind: "native-liked" as const, id: "", sort: sort || undefined };
-  const more = useActionMenu("Liked Songs", [...useOpenings()("Liked Songs"), { label: "Add to playlist…",
-    onSelect: () => openPlaylistPicker({ title: "Liked Songs", trackIds: () => allLikes(sort) }) }]);
+  const more = useActionMenu("Liked Songs", playlistMenu({ liked: true }, { addTo: true }, useOpenings()("Liked Songs"))
+    .map(({ label, opening }) => opening ?? { label, onSelect: () => openPlaylistPicker({ title: "Liked Songs", trackIds: () => allLikes(sort) }) }));
   const [searching, setSearching] = useState(false);
   useLoadAllWhile(searching, pager);
   usePageWash(LIKED_COLORS[0], LIKED_COLORS[1], LIKED_COLORS[0]);

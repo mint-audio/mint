@@ -1,13 +1,13 @@
 // A member's own page as on the web: their photo and name, who they follow, the playlists they show and what they listen to most.
 import React, { useCallback, useContext, useEffect, useRef, useState } from "react";
-import { ActivityIndicator, FlatList, Pressable, View } from "react-native";
+import { ActivityIndicator, FlatList, Pressable, ScrollView, View } from "react-native";
 import { useFocusEffect } from "@react-navigation/native";
 import { coverUrls, plural } from "@mint/client/library";
 import { artistPlayerId } from "@mint/client/playback";
 import type { CollectionList } from "@mint/client";
 import {
-  aroundApi, aroundEmpty, aroundTitle, canShow, emptyProfile, findPeopleApi, followApi, followersText, followingText, playlistsText, profileApi, readPeople, readProfile,
-  SHOW_PLAYLISTS, type Around, type Member,
+  aroundApi, aroundEmpty, aroundTitle, canShow, emptyProfile, findPeopleApi, followApi, followersText, followingText, playlistsText, profileApi, readFound, readPeople, readProfile,
+  everyoneApi, memberText, PEOPLE, SHOW_PLAYLISTS, type Around, type Member,
 } from "@mint/client/profiles";
 import { playlistPath, playlists as allPlaylists } from "../features/library/data";
 import { Failure, message } from "../features/library/hooks";
@@ -17,9 +17,9 @@ import { ListeningNow } from "../features/social/people";
 import { usePage } from "../hooks/useRequest";
 import type { ScreenProps } from "../types";
 import { CardGrid, Cards } from "../ui/cards";
-import { Check, ListPlus, Pencil, Share, UserPlus } from "../ui/icons";
+import { Check, Globe, Pencil, Share, UserPlus } from "../ui/icons";
 import { Heading, Pill } from "../ui/headers";
-import { Button } from "../ui/primitives";
+import { SearchPill } from "../ui/primitives";
 import { sharePage } from "../ui/share";
 import { Sheet, useSheet } from "../ui/sheets";
 import { Switch } from "../ui/switch";
@@ -41,7 +41,7 @@ export function useFollow(screen: ScreenProps, person: Pick<Member, "userId" | "
   return { on, off: busy || screen.offline, press: () => void press() };
 }
 
-function FollowPill({ screen, person, changed }: { screen: ScreenProps; person: Member; changed?: () => void }) {
+function FollowPill({ screen, person, changed }: { screen: ScreenProps; person: Pick<Member, "userId" | "following">; changed?: () => void }) {
   const { on, off, press } = useFollow(screen, person, changed);
   return <Pill label={on ? "Following" : "Follow"} active={on} disabled={off} onPress={press}
     icon={on ? <Check size={16} color={c.ink} strokeWidth={2.6} /> : <UserPlus size={16} color={c.strong} strokeWidth={2.2} />} />;
@@ -54,7 +54,7 @@ export function PersonRow({ screen, person, changed }: { screen: ScreenProps; pe
       <Avatar person={person} size={48} />
       <View style={{ flex: 1 }}>
         <Text numberOfLines={1} style={st.name}>{person.name}</Text>
-        <Text numberOfLines={1} style={st.quiet}>{person.me ? "You" : followersText(person.followers)}</Text>
+        <Text numberOfLines={1} style={st.quiet}>{memberText(person)}</Text>
       </View>
     </Pressable>
     {!person.me && <FollowPill screen={screen} person={person} changed={changed} />}
@@ -64,12 +64,38 @@ export function PersonRow({ screen, person, changed }: { screen: ScreenProps; pe
 /** People whose name starts with what was typed, for Search. With `only` they are the whole page. */
 export function PeopleMatches({ screen, typed, only }: { screen: ScreenProps; typed: string; only?: boolean }) {
   const path = findPeopleApi(typed), found = usePage<unknown>(screen.client, path, true);
-  const people = path && found.data ? readPeople(found.data).people : undefined;
+  const people = path && found.data ? readFound(found.data).people : undefined;
   if (!only) return people?.length ? <View><Heading title="People" />{people.slice(0, 3).map(person => <PersonRow key={person.userId} screen={screen} person={person} />)}</View> : null;
   return <FlatList keyboardShouldPersistTaps="handled" data={people ?? []} keyExtractor={person => person.userId} contentContainerStyle={{ paddingVertical: 8 }}
     renderItem={({ item }) => <PersonRow screen={screen} person={item} />}
     ListEmptyComponent={found.failed ? <View style={{ padding: 16 }}><Failure error="Couldn’t search. Try again." retry={found.retry} /></View>
       : path && !people ? <ActivityIndicator style={{ margin: 24 }} color={c.mint} /> : <Heading title={path ? "No matches" : "Keep typing"} subtitle={path ? "No one here has that name." : undefined} />} />;
+}
+
+/** Everybody on this Mint. */
+export function PeoplePage({ screen }: { screen: ScreenProps }) {
+  const page = usePage<unknown>(screen.client, everyoneApi), all = page.data ? readPeople(page.data).people : undefined, [typed, setTyped] = useState("");
+  const name = typed.trim().toLowerCase(), people = all?.filter(person => ` ${person.name.toLowerCase()}`.includes(` ${name}`));
+  return <FlatList data={people ?? []} keyExtractor={person => person.userId} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingVertical: 8 }} refreshing={!!page.refreshing} onRefresh={page.retry}
+    ListHeaderComponent={<View style={{ paddingHorizontal: 16, paddingBottom: 8, gap: 12 }}><Text style={[st.quiet, { lineHeight: 20 }]}>{PEOPLE.detail}</Text>
+      {(all?.length ?? 0) > 8 && <SearchPill value={typed} onChange={setTyped} placeholder="Find somebody" />}</View>}
+    renderItem={({ item }) => <PersonRow screen={screen} person={item} changed={page.retry} />}
+    ListFooterComponent={all?.length === 1 ? <Text style={[st.quiet, { padding: 16 }]}>{PEOPLE.alone}</Text> : null}
+    ListEmptyComponent={page.failed ? <View style={{ padding: 16 }}><Failure error={gone.error} retry={page.retry} /></View> : all ? <Heading title="No one here has that name." /> : <ActivityIndicator color={c.mint} />} />;
+}
+
+/** The faces of the others here, where Search has nothing to look for yet. */
+export function PeopleStrip({ screen }: { screen: ScreenProps }) {
+  const page = usePage<unknown>(screen.client, everyoneApi, true), others = page.data ? readPeople(page.data).people.filter(({ me }) => !me) : [];
+  if (!others.length) return null;
+  return <View accessibilityLabel={PEOPLE.title}>
+    <View style={{ flexDirection: "row", alignItems: "center" }}><Text accessibilityRole="header" style={st.section}>{PEOPLE.title}</Text>
+      <Pressable accessibilityRole="button" accessibilityLabel="See everyone" hitSlop={10} onPress={() => screen.go({ kind: "people", title: PEOPLE.title })}><Text style={st.count}>See all</Text></Pressable></View>
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" style={{ marginHorizontal: -16 }} contentContainerStyle={{ paddingHorizontal: 16, gap: 14, paddingTop: 12 }}>
+      {others.slice(0, 20).map(person => <Pressable key={person.userId} accessibilityRole="button" accessibilityLabel={`${person.name}, ${memberText(person)}`} onPress={() => screen.go({ kind: "member", id: person.userId, title: person.name })}
+        style={({ pressed }) => [{ width: 76, alignItems: "center", gap: 8 }, pressed && { opacity: 0.6 }]}><Avatar person={person} size={72} /><Text numberOfLines={1} style={[st.name, { fontSize: 13 }]}>{person.name}</Text></Pressable>)}
+    </ScrollView>
+  </View>;
 }
 
 /** Your playlists, each with a switch. */
@@ -87,7 +113,7 @@ function ChoosePlaylists({ screen, close }: { screen: ScreenProps; close(): void
       {!mine ? page.failed ? <Failure error={gone.error} retry={page.retry} /> : <ActivityIndicator color={c.mint} /> : !mine.length && <Text style={st.quiet}>{SHOW_PLAYLISTS.none}</Text>}
       {mine?.map(({ id, title, onProfile }) => <View key={id} style={{ flexDirection: "row", alignItems: "center", minHeight: 52, gap: 16 }}>
         <Text numberOfLines={1} style={[st.name, { flex: 1 }]}>{title}</Text>
-        <Switch accessibilityLabel={`Show ${title} on your profile`} value={set[id] ?? !!onProfile} disabled={screen.offline} onValueChange={on => void change(id, on)} />
+        <Switch accessibilityLabel={`${title} is public`} value={set[id] ?? !!onProfile} disabled={screen.offline} onValueChange={on => void change(id, on)} />
       </View>)}
     </View>
   </Sheet>;
@@ -116,7 +142,7 @@ export function ProfilePage({ screen }: { screen: ScreenProps }) {
         {around("followers", followersText(followers))}<Text style={st.quiet}>·</Text>{around("following", followingText(follows))}
       </View>
       <View style={st.actions}>
-        {me ? <>{!!playlists.length && <Pill label="Choose playlists" icon={<ListPlus size={16} color={c.strong} strokeWidth={2.2} />} disabled={offline} onPress={choose} />}
+        {me ? <><Pill label="Who sees your playlists" icon={<Globe size={16} color={c.strong} strokeWidth={2.2} />} disabled={offline} onPress={choose} />
           <Pill label="Edit profile" icon={<Pencil size={16} color={c.strong} strokeWidth={2.2} />} onPress={() => go({ kind: "settings", title: "Settings" })} /></>
           : <FollowPill screen={screen} person={profile} changed={retry} />}
         {share && <Pill label="Share" icon={<Share size={16} color={c.strong} strokeWidth={2.2} />} onPress={share} />}
@@ -126,7 +152,6 @@ export function ProfilePage({ screen }: { screen: ScreenProps }) {
     {!!artists.length && <Cards screen={screen} title="Top artists this month" tiles={artists.map(artist => ({ kind: "artist" as const, id: artistPlayerId(artist.name), title: artist.name, imageUrl: artist.artworkUrl, subtitle: "Artist" }))} />}
     {playlists.length ? <Heading title="Playlists" /> : <View style={st.empty}>
       <Text style={[st.quiet, { fontSize: 15, lineHeight: 22 }]}>{emptyProfile(me, name)}</Text>
-      {me && <Button label="Choose playlists" primary disabled={offline} onPress={choose} />}
     </View>}
   </>} />;
 }
@@ -147,6 +172,7 @@ export const st = themed(() => ({
   quiet: { color: c.muted, fontSize: 14 },
   count: { color: c.text, fontSize: 14, fontWeight: "600" },
   head: { alignItems: "center", paddingHorizontal: 16, paddingTop: 8, paddingBottom: 24, gap: 10 },
+  section: { flex: 1, color: c.text, fontSize: 20, fontWeight: "700" },
   title: { color: c.strong, fontSize: 34, fontWeight: "800", textAlign: "center", marginTop: 6 },
   counts: { flexDirection: "row", alignItems: "center", flexWrap: "wrap", justifyContent: "center", gap: 8 },
   actions: { flexDirection: "row", flexWrap: "wrap", justifyContent: "center", gap: 10, marginTop: 8 },

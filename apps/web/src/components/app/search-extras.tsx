@@ -1,7 +1,6 @@
 import { ListMusic } from "lucide-react";
 import type { LyricMatch } from "@mint/client/search";
 import { coverUrls } from "@mint/client/library";
-import type { CollectionSummary } from "@mint/client";
 import Link from "@/browser/link";
 import { Artwork, PlaylistCover } from "@/components/artwork";
 import { formatDuration } from "@/lib/format";
@@ -26,9 +25,10 @@ export function LyricMatches({ matches, playDisabled, onPlay }: { matches: Lyric
   </section>;
 }
 
-/** The listener's own playlists, then those of plugins. */
+export type NamedPlaylist = { id: string; title: string; artworkUrl: string | null; artworkUrls?: string[]; /** Somebody else's public one. */ ownerName?: string };
+/** The listener's own playlists, public ones of others, then those of plugins. */
 export function PlaylistMatches({ playlists, onOpen, found = [], onOpenFound }: {
-  playlists: CollectionSummary[]; onOpen: (playlist: CollectionSummary) => void; found?: ProviderResult[]; onOpenFound?: (playlist: ProviderResult) => void;
+  playlists: NamedPlaylist[]; onOpen: (playlist: NamedPlaylist) => void; found?: ProviderResult[]; onOpenFound?: (playlist: ProviderResult) => void;
 }) {
   if (!playlists.length && !found.length) return null;
   return <section aria-label="Playlists" className="mt-8">
@@ -37,6 +37,7 @@ export function PlaylistMatches({ playlists, onOpen, found = [], onOpenFound }: 
       <Link href={`/app/collection/${encodeURIComponent(playlist.id)}`} onClick={() => onOpen(playlist)} className="block">
         <PlaylistCover urls={coverUrls(playlist)} icon={<ListMusic className="size-8" />} className="w-full rounded-lg shadow-floating" />
         <span className="mt-2 block truncate text-sm font-semibold">{playlist.title}</span>
+        {playlist.ownerName && <span className="mt-0.5 block truncate text-xs text-muted">{playlist.ownerName}</span>}
       </Link>
     </li>)}
       {found.map((playlist) => <li key={playlist.id} className="rounded-lg p-2 transition hover:bg-hover">

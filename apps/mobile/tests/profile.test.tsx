@@ -53,7 +53,7 @@ it("shows what a member shares, and follows them", async () => {
 it("helps you fill your own page", async () => {
   const { screen } = setup({ kind: "member", id: ada }, true);
   render(<ProfilePage screen={screen} />); await settle();
-  expect(ui.getByText("Choose the playlists others may see here.") && ui.getByText("Edit profile")).toBeTruthy();
+  expect(ui.getByText("Your public playlists show here.") && ui.getByText("Edit profile")).toBeTruthy();
   expect(ui.queryByText("Follow")).toBeNull();
 });
 

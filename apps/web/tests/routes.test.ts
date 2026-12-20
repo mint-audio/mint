@@ -107,10 +107,11 @@ test("primary navigation active state includes nested detail, Your music, Settin
   assert.equal(isAppDestinationActive("/appish", "/app"), false);
 });
 
-test("listener navigation has only Home, Search and Your Library, and pages of plugins come from what is installed", () => {
+test("listener navigation has only Home, Search, People and Your Library, and pages of plugins come from what is installed", () => {
   assert.deepEqual(listeningDestinations, [
     { href: "/app", label: "Home" },
     { href: "/app/search", label: "Search" },
+    { href: "/app/people", label: "People" },
     { href: "/app/collection", label: "Your Library" },
   ]);
 });

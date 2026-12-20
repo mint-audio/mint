@@ -21,6 +21,8 @@ export function songPath(song: { id?: string; videoId?: string | null; title: st
 export const songAlbumPath = (song: { id: string; title: string; album?: string; albumId: string }) =>
   `${albumPath(song.albumId)}${song.album ? "" : `&q=${part(short(song.title))}`}&song=${part(song.id)}`;
 
+/** Everybody here. */
+export const peoplePath = "/app/people";
 /** A member's own page, or who they follow or are followed by. */
 export const memberPath = (id: string, around?: "followers" | "following") => `/app/people/${part(id)}${around ? `/${around}` : ""}`;
 

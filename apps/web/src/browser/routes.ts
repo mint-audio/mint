@@ -24,6 +24,7 @@ export type BrowserRoute =
   | { kind: "collection"; id: string }
   | { kind: "artist"; id: string }
   | { kind: "song"; id: string }
+  | { kind: "people" }
   | { kind: "member"; id: string; around?: "followers" | "following" }
   | { kind: "album"; id: string }
   | { kind: "stations" }
@@ -143,6 +144,7 @@ export function browserRoute(pathname: string, search: URLSearchParams, isAdmin 
   if (station) return station[1] === "gta" ? { kind: "redirect", href: `/app/stations/${station[2]}` } : { kind: "station", id: station[2]! };
   const studio = /^\/app\/mix\/([0-9a-f-]{36})$/i.exec(path);
   if (studio) return { kind: "plugin", id: "mix", page: "mix", item: studio[1]!.toLowerCase() };
+  if (path === "/app/people") return { kind: "people" };
   const member = /^\/app\/people\/([0-9a-f-]{36})(?:\/(followers|following))?$/i.exec(path);
   if (member) return { kind: "member", id: member[1]!.toLowerCase(), around: member[2] as "followers" | "following" | undefined };
   const song = /^\/app\/song\/([0-9a-f-]{36})$/i.exec(path);

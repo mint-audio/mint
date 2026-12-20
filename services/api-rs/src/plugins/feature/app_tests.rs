@@ -132,6 +132,7 @@ async fn a_library_is_only_told_with_the_word_for_it_and_the_rights_of_the_membe
     ensure!(status == 200 && list["title"] == "Shared", "{list}");
     let id = Uuid::parse_str(list["id"].as_str().unwrap())?;
     ensure!(ask_mint(&socket, "playlists", json!({"who": ada})).await?.1 == json!({"playlists": []}));
+    sqlx::query("UPDATE music_collections SET on_profile=false WHERE id=$1").bind(id).execute(&db).await?;
     ensure!(ask_mint(&socket, "collection", json!({"who": ada, "collection": {"kind": "playlist", "id": id}})).await?.0 != 200, "not theirs to open");
     sqlx::query("INSERT INTO music_members(collection_id,user_id,can_edit,accepted) VALUES($1,$2,false,true)").bind(id).bind(uuid(1)).execute(&db).await?;
     ensure!(ask_mint(&socket, "playlists", json!({"who": ada})).await?.1 == json!({"playlists": [{"id": id, "title": "Shared", "mine": false, "edit": false}]}));

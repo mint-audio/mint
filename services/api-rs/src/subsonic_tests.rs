@@ -190,6 +190,10 @@ async fn another_app_plays_the_library_until_its_password_is_removed() -> anyhow
     let bobs = manage(&state, "bob", "POST", None, r#"{"name":"Phone"}"#, KEY).await.unwrap();
     let bob = app(format!("u=bob@example.invalid&p={}", bobs["password"].as_str().unwrap()));
     assert_eq!(bob.get("getPlaylists").await["playlists"]["playlist"], json!([]));
+    // Other apps show your own library, so a public playlist of somebody else isn't there either.
+    assert_eq!(bob.fails(&format!("getPlaylist?id={list}")).await, 70);
+    assert_eq!(bob.fails(&format!("deletePlaylist?id={list}")).await, 50);
+    sqlx::query("UPDATE music_collections SET on_profile=false").execute(&db).await?;
     for call in ["getPlaylist?id=", "deletePlaylist?id=", "updatePlaylist?name=Mine&playlistId="] {
         assert_eq!(bob.fails(&format!("{call}{list}")).await, 70, "{call}");
     }

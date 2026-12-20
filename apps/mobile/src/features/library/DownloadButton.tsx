@@ -7,6 +7,8 @@ import { plural } from "@mint/client/library";
 import type { Client, ScreenProps, Track } from "../../types";
 import { ImportStore } from "../../services/catalog";
 import { ActionIcon, DownloadGlyph } from "../../ui/headers";
+import { ArrowDownCircle } from "../../ui/icons";
+import { SheetRow } from "../../ui/sheets";
 import { colors as c, styles as themed } from "../../ui/theme";
 import { catalog, catalogAlbumId, encode, localAlbumPath, providerSong, type Album, type LocalPage } from "../discover/data";
 import { importSong } from "../catalog/imports";
@@ -76,7 +78,8 @@ export function useDownloadLists(lists: DownloadLists) {
   return lists;
 }
 
-export function DownloadButton({ screen, list, disabled }: { screen: ScreenProps; list: List; disabled?: boolean }) {
+/** What pressing Download does now, and how far it is. */
+export function useDownload(screen: ScreenProps, list: List, disabled?: boolean) {
   const { offline, notify } = screen;
   const lists = useDownloadLists(screen.lists);
   const status = lists.status(list);
@@ -95,9 +98,21 @@ export function DownloadButton({ screen, list, disabled }: { screen: ScreenProps
       { text: "Remove", style: "destructive", onPress: () => void lists.drop(list).catch(() => notify("Couldn't remove everything. Try again.")) },
     ]);
   }
+  return { status, saved, press, off: !status && (disabled || offline) };
+}
+
+/** Download in the menu of a list. */
+export function DownloadRow({ screen, list, disabled, close }: { screen: ScreenProps; list: List; disabled?: boolean; close(): void }) {
+  const { status, saved, press, off } = useDownload(screen, list, disabled);
+  return <SheetRow label={!status ? "Download" : saved ? "Remove download" : "Stop downloading"} detail={status && statusText(status)} disabled={off}
+    icon={<ArrowDownCircle size={22} color={saved ? c.mint : c.strong} />} onPress={() => { close(); press(); }} />;
+}
+
+export function DownloadButton({ screen, list, disabled }: { screen: ScreenProps; list: List; disabled?: boolean }) {
+  const { status, saved, press, off } = useDownload(screen, list, disabled);
   return <View>
     <ActionIcon label={!status ? `Download ${list.title}` : saved ? `${list.title} is downloaded. Remove` : `Downloading ${list.title}, ${statusText(status)}. Stop`}
-      disabled={!status && (disabled || offline)} onPress={press}><DownloadGlyph done={saved} /></ActionIcon>
+      disabled={off} onPress={press}><DownloadGlyph done={saved} /></ActionIcon>
     {status && !saved && <Text style={s.status} numberOfLines={1}>{statusText(status)}</Text>}
   </View>;
 }

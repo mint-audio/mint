@@ -17,6 +17,7 @@ export type ManageTabId = ManageTab;
 export const listeningDestinations = [
   { href: "/app", label: "Home" },
   { href: "/app/search", label: "Search" },
+  { href: "/app/people", label: "People" },
   { href: "/app/collection", label: "Your Library" },
 ] as const;
 

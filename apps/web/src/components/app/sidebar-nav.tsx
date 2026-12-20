@@ -262,8 +262,8 @@ function CreateBlendButton() {
   </button>;
 }
 
-const destinationIcons = { "/app": Home, "/app/search": Search, "/app/collection": Library };
-const destinationWords = { "/app": "home", "/app/search": "search", "/app/collection": "library" } as const;
+const destinationIcons = { "/app": Home, "/app/search": Search, "/app/people": Users, "/app/collection": Library };
+const destinationWords = { "/app": "home", "/app/search": "search", "/app/people": "people", "/app/collection": "library" } as const;
 type Destination = { href: string; label: string; word: string; icon: (props: { className?: string; "aria-hidden"?: boolean }) => React.ReactNode };
 const own: Destination[] = listeningDestinations.map((destination) => ({ ...destination, icon: destinationIcons[destination.href] as unknown as Destination["icon"], word: destinationWords[destination.href] }));
 /** Mint's own places, with the main pages of plugins before Your Library. A theme can name them and draw their sign by the page's id. */

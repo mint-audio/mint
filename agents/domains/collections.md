@@ -26,9 +26,9 @@ Stations in the list carry `forYou`, the listener's order (opened lately, then a
 - **Imported by:** [`acquisition`](acquisition.md), [`analysis`](analysis.md), [`api-contracts`](api-contracts.md), [`library`](library.md), [`mix`](mix.md), [`mobile`](mobile.md), [`playback`](playback.md), [`providers`](providers.md), [`web-shell`](web-shell.md), [`workers`](workers.md), [`wrapped`](wrapped.md)
 - **Live detail:** `npm run agents -- map collections` (exports, line counts, cross-domain import edges).
 
-### Owned files (44)
+### Owned files (43)
 
-- `apps/web/src/browser/` `collections.tsx`, `playlist-actions.tsx`, `playlist-detail.tsx`, `playlist-join.tsx`, `playlist-mix.test.ts`, `playlist-mix.tsx`, `radio-host.tsx`, `radio.test.ts`, `radio.ts`, `search-landing.tsx`, `smart-playlist.tsx`, `smart-shuffle-host.tsx`, `song-track-list.tsx`, `stations-api.ts`, `stations.tsx`
+- `apps/web/src/browser/` `collections.tsx`, `playlist-actions.tsx`, `playlist-detail.tsx`, `playlist-join.tsx`, `playlist-mix.tsx`, `radio-host.tsx`, `radio.test.ts`, `radio.ts`, `search-landing.tsx`, `smart-playlist.tsx`, `smart-shuffle-host.tsx`, `song-track-list.tsx`, `stations-api.ts`, `stations.tsx`
 - `apps/web/src/browser/stations-admin/` `ai-panel.tsx`, `builder.tsx`, `cover-designer.tsx`, `index.tsx`, `shared.tsx`
 - `apps/web/src/components/app/` `collection-actions.tsx`, `discovery-shelves.tsx`, `like-button.tsx`, `likes-store.ts`, `mint-cover.tsx`, `music-item.tsx`, `music-track-list.tsx`, `music-video.tsx`, `playlist-picker.tsx`, `playlists.ts`, `save-album-button.tsx`, `shelf.tsx`, `track-music-actions.tsx`
 - `apps/web/src/lib/` `music-client.ts`, `music-gestures.ts`
@@ -40,11 +40,11 @@ Stations in the list carry `forYou`, the listener's order (opened lately, then a
 
 ### Validate
 
-Owned tests: 3.
+Owned tests: 2.
 
 ```bash
 npm run typecheck -w @mint/web
-npm exec -w @mint/web -- tsx --test --test-force-exit src/browser/playlist-mix.test.ts src/browser/radio.test.ts tests/music-gestures.test.ts
+npm exec -w @mint/web -- tsx --test --test-force-exit src/browser/radio.test.ts tests/music-gestures.test.ts
 npm run typecheck -w @mint/client
 npm run typecheck -w @mint/core
 ```

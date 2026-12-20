@@ -1,7 +1,8 @@
 import { useEffect, useRef } from "react";
-import { RefreshControl, ScrollView, StyleSheet, View } from "react-native";
+import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
 import { Text } from "../ui/text";
-import { Heart } from "../ui/icons";
+import { Heart, Users } from "../ui/icons";
+import { f } from "../features/plugins/styles";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { LIKED_COLORS, homeLead, homeMood } from "@mint/client/home";
 import { searchesBeyond } from "@mint/client/plugins";
@@ -95,7 +96,7 @@ export function Home({ screen }: Props) {
   const lead = homeLead(data?.quickPicks ?? []);
   return <ScrollView contentContainerStyle={[h.page, { paddingTop: top + 20 }]} refreshControl={<RefreshControl tintColor={colors.mint}
     progressViewOffset={top} refreshing={!!page.refreshing} onRefresh={() => { page.retry(); void loadStations(screen.client); void loadPeople?.(); }} />}>
-    <View style={h.head}><Text accessibilityRole="header" style={[h.greeting, { flex: 1 }, skin()?.greeting]}>{word("greeting", greeting)}</Text><FeatureBell screen={screen} /><AssistantButton /></View>
+    <View style={h.head}><Text accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={[h.greeting, { flex: 1 }, skin()?.greeting]}>{word("greeting", greeting)}</Text><PeopleButton screen={screen} /><FeatureBell screen={screen} /><AssistantButton /></View>
     <Invites screen={screen} />
     <ListeningNow screen={screen} />
     <PlanCard go={screen.go} client={screen.client} />
@@ -115,6 +116,11 @@ export function Home({ screen }: Props) {
       <Shelves screen={screen} shelves={data.shelves.slice(2)} />
     </>}
   </ScrollView>;
+}
+
+/** Everybody here, one tap from Home. */
+function PeopleButton({ screen }: Props) {
+  return screen.offline ? null : <Pressable accessibilityRole="button" accessibilityLabel="People" hitSlop={6} onPress={() => screen.go({ kind: "people", title: "People" })} style={({ pressed }) => [f.bell, pressed && { opacity: 0.7 }]}><Users size={21} color={colors.strong} /></Pressable>;
 }
 
 function BringMusic({ screen }: Props) {

@@ -163,8 +163,8 @@ async fn access(
     .await?;
     match can_edit {
         Some(can_edit) => Ok((row, member_role(can_edit))),
-        // Anyone may open and play what its owner shows on their page.
-        None if row.get::<bool, _>("on_profile") => Ok((row, "viewer")),
+        // Anyone may open and play a public playlist. The rules of a smart one are its owner's own.
+        None if row.get::<bool, _>("on_profile") && !row.get::<bool, _>("smart") => Ok((row, "viewer")),
         None => Err(missing()),
     }
 }
@@ -429,10 +429,17 @@ async fn collection_detail_inner(
     }
     let obj = result.as_object_mut().expect("record is object");
     obj.insert("ownerName".into(), json!(owner_name));
-    // False for someone who only found it on its owner's page.
+    // False for someone who only found it, as a public playlist.
     let saved = owner || members.iter().any(|member| member["userId"] == json!(user));
     obj.insert("saved".into(), json!(saved));
     obj.insert("onProfile".into(), json!(row.get::<bool, _>("on_profile")));
+    if saved {
+        let place: Option<(bool, Option<Uuid>)> =
+            sqlx::query_as("SELECT pinned,folder_id FROM music_organization WHERE collection_id=$1 AND user_id=$2").bind(id).bind(user).fetch_optional(&mut *tx).await?;
+        let (pinned, folder) = place.unwrap_or_default();
+        obj.insert("pinned".into(), json!(pinned));
+        obj.insert("folderId".into(), json!(folder));
+    }
     obj.insert("members".into(), json!(members));
     obj.insert("role".into(), json!(role));
     obj.insert("entries".into(), json!(entries));
@@ -922,15 +929,15 @@ async fn save_shown_in(tx: &mut Transaction<'_, Postgres>, user: Uuid, id: Uuid)
     Ok(json!({"id":id,"saved":true}))
 }
 
-/// Shows a playlist on its owner's page, or takes it off. Its songs stay as they are, so nothing else has to reload.
+/// Makes a playlist public, so that it shows on its owner's page and in search, or private. Its songs stay as they are, so nothing else has to reload.
 async fn show_in(tx: &mut Transaction<'_, Postgres>, user: Uuid, id: Uuid, shown: bool) -> Result<Value, CollectionError> {
     limits(tx).await?;
     let (row, role) = access(tx, user, id, true).await?;
     if role != "owner" {
-        return Err(error(403, "Only the owner can show a playlist on their profile."));
+        return Err(error(403, "Only the owner can make a playlist public or private."));
     }
     if shown && row.get::<bool, _>("smart") {
-        return Err(error(400, "Smart playlists can't be shown on a profile."));
+        return Err(error(400, "Smart playlists are always private."));
     }
     sqlx::query("UPDATE music_collections SET on_profile=$2 WHERE id=$1")
         .bind(id)

@@ -73,7 +73,7 @@ export function PeopleHost({ userId }: { userId: string }) {
   return null;
 }
 
-export const avatarSizes = { sm: "size-6 text-[0.65rem]", row: "size-8 text-sm", md: "size-10 text-sm", lg: "size-14 text-lg", page: "size-40 text-6xl sm:size-48" } as const;
+export const avatarSizes = { sm: "size-6 text-[0.65rem]", row: "size-8 text-sm", md: "size-10 text-sm", lg: "size-14 text-lg", face: "size-20 text-2xl", page: "size-40 text-6xl sm:size-48" } as const;
 export type AvatarSize = keyof typeof avatarSizes;
 
 /** A member's face everywhere in Mint. Their name is always beside it, so it stays silent for screen readers. */

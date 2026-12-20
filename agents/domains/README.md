@@ -7,12 +7,12 @@ Each domain is a bounded context an agent session can hold at once. Cards list o
 | Domain | Scope | Files | Imports from |
 | --- | --- | ---: | --- |
 | [`desktop`](desktop.md) | The Electron program around the web build of the Expo listener: window, tray, media buttons, kept files, Discord, signed updates and the installer | 25 | — |
-| [`mobile`](mobile.md) | iOS and Android listening, mobile navigation, authenticated playback and offline storage | 260 | `api-contracts` `collections` `devices` `library` `mix` `playback` `providers` `realtime` `web-shell` `wrapped` |
-| [`api-contracts`](api-contracts.md) | Rust API routes, authorization, and browser request and response contracts | 214 | `collections` `mix` `playback` `providers` `wrapped` |
-| [`platform`](platform.md) | Mint server composition, fresh database bootstrap, and application statistics | 83 | — |
+| [`mobile`](mobile.md) | iOS and Android listening, mobile navigation, authenticated playback and offline storage | 262 | `api-contracts` `collections` `devices` `library` `mix` `playback` `providers` `realtime` `web-shell` `wrapped` |
+| [`api-contracts`](api-contracts.md) | Rust API routes, authorization, and browser request and response contracts | 217 | `collections` `mix` `playback` `providers` `wrapped` |
+| [`platform`](platform.md) | Mint server composition, fresh database bootstrap, and application statistics | 84 | — |
 | [`playback`](playback.md) | Browser transport, queues, audio delivery, DSP, DJ timing, and lyrics | 65 | `acquisition` `analysis` `api-contracts` `collections` `devices` `library` `mix` `providers` `realtime` `web-shell` |
 | [`library`](library.md) | Read-only media indexing, library browsing, and artwork | 87 | `api-contracts` `collections` `platform` `playback` `providers` `realtime` `web-shell` `wrapped` |
-| [`collections`](collections.md) | Likes, playlists, shared collections, and discovery shelves | 44 | `acquisition` `analysis` `api-contracts` `library` `mix` `playback` `providers` `realtime` `web-shell` |
+| [`collections`](collections.md) | Likes, playlists, shared collections, and discovery shelves | 43 | `acquisition` `analysis` `api-contracts` `library` `mix` `playback` `providers` `realtime` `web-shell` |
 | [`providers`](providers.md) | Spotify imports, external metadata, and chart browse | 45 | `api-contracts` `collections` `library` `playback` `realtime` `web-shell` |
 | [`acquisition`](acquisition.md) | Explicit member requests, matching, and Rust acquisition jobs | 10 | `api-contracts` `collections` `playback` `realtime` `web-shell` |
 | [`analysis`](analysis.md) | Measured DSP, scheduling, leases, and analysis administration | 38 | `acquisition` `api-contracts` `collections` `library` `playback` `web-shell` |

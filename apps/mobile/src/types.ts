@@ -26,7 +26,7 @@ export type AddSong = { id(): Promise<string>; track(): Promise<Track> };
 export type Route = {
   kind: "home" | "search" | "library" | "album" | "artist" | /** From links, until their page is found. */ "song" | "sharedPlaylist" |
     "stations" | "station" | "mix" | "playlists" | "playlist" | "blend" | "likes" | "history" | "downloads" |
-    "settings" | "sources" | /** A plugin's own page, and the settings of plugins. */ "plugin" | "plugins" | /** With an id, that article. */ "help" | "plan" | "devices" | "imports" | "report" | "player" | "social" | /** Their own page, or with `page` who follows them or whom they follow. */ "member" | /** With an id, that artist's whole list. */ "savedAlbums";
+    "settings" | "sources" | /** A plugin's own page, and the settings of plugins. */ "plugin" | "plugins" | /** With an id, that article. */ "help" | "plan" | "devices" | "imports" | "report" | "player" | "social" | /** Their own page, or with `page` who follows them or whom they follow. */ "member" | /** Everybody here. */ "people" | /** With an id, that artist's whole list. */ "savedAlbums";
   id?: string; title?: string; track?: Track;
   /** Songs on their way to a playlist, which the Playlists page then asks for. */
   adding?: { title: string; /** The artist, or how many songs. */ detail?: string; thumb?: string; ids: string[]; /** The playlist they come from. */ from?: string };

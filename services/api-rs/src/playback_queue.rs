@@ -676,7 +676,7 @@ async fn native_playlist(
     if imported {
         return Ok(PlaylistSource::Imported);
     }
-    let row = sqlx::query("SELECT rules IS NOT NULL AND rules <> 'null'::jsonb AS smart, CASE WHEN octet_length(rules::text) <= 8192 THEN rules END AS rules FROM music_collections c WHERE c.id=$1 AND (c.owner_id=$2 OR EXISTS(SELECT 1 FROM music_members m WHERE m.collection_id=c.id AND m.user_id=$2 AND m.accepted) OR c.on_profile) FOR SHARE OF c")
+    let row = sqlx::query("SELECT rules IS NOT NULL AND rules <> 'null'::jsonb AS smart, CASE WHEN octet_length(rules::text) <= 8192 THEN rules END AS rules FROM music_collections c WHERE c.id=$1 AND (c.owner_id=$2 OR EXISTS(SELECT 1 FROM music_members m WHERE m.collection_id=c.id AND m.user_id=$2 AND m.accepted) OR (c.on_profile AND (c.rules IS NULL OR c.rules='null'::jsonb))) FOR SHARE OF c")
         .bind(collection_id).bind(user).fetch_optional(&mut **tx).await?
         .ok_or_else(|| error(404, "Playlist not found or invitation not accepted."))?;
     if row.try_get::<bool, _>("smart")? {

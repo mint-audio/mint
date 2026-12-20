@@ -9,13 +9,14 @@ import { coverUrls } from "@mint/client/library";
 import { betterSpelling, searchSuggestions } from "@mint/client/search-identity";
 import { filterKind, findPlaylists, lyricMatches, lyricsSearchPath, pickSubtitle, pickVideo, recentPicks, searchFilters, songSearch, withoutPick, withPick,
   type LyricMatch, type RecentPick, type SearchFilter } from "@mint/client/search";
+import { findPeopleApi, readFound } from "@mint/client/profiles";
 import { alsoOf, withoutTwins } from "@mint/client/plugin-links";
 import { bestOf, pluginResults, pluginSearchPath, searchesBeyond, searchesText, searchOn, searchStart, silentText, type PluginKind, type SearchFrom } from "@mint/client/plugins";
 import { Art, Button, Chip } from "../ui/primitives";
 import { colors } from "../ui/theme";
 import { SearchField } from "../ui/primitives";
 import { Shelves } from "./HomeScreen";
-import { PeopleMatches } from "./ProfileScreen";
+import { PeopleMatches, PeopleStrip } from "./ProfileScreen";
 import { StationGroups } from "./StationScreen";
 import { browseAllStyles } from "../ui/cards";
 import { Clock, Search as SearchIcon, X } from "../ui/icons";
@@ -83,7 +84,7 @@ function LyricMatches({ screen, matches, onPlay }: Props & { matches: LyricMatch
   </>;
 }
 
-const playlistTile = (item: CollectionSummary): Tile => ({ kind: "playlist", id: item.id, title: item.title, imageUrl: coverUrls(item)[0], artworkUrls: coverUrls(item) });
+const playlistTile = (item: Pick<CollectionSummary, "id" | "title" | "artworkUrl" | "artworkUrls">): Tile => ({ kind: "playlist", id: item.id, title: item.title, imageUrl: coverUrls(item)[0], artworkUrls: coverUrls(item) });
 
 /** One list, as on the web: your library first, then everything else Mint can find and play. A filter goes on through its whole list. */
 export function Results({ screen, query, filter, recent, pick, opened }: Props & {
@@ -102,6 +103,7 @@ export function Results({ screen, query, filter, recent, pick, opened }: Props &
   const lists = usePage<Partial<CollectionList>>(client, playlists);
   const lyrics = usePage<unknown>(client, settled ? lyricsSearchPath(query) : "", true);
   const extra = usePage<unknown>(client, settled && (own || sources.older && all) ? pluginSearchPath(query) : "", true);
+  const others = usePage<unknown>(client, settled ? findPeopleApi(query) : "", true), members = useMemo(() => others.data ? readFound(others.data).playlists : [], [others.data]);
   const shelves = sources.older && all ? (extra.data as Pick<HomeData, "shelves"> | undefined)?.shelves ?? [] : [];
   const plugins = useMemo(() => pluginResults(extra.data), [extra.data]);
   const found = (kind: PluginKind): Item[] => plugins.results.filter(row => row.kind === kind);
@@ -117,7 +119,7 @@ export function Results({ screen, query, filter, recent, pick, opened }: Props &
   const named = (kind: "artist" | "album") => providerTiles([...both((mixed.data?.results ?? []).filter(row => row.kind === kind), kind, 20), ...filterKind[filter] === kind ? whole.rows : []], kind);
   const artistTiles = unique([...localTiles(artists.data?.items ?? [], "artist"), ...named("artist")]);
   const albumTiles = unique([...localTiles(albums.data?.items ?? [], "album"), ...named("album")]);
-  const playlistTiles = [...findPlaylists(lists.data?.collections ?? [], query).map(playlistTile),
+  const playlistTiles = [...findPlaylists(lists.data?.collections ?? [], query).map(playlistTile), ...members.map(one => ({ ...playlistTile(one), subtitle: one.ownerName })),
     ...foundPlaylists(filter === "Playlists" ? whole.rows : found("playlist"))];
   const lines = useMemo(() => lyricMatches(lyrics.data), [lyrics.data]);
   const songs = (tracks.data?.items ?? []).map(fromLocal);
@@ -258,6 +260,7 @@ export function Search({ screen }: Props) {
     {!normalized ? <ScrollView keyboardShouldPersistTaps="handled">
       <View style={browseAllStyles.landing}>
         <Recent screen={screen} recent={recent} pick={setText} clear={() => save([])} />
+        <PeopleStrip screen={screen} />
         {sources.catalog ? <StationGroups screen={screen} /> : <View style={{ gap: 12 }}>
           <Text style={[s.muted, { fontSize: 15, lineHeight: 22 }]}>{searchesText(sources)}</Text>
           <PluginHint client={client} />

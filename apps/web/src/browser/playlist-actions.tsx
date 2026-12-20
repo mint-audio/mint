@@ -1,9 +1,10 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Check, Link2, Share2, X } from "lucide-react";
 import {
-  accessChoices, canEditPlaylist, linkAccess, memberAccess, playlistJoinPath, type LinkAccess, type PlaylistRole, type PlaylistShare,
+  accessChoices, linkAccess, memberAccess, playlistJoinPath, type LinkAccess, type PlaylistRole, type PlaylistShare,
 } from "@mint/client/playlists";
-import { canShow, showDone, showLabel } from "@mint/client/profiles";
+import { playlistMenu, removeQuestion, SAVED, type PlaylistAct } from "@mint/client/playlist-menu";
+import { showDone } from "@mint/client/profiles";
 import type { ActionMenuItem } from "@/components/app/action-menu";
 import { usePlayer } from "@/components/app/player";
 import { openPlaylistPicker } from "@/components/app/playlist-picker";
@@ -26,7 +27,7 @@ import { useCopy } from "./use-copy";
 export type PlaylistDetail = CollectionDetail & { ownerName?: string; members?: { userId: string; name: string; canEdit?: boolean }[] };
 /** One 100-entry page of a playlist; `entryTotal` and `durationTotal` cover the whole playlist. */
 export type PlaylistPage = PlaylistDetail & { hasMore: boolean; entryTotal: number; durationTotal: number };
-export type PlaylistRef = { id: string; title: string; role: PlaylistRole; rules: unknown; /** Its own picture, if it has one. */ artworkUrl?: string | null; /** On its owner's page. */ onProfile?: boolean; /** False when it was only opened from there. */ saved?: boolean; /** Known only in the library lists. */ pinned?: boolean; folderId?: string | null };
+export type PlaylistRef = { id: string; title: string; description?: string; role: PlaylistRole; rules: unknown; /** Its own picture, if it has one. */ artworkUrl?: string | null; /** On its owner's page. */ onProfile?: boolean; /** False when it was only opened from there. */ saved?: boolean; /** Known only in the library lists. */ pinned?: boolean; folderId?: string | null };
 
 export const pillButton = "inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-elevated px-4 py-2 text-sm font-semibold hover:bg-hover focus-visible:outline-2 focus-visible:outline-mint disabled:opacity-40";
 export const primaryButton = "inline-flex min-h-11 items-center justify-center rounded-full bg-mint px-5 text-sm font-bold text-mint-ink hover:bg-mint-strong focus-visible:outline-2 focus-visible:outline-mint disabled:opacity-40";
@@ -80,41 +81,43 @@ export async function changePlaylist(id: string, change: Record<string, unknown>
 /** What pages of plugins can do with a list, such as a DJ mix of it. The list itself stays as it is. */
 export function useOpenings() {
   const player = usePlayer(), jam = useJamBadge(), features = useFeatures();
-  return (title: string, id?: string): ActionMenuItem[] => jam.active ? [] : openingItems(features, "playlist", id ? { kind: "playlist", id, title } : { kind: "liked", title }).map((item) => ({ ...item, disabled: !player?.ready }));
+  return (title: string, id?: string): (ActionMenuItem & { key: string })[] => jam.active ? [] : openingItems(features, "playlist", id ? { kind: "playlist", id, title } : { kind: "liked", title }).map((item) => ({ ...item, disabled: !player?.ready }));
 }
 
-/** Play, Pin, Move to folder, Rename, Share and Delete/Leave for a playlist tile, header or sidebar link. */
-export function usePlaylistMenu(playlist: PlaylistRef | null, { onDeleted }: { onDeleted?: () => void } = {}) {
+/** The page of a playlist has Play and Shuffle of its own, and can do more with its songs. */
+export type PlaylistPageActs = { can: Partial<Record<PlaylistAct, () => void>>; enhanced: boolean; keptOut: boolean; /** Nothing is in it yet. */ empty: boolean };
+
+/** The menu of a playlist, the same on its page, its tile and its sidebar link. */
+export function usePlaylistMenu(playlist: PlaylistRef | null, { onDeleted, page }: { onDeleted?: () => void; page?: PlaylistPageActs } = {}) {
   const player = usePlayer();
   const openings = useOpenings();
   const { showToast } = useToast();
-  const [dialog, setDialog] = useState<"rename" | "folder" | "people" | "delete" | "leave" | null>(null);
+  const [dialog, setDialog] = useState<"edit" | "folder" | "people" | "delete" | "leave" | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const close = () => { setDialog(null); setError(""); };
-  const owner = playlist?.role === "owner";
+  const path = `collections/${encodeURIComponent(playlist?.id ?? "")}`;
   const play = (shuffle: boolean) => playlist && player?.command({ action: "collection", collection: { kind: "playlist", id: playlist.id }, shuffle });
-  const organize = (change: { pinned?: boolean; folderId?: string | null }) => musicRequest(`collections/${encodeURIComponent(playlist!.id)}/organization`, "PATCH",
+  const organize = (change: { pinned?: boolean; folderId?: string | null }) => musicRequest(`${path}/organization`, "PATCH",
     { pinned: !!playlist!.pinned, folderId: playlist!.folderId ?? null, ...change });
-  const items: ActionMenuItem[] = !playlist ? [] : [
-    { label: "Play", onSelect: () => play(false), disabled: !player?.ready },
-    { label: "Shuffle", onSelect: () => play(true), disabled: !player?.ready },
-    ...openings(playlist.title, playlist.id),
-    { label: "Add to another playlist…", onSelect: () => openPlaylistPicker({ title: playlist.title, from: playlist.id,
-      trackIds: async () => [...await playlistTrackIds(playlist.id)] }) },
-    ...(playlist.pinned === undefined ? [] : [
-      { label: playlist.pinned ? "Unpin" : "Pin to top", onSelect: () => void organize({ pinned: !playlist.pinned }).catch((failure: unknown) => showToast(errorMessage(failure), "error")) },
-      { label: "Move to folder", onSelect: () => setDialog("folder") },
-    ]),
-    ...(canEditPlaylist(playlist) ? [{ label: "Rename", onSelect: () => setDialog("rename") }] : []),
-    ...(playlist.artworkUrl && canEditPlaylist(playlist) ? [{ label: "Use album covers", onSelect: () => void changePlaylist(playlist.id, { action: "update", artworkUrl: null })
-      .catch((failure: unknown) => showToast(errorMessage(failure), "error")) }] : []),
-    ...(owner && playlist.rules === null ? [{ label: "Share", onSelect: () => setDialog("people") }] : []),
-    ...(canShow(playlist) ? [{ label: showLabel(!!playlist.onProfile), onSelect: () => void musicRequest(`collections/${encodeURIComponent(playlist.id)}`, "PATCH", { action: "profile", shown: !playlist.onProfile })
-      .then(() => showToast(showDone(!playlist.onProfile), "success"), (failure: unknown) => showToast(errorMessage(failure), "error")) }] : []),
-    ...(playlist.saved === false ? [] : [owner ? { label: "Delete playlist", onSelect: () => setDialog("delete"), danger: true }
-      : { label: "Leave playlist", onSelect: () => setDialog("leave"), danger: true }]),
-  ];
+  /** Says what went wrong, or what was done. */
+  const run = (action: Promise<unknown>, done?: string) => void action.then(() => { if (done) showToast(done, "success"); }, (failure: unknown) => showToast(errorMessage(failure), "error"));
+  const can: Partial<Record<PlaylistAct, () => void>> = !playlist ? {} : {
+    ...(page ? {} : { play: () => void play(false), shuffle: () => void play(true) }),
+    save: () => run(musicRequest(path, "PATCH", { action: "save" }), SAVED),
+    addTo: () => openPlaylistPicker({ title: playlist.title, from: playlist.id, trackIds: async () => [...await playlistTrackIds(playlist.id)] }),
+    edit: () => setDialog("edit"),
+    covers: () => run(changePlaylist(playlist.id, { action: "update", artworkUrl: null })),
+    ...(playlist.role === "owner" ? { share: () => setDialog("people") } : {}),
+    visibility: () => run(musicRequest(path, "PATCH", { action: "profile", shown: !playlist.onProfile }), showDone(!playlist.onProfile)),
+    pin: () => run(organize({ pinned: !playlist.pinned })),
+    folder: () => setDialog("folder"),
+    copy: () => run(musicRequest<{ id: string }>("collections", "POST", { title: `${playlist.title.slice(0, 193)} (copy)`, sourceCollectionId: playlist.id }).then((copy) => navigate(playlistHref(copy.id)))),
+    leave: () => setDialog("leave"), delete: () => setDialog("delete"),
+    ...page?.can,
+  };
+  const items: ActionMenuItem[] = !playlist ? [] : playlistMenu({ ...playlist, enhanced: page?.enhanced, keptOut: page?.keptOut }, can, page?.empty ? [] : openings(playlist.title, playlist.id))
+    .map(({ act, label, danger, opening }) => opening ?? { label, onSelect: can[act]!, danger, disabled: (act === "play" || act === "shuffle") && !player?.ready });
   const finish = async (action: () => Promise<unknown>) => {
     setBusy(true); setError("");
     try { await action(); close(); return true; } catch (failure) { setError(errorMessage(failure)); return false; } finally { setBusy(false); }
@@ -123,31 +126,29 @@ export function usePlaylistMenu(playlist: PlaylistRef | null, { onDeleted }: { o
   const dialogs: ReactNode = playlist && <>
     {dialog === "folder" && <FolderDialog title={playlist.title} current={playlist.folderId ?? null} busy={busy} error={error} onClose={close}
       onMove={(folderId) => void finish(async () => organize({ folderId: await folderId() }))} />}
-    {dialog === "rename" && <RenameDialog heading="Rename playlist" title={playlist.title} busy={busy} error={error} onClose={close}
-      onSave={(title) => void finish(() => changePlaylist(playlist.id, { action: "update", title }))} />}
+    {dialog === "edit" && <RenameDialog heading="Edit details" title={playlist.title} description={playlist.description ?? ""} busy={busy} error={error} onClose={close}
+      onSave={(title, description) => void finish(() => changePlaylist(playlist.id, { action: "update", title, description }))} />}
     {dialog === "people" && <AddPeopleDialog playlistId={playlist.id} title={playlist.title} onClose={close} />}
-    <ConfirmDialog open={dialog === "delete"} onOpenChange={(open) => { if (!open) close(); }} busy={busy}
-      title={`Delete ${playlist.title}?`} confirmLabel="Delete"
-      description={<>This removes the playlist for you and everyone you shared it with. Songs stay in your library.{error && <span role="alert" className="mt-2 block text-warn">{error}</span>}</>}
-      onConfirm={() => finish(() => changePlaylist(playlist.id, { action: "delete" })).then((ok) => { if (ok) removed(); })} />
-    <ConfirmDialog open={dialog === "leave"} onOpenChange={(open) => { if (!open) close(); }} busy={busy}
-      title={`Leave ${playlist.title}?`} confirmLabel="Leave"
-      description={<>This playlist leaves your library. The owner can share it with you again.{error && <span role="alert" className="mt-2 block text-warn">{error}</span>}</>}
-      onConfirm={() => finish(() => musicRequest(`collections/${encodeURIComponent(playlist.id)}`, "PATCH", { action: "leave" })).then((ok) => { if (ok) removed(); })} />
+    {(["delete", "leave"] as const).map((way) => { const { title, text, action } = removeQuestion(playlist.title, way === "delete"); return <ConfirmDialog key={way} open={dialog === way} onOpenChange={(open) => { if (!open) close(); }} busy={busy}
+      title={title} confirmLabel={action} description={<>{text}{error && <span role="alert" className="mt-2 block text-warn">{error}</span>}</>}
+      onConfirm={() => finish(() => way === "delete" ? changePlaylist(playlist.id, { action: "delete" }) : musicRequest(path, "PATCH", { action: "leave" })).then((ok) => { if (ok) removed(); })} />; })}
   </>;
-  return { items, dialogs, openPeople: () => setDialog("people") };
+  return { items, dialogs };
 }
 
-export function RenameDialog({ heading, title, maxLength = 200, busy, error, onClose, onSave }: {
-  heading: string; title: string; maxLength?: number; busy: boolean; error: string; onClose: () => void; onSave: (title: string) => void;
+export function RenameDialog({ heading, title, description, maxLength = 200, busy, error, onClose, onSave }: {
+  heading: string; title: string; /** Only for what has one. */ description?: string; maxLength?: number; busy: boolean; error: string; onClose: () => void; onSave: (title: string, description: string) => void;
 }) {
-  const [value, setValue] = useState(title);
+  const [value, setValue] = useState(title), [about, setAbout] = useState(description ?? "");
   return <Dialog open onOpenChange={(open) => { if (!open) onClose(); }} title={heading}>
-    <form className="grid gap-4" onSubmit={(event) => { event.preventDefault(); if (value.trim() && !busy) onSave(value.trim()); }}>
+    <form className="grid gap-4" onSubmit={(event) => { event.preventDefault(); if (value.trim() && !busy) onSave(value.trim(), about.trim()); }}>
       <label className="grid gap-2 text-sm font-semibold">Name
         <input autoFocus required maxLength={maxLength} value={value} onChange={(event) => setValue(event.target.value)}
           className="ui-field min-h-11 rounded-control bg-elevated px-4 font-normal" />
       </label>
+      {description !== undefined && <label className="grid gap-2 text-sm font-semibold">Description
+        <textarea rows={3} maxLength={1000} value={about} onChange={(event) => setAbout(event.target.value)} className="ui-field rounded-control bg-elevated px-4 py-2 font-normal" />
+      </label>}
       {error && <p role="alert" className="text-sm text-warn">{error}</p>}
       <div className="flex justify-end gap-2">
         <button type="button" className={pillButton} onClick={onClose}>Cancel</button>

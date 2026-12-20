@@ -10,11 +10,11 @@ import type { Client, ScreenProps, Track } from "../types";
 import { Art, ArtistLine, Button, Chip, Field, IconButton, SearchPill } from "../ui/primitives";
 import { colors as c } from "../ui/theme";
 import { sameRow, TrackRow } from "../ui/rows";
-import { CollectionHeader } from "../ui/headers";
+import { ActionIcon, CollectionHeader, MoreGlyph } from "../ui/headers";
 import { LIKED_COLORS } from "@mint/client/home";
 import { coverUrls, plural, songSort, songSorts } from "@mint/client/library";
 import { bestOf, pluginResults, pluginSearchPath } from "@mint/client/plugins";
-import { allBlocked, playlistBlockDone, playlistBlockLabel, playlistBlockPath, type Blocks } from "@mint/client/taste";
+import { allBlocked, playlistBlockDone, playlistBlockPath, type Blocks } from "@mint/client/taste";
 import { accessChoices, canEditPlaylist, linkAccess, memberAccess, playlistJoinPath } from "@mint/client/playlists";
 import { landing, moved } from "@mint/client/reorder";
 import { DragHandle, ReorderList } from "../ui/reorder";
@@ -27,15 +27,14 @@ import { useSources } from "../features/sources";
 import { importSong, useImportStore } from "../features/catalog/imports";
 import { usePage } from "../hooks/useRequest";
 import { usePageScroll } from "../ui/pageHeader";
-import { DownloadButton } from "../features/library/DownloadButton";
 import type { List } from "../features/library/downloads";
-import { AddToPlaylist, PlaylistForm } from "../features/library/controls";
+import { PlaylistForm } from "../features/library/controls";
 import { JamContext } from "../features/social/jam";
 import type { NativePlayer } from "../features/player/engine";
-import { canShow, showDone, showLabel } from "@mint/client/profiles";
-import { openActions } from "@mint/client/features";
-import { useStage } from "../features/apps/stage";
-import { useFeatures } from "../features/plugins/load";
+import { playlistKind } from "@mint/client/profiles";
+import { keptOrder, isEnhanced, mixEntries } from "@mint/client/enhance";
+import { EnhancePanel, useEnhance } from "../features/library/enhance";
+import { aboutPlaylist, PlaylistMenu } from "../features/library/PlaylistMenu";
 import { InviteByName } from "../features/social/people";
 import { addSongs, loadPages, mergePages, music, playlistPath, playlists, savedPage, type Detail, type Page, type Row } from "../features/library/data";
 
@@ -266,22 +265,23 @@ export function HistoryControls({ client, revision, busy, change, refresh }: {
 }
 
 /** What a row can do. Read at the moment of the tap, so rows needn't be redrawn to keep it current. */
-type Taps = { play(item: Row): void; forget(ids: string[]): void };
+type Taps = { play(item: Row): void; forget(ids: string[]): void; keep(item: Row): void; hide(item: Row): void };
 
-const SongCell = memo(function SongCell({ item, first, day, screen, taps }: {
-  item: Row; first: boolean; /** Starts a new day in the history. */ day?: string; screen: ScreenProps; taps: RefObject<Taps | undefined>;
+const SongCell = memo(function SongCell({ item, first, day, adds, screen, taps }: {
+  item: Row; first: boolean; /** A suggestion can be added to the playlist. */ adds: boolean; /** Starts a new day in the history. */ day?: string; screen: ScreenProps; taps: RefObject<Taps | undefined>;
 }) {
-  const { track, note, ids } = item;
+  const { track, note, ids } = item, suggested = isEnhanced(item.key);
   return <View>
     {day && <Text accessibilityRole="header" style={[s.heading, { marginTop: first ? 4 : 20, marginBottom: 4 }]}>{day}</Text>}
-    <TrackRow track={track} screen={screen} note={note} disabled={!item.playable} swipe onPress={() => taps.current?.play(item)}
-      remove={ids && { label: removePlaysLabel(ids.length), run: () => taps.current?.forget(ids) }} />
+    <View style={s.row}><View style={s.grow}><TrackRow track={track} screen={screen} note={suggested ? "Enhanced" : note} disabled={!item.playable} swipe onPress={() => taps.current?.play(item)}
+      remove={suggested ? { label: "Remove from Enhance", run: () => taps.current?.hide(item) } : ids && { label: removePlaysLabel(ids.length), run: () => taps.current?.forget(ids) }} /></View>
+      {suggested && adds && <IconButton name="add-circle-outline" color={c.mint} label={`Add ${track.title} to this playlist`} onPress={() => taps.current?.keep(item)} />}</View>
     {!item.playable && <Text style={s.muted}>Not ready to play</Text>}
   </View>;
-}, (a, b) => a.item === b.item && a.first === b.first && a.day === b.day && sameRow(a.screen, b.screen, a.item.track.id));
+}, (a, b) => a.item === b.item && a.first === b.first && a.day === b.day && a.adds === b.adds && sameRow(a.screen, b.screen, a.item.track.id));
 
 export function Songs(screen: ScreenProps) {
-  const { client, route, player, notify, go, back } = screen, stage = useStage(), openings = openActions(useFeatures(), "playlist");
+  const { client, route, player, notify, go, back } = screen;
   const jam = useContext(JamContext)?.jam;
   const history = route.kind === "history";
   const path = route.kind === "playlist" ? playlistPath(route.id!) : `${music}/${route.kind}`;
@@ -302,7 +302,8 @@ export function Songs(screen: ScreenProps) {
     notify("This list can't be sorted right now.");
   }, [error, sort, current]);
   const sheet = useSheet();
-  const [panel, setPanel] = useState("");
+  // The library's menu opens a playlist at what was chosen there.
+  const [panel, setPanel] = useState(route.page === "enhance" ? "" : route.page ?? "");
   const [query, setQuery] = useState("");
   const close = () => setPanel("");
   // While songs are added or put in order the list itself stays as it is, and reloads once after Done.
@@ -365,14 +366,17 @@ export function Songs(screen: ScreenProps) {
     return [...cached, ...entries.filter(({ track }) => screen.liked.has(track.id) ||
       (!screen.offline && !likedAtOpen.has(track.id) && pending[track.id] !== false))];
   }, [route.kind, client, screen.downloads, screen.offline, screen.liked, likedAtOpen]);
+  const whollyHere = !history && !!page && page.next === null;
+  const enhance = useEnhance(client, detail && !detail.rules ? detail.id : "", useMemo(() => page?.rows.map(r => r.track) ?? [], [page]), whollyHere);
+  const suggested = enhance.picks, suggestedKey = suggested.map(({ track }) => track.id).join();
   /** The songs of a page as shown and played: liked, matching the search, and playable right now. */
   const choose = useCallback((from: Page | undefined, text: string) => {
-    const songs = listed(from?.rows ?? []);
+    const own = listed(from?.rows ?? []), songs: Row[] = suggested.length ? mixEntries(own, suggested).map(row => "playable" in row ? row : { key: row.key, track: row.track, playable: true }) : own;
     const needle = text.trim().toLowerCase();
     const rows = needle ? songs.filter(({ track: t }) => `${t.artist} ${t.title} ${t.album ?? ""}`.toLowerCase().includes(needle)) : songs;
     const available = screen.offline ? new Set(screen.downloads.map(t => t.id)) : null;
     return { songs, rows, playable: rows.filter(r => r.playable && (!available || available.has(r.track.id))) };
-  }, [listed, screen.offline, screen.downloads]);
+  }, [listed, suggestedKey, screen.offline, screen.downloads]);
   const { songs, rows, playable } = useMemo(() => choose(page, query), [choose, page, query]);
   // History is endless, so it plays and searches what is loaded.
   const partial = !history && !!page && page.next !== null;
@@ -395,7 +399,9 @@ export function Songs(screen: ScreenProps) {
   }
   const ordering = panel === "order";
   const taps = useRef<Taps>(undefined);
-  useEffect(() => { if ((query.trim() || ordering) && partial && !error) void fill(); }, [query, ordering, partial, page, error]);
+  useEffect(() => { if ((query.trim() || ordering || enhance.on) && partial && !error) void fill(); }, [query, ordering, enhance.on, partial, page, error]);
+  const asked = useRef(route.page === "enhance");
+  useEffect(() => { if (asked.current && detail) { asked.current = false; if (!enhance.on) enhance.set(true); } }, [detail?.id]);
   // A press may wait for songs; by then the player, likes or connection can have changed.
   const latest = useRef({ choose, screen, revision: "" });
   latest.current = { choose, screen, revision: `${revision}:${listPath}` };
@@ -436,8 +442,8 @@ export function Songs(screen: ScreenProps) {
     </View>;
   }
   const prefs = `${music}/preferences`;
-  const keptOut = panel === "edit" && !!page && allBlocked(client.read<Blocks>(`get:${prefs}`) ?? {}, page.rows.map(r => r.track.id));
-  const keepOut = () => change(playlistBlockPath(route.id!), keptOut ? "DELETE" : "PUT", undefined, () => {
+  const isKeptOut = () => !!page && allBlocked(client.read<Blocks>(`get:${prefs}`) ?? {}, page.rows.map(r => r.track.id));
+  const keepOut = (keptOut: boolean) => change(playlistBlockPath(route.id!), keptOut ? "DELETE" : "PUT", undefined, () => {
     notify(playlistBlockDone(!keptOut));
     void client.request(prefs).then(refresh, () => {});
   });
@@ -452,50 +458,44 @@ export function Songs(screen: ScreenProps) {
         : <SongSearch client={client} offline={screen.offline} add={append} />}
     </View>;
   }
-  taps.current = { play: item => void play(item), forget: ids => void change(ids.map(id => `${path}/${id}`), "DELETE") };
+  /** Adds suggestions for good, each where it was shown. */
+  const keep = async (trackIds: string[]) => {
+    const before = new Set(page!.rows.map(r => r.key)), shown = choose(page, "").rows;
+    try {
+      await addSongs(client, route.id!, trackIds);
+      enhance.drop(trackIds, false);
+      const { rows: now, detail: fresh } = mergePages(await loadPages(client, path));
+      // In another order the list says nothing about where a song belongs.
+      const order = sort ? null : keptOrder(shown, before, now.map(r => ({ entryId: r.key, trackId: r.track.id })));
+      if (order) await client.request(path, "PATCH", { action: "reorder", entryIds: order, revision: fresh!.revision }).catch(() => {});
+      notify(trackIds.length === 1 ? "Added to this playlist" : `Added ${trackIds.length} songs`);
+    } catch (reason) { notify(message(reason)); }
+    refresh();
+  };
+  const openMenu = () => {
+    const keptOut = isKeptOut(), songs = async () => {
+      const all = await whole();
+      if (!all) throw new Error("The songs couldn't load. Try again.");
+      return listed(all.rows).map(row => row.track.id);
+    };
+    sheet(close => <PlaylistMenu screen={screen} about={detail ? { ...aboutPlaylist(detail), enhanced: enhance.on, keptOut } : { liked: true }} title={kept.title} list={kept} songs={songs} refresh={refresh} gone={back} close={close}
+      acts={{ enhance: () => enhance.set(!enhance.on), add: () => setPanel("add"), order: () => { setQuery(""); arrange(""); setPanel("order"); }, edit: () => setPanel("edit"), rules: () => setPanel("edit"),
+        share: () => setPanel("members"), ...(page?.rows.length ? { keepOut: () => void keepOut(keptOut) } : {}) }} />);
+  };
+  taps.current = { keep: item => void keep([item.track.id]), hide: item => enhance.drop([item.track.id], true), play: item => void play(item), forget: ids => void change(ids.map(id => `${path}/${id}`), "DELETE") };
   return <FlatList {...scroll} contentContainerStyle={s.list} data={rows} keyboardShouldPersistTaps="handled"
     keyExtractor={item => item.key} windowSize={9}
-    renderItem={({ item, index }) => <SongCell item={item} first={!index} day={item.day !== rows[index - 1]?.day ? item.day : undefined} screen={screen} taps={taps} />} refreshing={loading && !current} onRefresh={refresh}
+    renderItem={({ item, index }) => <SongCell item={item} first={!index} day={item.day !== rows[index - 1]?.day ? item.day : undefined} adds={canEdit} screen={screen} taps={taps} />} refreshing={loading && !current} onRefresh={refresh}
     onEndReached={() => { if (page && !error) void load(page); }}
     ListHeaderComponent={<View style={s.section}>
       {history ? <HistoryControls {...{ client, revision, busy, change, refresh }} /> :
         page && <CollectionHeader liked={!detail} uris={covers} title={detail?.title ?? "Liked Songs"} byline={detail ? detail.ownerName : "Your favorites"} onByline={detail?.saved === undefined ? undefined : () => go({ kind: "member", id: detail.ownerId, title: detail.ownerName })}
-          meta={`${detail?.rules ? "Smart playlist" : "Playlist"} · ${plural(route.kind === "likes" && page.next === null ? songs.length : page.total ?? 0, "song")}${detail ? ` · ${Math.round(detail.durationTotal / 60)} min` : ""}`}
+          meta={`${detail ? playlistKind(detail) : "Playlist"} · ${plural(route.kind === "likes" && page.next === null ? songs.length : page.total ?? 0, "song")}${detail ? ` · ${Math.round(detail.durationTotal / 60)} min` : ""}`}
           description={detail?.description} disabled={!playable.length && !partial} loading={waiting} onPlay={() => play()} onShuffle={() => play(undefined, true)}>
-          <DownloadButton screen={screen} list={kept} disabled={!songs.length && !partial} />
-          <AddToPlaylist screen={screen} title={kept.title} thumb={kept.thumb} from={detail?.id} disabled={!songs.length} ids={async () => {
-            const all = await whole();
-            if (!all) throw new Error("The songs couldn't load. Try again.");
-            return listed(all.rows).map(row => row.track.id);
-          }} />
+          <ActionIcon label={`More options for ${kept.title}`} onPress={openMenu}><MoreGlyph /></ActionIcon>
         </CollectionHeader>}
-      {!history && page && <View style={s.wrap}>
-        {stage.able && playable.length > 2 && openings.map(({ feature, action }) => <Chip key={`${feature.id}:${action.id}`} label={action.name}
-          onPress={() => stage.tap(feature.id, { action: action.id, page: action.opens!, about: detail ? { kind: "playlist", id: detail.id, title: detail.title } : { kind: "liked", title: "Liked Songs" } })} />)}
-        {detail?.saved === false && <Chip label="Save to library" active onPress={() => void change(path, "PATCH", { action: "save" }, () => notify("Saved to your library"))} />}
-        {detail && !detail.rules && <>
-          {canEdit && <><Chip label="+ Songs" onPress={() => setPanel("add")} />
-          <Chip label="Reorder" onPress={() => { setQuery(""); arrange(""); setPanel("order"); }} /></>}
-          <Chip label={owner ? "Share" : "People"} onPress={() => setPanel("members")} />
-        </>}
-        {detail && <Chip label={canEdit ? "Edit" : "More"} active={panel === "edit"} onPress={() => setPanel(panel === "edit" ? "" : "edit")} />}
-      </View>}
-      {detail && panel === "edit" && <>
-        {canEdit && <PlaylistForm key={detail.revision} initial={detail} busy={locked} close={close} save={body => patch({ action: "update", ...body }, close)} />}
-        <View style={s.wrap}>
-          {!detail.rules && <Button label="Make a copy" disabled={locked} onPress={() => {
-            const title = `${detail.title.slice(0, 193)} (copy)`;
-            void change(playlists, "POST", { title, sourceCollectionId: detail.id }, ({ id }) => go({ kind: "playlist", id, title }));
-          }} />}
-          {!detail.rules && !!page?.rows.length && <Button label={playlistBlockLabel(keptOut)} disabled={locked || screen.offline} onPress={keepOut} />}
-          {canShow(detail) && <Button label={showLabel(!!detail.onProfile)} disabled={locked || screen.offline} onPress={() =>
-            void change(path, "PATCH", { action: "profile", shown: !detail.onProfile }, () => notify(showDone(!detail.onProfile)))} />}
-          {detail.saved !== false && <Button label={owner ? "Delete playlist" : "Leave playlist"} disabled={locked} onPress={() =>
-            confirm(owner ? "Delete playlist?" : "Leave playlist?",
-              owner ? "Removes this playlist for everyone it’s shared with. Songs stay in your library." : "You will lose access to this playlist.",
-              owner ? "Delete" : "Leave", () => owner ? patch({ action: "delete" }, back) : change(path, "PATCH", { action: "leave" }, back))} />}
-        </View>
-      </>}
+      {detail && enhance.on && <EnhancePanel enhance={enhance} canEdit={canEdit} busy={locked} keep={() => void keep(suggested.map(({ track }) => track.id))} />}
+      {detail && canEdit && panel === "edit" && <PlaylistForm key={detail.revision} initial={detail} busy={locked} close={close} save={body => patch({ action: "update", ...body }, close)} />}
       {!!songs.length && <>
         {history && <View style={s.wrap}>
           <Button primary label="Play" disabled={!playable.length} onPress={() => play()} />

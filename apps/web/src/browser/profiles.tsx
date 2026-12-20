@@ -1,18 +1,19 @@
 // A member's own page as on Spotify: their photo and name, who they follow, the playlists they show and what they listen to most.
 import { coverUrls, plural } from "@mint/client/library";
-import { memberPath } from "@mint/client/links";
+import { memberPath, peoplePath } from "@mint/client/links";
 import { artistPlayerId } from "@mint/client/playback";
 import {
   aroundApi, aroundEmpty, aroundTitle, canShow, emptyProfile, findPeopleApi, followApi, followersText, followingText, playlistsText, profileApi, readPeople, readProfile,
-  SHOW_PLAYLISTS, type Around, type Member, type Profile, type ShownPlaylist,
+  everyoneApi, memberText, PEOPLE, readFound, SHOW_PLAYLISTS, type Around, type Found, type Member, type Profile, type ShownPlaylist,
 } from "@mint/client/profiles";
-import { Check, Link2, ListPlus, UserRound } from "lucide-react";
+import { Check, Globe, Link2, UserRound } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { usePlayer } from "@/components/app/player";
 import { ArtistCard, Card } from "@/components/app/shelf";
 import { artistPath } from "@mint/client/links";
 import { Dialog, Switch } from "@/components/ui/interactive";
 import { Skeleton } from "@/components/ui/primitives";
+import { TrackSearch } from "@/components/app/music-track-list";
 import { useToast } from "@/components/ui/toast";
 import { musicRequest, type CollectionList } from "@/lib/music-client";
 import { albumGrid, BackButton, LoadError, Section } from "./catalog-pages";
@@ -64,24 +65,58 @@ function PersonRow({ person }: { person: Member }) {
     <Avatar {...person} ring="ring-transparent" />
     <span className="min-w-0 flex-1">
       <Link href={memberPath(person.userId)} className="block truncate font-semibold focus-visible:outline-2 focus-visible:outline-mint"><span className="absolute inset-0" aria-hidden />{person.name}</Link>
-      <span className="block truncate text-sm text-muted">{person.me ? "You" : followersText(person.followers)}</span>
+      <span className="block truncate text-sm text-muted">{memberText(person)}</span>
     </span>
     {!person.me && <span className="relative"><FollowPerson person={person} /></span>}
   </li>;
 }
 
-/** People whose name starts with what was typed. With `only` it is all that is shown, so it also says when nobody has that name. */
-export function PeopleMatches({ typed, only }: { typed: string; only: boolean }) {
+/** Members and their public playlists with the typed name, for Search. Without an answer the rest still shows. */
+export function useFound(typed: string): { found?: Found; error?: string; retry: () => void } {
   const [settled, setSettled] = useState("");
   useEffect(() => { const timer = window.setTimeout(() => setSettled(typed), 300); return () => window.clearTimeout(timer); }, [typed]);
-  const path = findPeopleApi(settled), { value, error, retry } = useAsked(path, readPeople);
-  // Beside music it is an extra: without it, or on an older server, the rest still shows.
-  if (!value?.people.length && !only) return null;
+  const { value, error, retry } = useAsked(findPeopleApi(settled), readFound);
+  return { found: settled === typed ? value : undefined, error, retry };
+}
+
+/** With `only` it is all that is shown, so it also says when nobody has that name. */
+export function PeopleMatches({ search: { found, error, retry }, only }: { search: ReturnType<typeof useFound>; only: boolean }) {
+  const people = found?.people;
+  if (!people?.length && !only) return null;
   return <section aria-label="People" className="mt-8">
     {!only && <h2 className="mb-2 text-xl font-bold">People</h2>}
-    {error ? <LoadError message={error} onRetry={retry} /> : !value || settled !== typed ? only && <p role="status" className="text-sm text-muted">Searching…</p>
-      : !value.people.length && <p className="text-sm text-muted">No one here has that name.</p>}
-    {!!value?.people.length && <ul className="grid max-w-2xl gap-1">{value.people.slice(0, only ? undefined : 4).map((person) => <PersonRow key={person.userId} person={person} />)}</ul>}
+    {error ? <LoadError message={error} onRetry={retry} /> : !people ? <p role="status" className="text-sm text-muted">Searching…</p>
+      : !people.length && <p className="text-sm text-muted">No one here has that name.</p>}
+    {!!people?.length && <ul className="grid max-w-2xl gap-1">{people.slice(0, only ? undefined : 4).map((person) => <PersonRow key={person.userId} person={person} />)}</ul>}
+  </section>;
+}
+
+/** Everybody on this Mint. */
+export function PeoplePage() {
+  const { value, error, retry } = useAsked(everyoneApi, readPeople), [typed, setTyped] = useState("");
+  const name = typed.trim().toLowerCase(), people = value?.people.filter((person) => ` ${person.name.toLowerCase()}`.includes(` ${name}`));
+  return <section className="mx-auto max-w-3xl">
+    <h1 className="text-3xl font-extrabold tracking-tight sm:text-5xl">{PEOPLE.title}</h1>
+    <p className="mb-5 mt-2 text-muted">{PEOPLE.detail}</p>
+    {(value?.people.length ?? 0) > 8 && <div className="mb-4 flex"><TrackSearch label="Find somebody" value={typed} onChange={setTyped} /></div>}
+    {error ? <LoadError message={error} onRetry={retry} /> : !people ? <p role="status" className="text-muted">Loading…</p>
+      : <ul className="grid gap-1">{people.map((person) => <PersonRow key={person.userId} person={person} />)}</ul>}
+    {people && !people.length && <p className="text-muted">No one here has that name.</p>}
+    {value?.people.length === 1 && <p className="mt-4 text-muted">{PEOPLE.alone}</p>}
+  </section>;
+}
+
+/** The faces of the others here, where Search has nothing to look for yet. */
+export function PeopleStrip() {
+  const { value } = useAsked(everyoneApi, readPeople), others = value?.people.filter(({ me }) => !me) ?? [];
+  if (!others.length) return null;
+  return <section aria-label={PEOPLE.title} className="mb-10">
+    <div className="mb-2 flex items-center justify-between"><h2 className="text-xl font-bold">{PEOPLE.title}</h2>
+      <Link href={peoplePath} className="rounded-full px-3 py-2 text-sm font-semibold text-muted hover:text-fg focus-visible:outline-2 focus-visible:outline-mint">See all</Link></div>
+    <ul className="-mx-2 flex overflow-x-auto [scrollbar-width:none]">{others.slice(0, 20).map(({ userId, name }) => <li key={userId} className="w-24 shrink-0 sm:w-28">
+      <Link href={memberPath(userId)} className="grid justify-items-center gap-2 rounded-xl p-2 hover:bg-hover focus-visible:outline-2 focus-visible:outline-mint">
+        <Avatar userId={userId} name={name} size="face" ring="ring-transparent" /><span className="w-full truncate text-center text-sm font-semibold">{name}</span></Link>
+    </li>)}</ul>
   </section>;
 }
 
@@ -114,16 +149,16 @@ export function ProfilePage({ id }: { id: string }) {
   if (!profile) return error ? <><BackButton /><LoadError message={error} onRetry={retry} /></> : <div role="status" aria-label="Loading the profile" className="flex flex-col items-center gap-6 sm:flex-row">
     <Skeleton className="size-40 rounded-full" /><div className="grid gap-3"><Skeleton className="h-10 w-56 rounded" /><Skeleton className="h-4 w-40 rounded" /></div></div>;
   const { me, name, playlists, artists } = profile;
-  const choose = <button type="button" className={playlists.length ? pillButton : `${primaryButton} gap-2`} onClick={() => setChoosing(true)}><ListPlus className="size-4" aria-hidden />Choose playlists</button>;
+  const choose = <button type="button" className={pillButton} onClick={() => setChoosing(true)}><Globe className="size-4" aria-hidden />Who sees your playlists</button>;
   return <section className="mx-auto max-w-6xl" aria-label={`${name}’s profile`}>
     <Head profile={profile}>
-      {me ? <>{!!playlists.length && choose}<Link href="/app/settings" className={pillButton}><UserRound className="size-4" aria-hidden />Edit profile</Link></>
+      {me ? <>{choose}<Link href="/app/settings" className={pillButton}><UserRound className="size-4" aria-hidden />Edit profile</Link></>
         : <FollowPerson key={String(profile.following)} person={profile} />}
       <button type="button" className={pillButton} onClick={() => void copy(`${window.location.origin}${memberPath(id)}`)}><Link2 className="size-4" aria-hidden />Copy link</button>
     </Head>
     {!me && <ListeningNow only={profile.userId} />}
     {playlists.length ? <Section title="Playlists"><ul className={albumGrid}>{playlists.map((playlist) => <ShownCard key={playlist.id} playlist={playlist} />)}</ul></Section>
-      : <div className="rounded-2xl bg-elevated/60 p-6"><p className="text-muted">{emptyProfile(me, name)}</p>{me && <div className="mt-4">{choose}</div>}</div>}
+      : <div className="rounded-2xl bg-elevated/60 p-6"><p className="text-muted">{emptyProfile(me, name)}</p></div>}
     {!!artists.length && <Section title="Top artists this month"><ul className={albumGrid}>
       {artists.map((artist) => <ArtistCard key={artist.name} href={artistPath(artistPlayerId(artist.name))} title={artist.name} imageUrl={artist.artworkUrl} />)}</ul></Section>}
     {choosing && <ChoosePlaylists onClose={() => setChoosing(false)} />}
@@ -152,7 +187,7 @@ function ChoosePlaylists({ onClose }: { onClose: () => void }) {
     {!list ? !error && <p role="status" className="text-sm text-muted">Loading…</p> : !list.length ? <p className="text-sm text-muted">{SHOW_PLAYLISTS.none}</p>
       : <ul className="grid max-h-[55dvh] gap-1 overflow-y-auto">{list.map(({ id, title, onProfile }) => <li key={id} className="flex min-h-12 items-center gap-4 rounded-md px-2">
         <span className="min-w-0 flex-1 truncate font-semibold">{title}</span>
-        <Switch label={`Show ${title} on your profile`} checked={!!onProfile} disabled={busy === id} onCheckedChange={(on) => void set(id, on)} />
+        <Switch label={`${title} is public`} checked={!!onProfile} disabled={busy === id} onCheckedChange={(on) => void set(id, on)} />
       </li>)}</ul>}
   </Dialog>;
 }

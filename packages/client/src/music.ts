@@ -30,6 +30,7 @@ export const collectionListSchema = z.object({
 });
 export type CollectionList = z.infer<typeof collectionListSchema>;
 export const collectionDetailSchema = collectionRecordSchema.extend({
+  /** Missing unless it is in your library. */ pinned: z.boolean().optional(), folderId: z.string().nullish(),
   onProfile: z.boolean().optional(), /** False when it was only opened from its owner's page. */ saved: z.boolean().optional(),
   role: z.enum(["owner", "editor", "viewer"]),
   entries: z.array(z.object({ entryId: z.uuid(), position: z.number().int(), track: trackViewSchema })),

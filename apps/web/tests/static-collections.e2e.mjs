@@ -213,14 +213,15 @@ try {
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true);
   // Playlist tiles open the same menu from "⋯" (always shown on small screens) and right-click.
   await page.getByRole("button", { name: "More options for Renamed playlist" }).click();
-  await page.getByRole("menuitem", { name: "Rename" }).waitFor();
+  await page.getByRole("menuitem", { name: "Edit details" }).waitFor();
   await page.keyboard.press("Escape");
   await page.getByRole("menu").waitFor({ state: "detached" });
   // Smart playlists use the same page, with their own choices instead of adding songs.
   title = "Smart mix"; rules = { order: "artist", limit: 100 }; revision = 1;
   await page.goto(`http://mint.test/app/collection/${id}`);
   await page.getByRole("heading", { name: "Smart mix" }).waitFor();
-  await page.getByRole("button", { name: "Change songs" }).click();
+  await page.getByRole("button", { name: "More options for Smart mix" }).first().click();
+  await page.getByRole("menuitem", { name: "Choose what goes in" }).click();
   await page.getByRole("button", { name: "Newest first" }).click();
   await page.locator("summary", { hasText: "More" }).click();
   await page.getByLabel("Artist", { exact: true }).fill(" Test artist ");

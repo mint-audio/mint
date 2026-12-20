@@ -311,4 +311,10 @@ const MIGRATIONS: &[Migration] = &[
         checksum: "13e7af263b1f92f9bfd09eeef4483ee92f8490531bf7d1c73e1dd4b18985dfdb",
         sql: include_str!("../migrations/0051_profiles_and_follows.sql"),
     },
+    Migration {
+        version: 52,
+        name: "0052_public_by_default",
+        checksum: "26d88ad7a4b26791c4d2a4222699a7e620b621803474baa81b1fef7ebad0965d",
+        sql: include_str!("../migrations/0052_public_by_default.sql"),
+    },
 ];

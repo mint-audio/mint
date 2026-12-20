@@ -3,7 +3,7 @@
 import React, { createContext, useContext, useMemo, useState } from "react";
 import { FlatList, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import Slider from "@react-native-community/slider";
-import { Disc3, Heart, ListMusic, Maximize2, PictureInPicture2, Plus, Quote, Repeat, Repeat1, Shuffle, SkipBack, SkipForward, Volume2, VolumeX, X } from "../ui/icons";
+import { Disc3, Heart, ListMusic, Maximize2, PictureInPicture2, Plus, Quote, Repeat, Repeat1, Shuffle, SkipBack, SkipForward, Users, Volume2, VolumeX, X } from "../ui/icons";
 import { LIKED_COLORS } from "@mint/client/home";
 import type { LibraryFilter } from "@mint/client/library";
 import { LinearGradient } from "expo-linear-gradient";
@@ -69,11 +69,12 @@ export function Sidebar({ shell, places, go, open }: { shell: Shell; places: Pla
     finally { setCreating(false); }
   }
   const main = stage.able ? mainPlaces(features).map(({ feature, page, name, icon }) => ({ name: page.id as WordKey, label: name, icon: FEATURE_GLYPHS[icon], on: stage.sound?.feature === feature.id, press: () => stage.open({ feature: feature.id, page: page.id }) })) : [];
-  const rows = [...places.slice(0, 2), ...main, ...places.slice(2)];
+  const people = { name: "people" as WordKey, label: "People", icon: Users, on: open?.kind === "people" || open?.kind === "member", press: () => go({ kind: "people", title: "People" }) };
+  const rows = [...places.slice(0, 2), people, ...main, ...places.slice(2)];
   return <View style={[st.sidebar, look?.dock, { paddingTop: TITLE_BAR + 4 }]}>
     <View style={st.brand}><MintMark size={26} /><Text style={st.brandText}>{worn().app.name || "Mint"}</Text></View>
     <View accessibilityRole="tablist" style={{ gap: 2 }}>
-      {rows.map(({ name, label, icon: Icon, on: focused, press }) => { const on = focused && !marked; return <Pressable key={name} accessibilityRole="tab" accessibilityLabel={label} accessibilityState={{ selected: on }} onPress={press}
+      {rows.map(({ name, label, icon: Icon, on: focused, press }) => { const on = focused && !marked && (name as string === "people" || !people.on); return <Pressable key={name} accessibilityRole="tab" accessibilityLabel={label} accessibilityState={{ selected: on }} onPress={press}
         style={state => [st.place, on && st.placeOn, over(state) && !on && { backgroundColor: tint(0.06) }]}>
         {hasItems(name) ? <PlaceItem place={name} size={24} /> : <Icon size={21} color={on ? w.lit : w.muted} strokeWidth={2.1} />}
         <Text numberOfLines={1} style={[st.placeText, { color: on ? w.text : w.muted }]}>{word(name, label)}</Text>

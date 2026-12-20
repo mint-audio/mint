@@ -32,6 +32,7 @@ export type Member = { userId: string; name: string; /** Missing from an older s
 
 export type Detail = Playlist & {
   entryTotal: number; durationTotal: number; ownerName: string; /** False when it was only opened from its owner's page; missing from an older server. */ saved?: boolean;
+  /** Missing unless it is in your library. */ pinned?: boolean; folderId?: string | null;
   members: Member[]; collaborators: (Member & { accepted: boolean })[];
   /** Only for the owner of a fixed playlist; missing from an older server. */ share?: PlaylistShare;
 };

@@ -583,7 +583,10 @@ function playlistPage(path: string) {
   return { id: "list", title: "Mix", role: "owner", rules: null, revision: 1, entryTotal: 3, durationTotal: 180, ownerName: "Listener",
     members: [], collaborators: [], entries: page ? [entry(3)] : [entry(1), entry(2)], hasMore: !page };
 }
-const show = (children: React.ReactNode) => render(<SafeAreaProvider><NavigationContainer>{children}</NavigationContainer></SafeAreaProvider>);
+const show = (children: React.ReactNode) => render(<SafeAreaProvider><NavigationContainer><SheetHost>{children}</SheetHost></NavigationContainer></SafeAreaProvider>);
+/** Opens the menu of something by its name. */
+const dots = async (title: string) => fireEventAsync.press(await screen.findByLabelText(`More options for ${title}`));
+const pick = async (label: string) => { await dots("Mix"); await fireEventAsync.press(screen.getByLabelText(label)); };
 const rest = async (play: jest.Mock) => (await play.mock.calls[0][4])?.map((track: { id: string }) => track.id);
 const played = (play: jest.Mock) => play.mock.calls[0][0].map((track: { id: string }) => track.id);
 
@@ -643,10 +646,10 @@ test("a playlist shared for listening plays but offers no changes", async () => 
   const { props } = playlist(path => ({ ...playlistPage(path), role: "viewer", members: [{ userId: "u", name: "Ada", canEdit: false }] }));
   show(<Songs {...props} />);
   await screen.findByText("Song 1");
-  for (const label of ["+ Songs", "Reorder", "Edit", "Share"]) expect(screen.queryByText(label)).toBeNull();
-  fireEvent.press(screen.getByText("More"));
+  await dots("Mix");
+  for (const label of ["Add songs", "Reorder songs", "Edit details", "Share", "Make private"]) expect(screen.queryByText(label)).toBeNull();
   expect(screen.getByText("Leave playlist")).toBeTruthy();
-  fireEvent.press(screen.getByText("People"));
+  await fireEventAsync.press(screen.getByText("People"));
   expect(screen.getByText("Can listen")).toBeTruthy();
 });
 
@@ -658,7 +661,7 @@ test("an owner turns a playlist's link on", async () => {
     return { ...playlistPage(path), share };
   });
   show(<Songs {...props} />);
-  fireEvent.press(await screen.findByText("Share"));
+  await pick("Share");
   expect(screen.queryByText("Send link")).toBeNull();
   await fireEventAsync.press(screen.getByText("Can listen"));
   expect(sent).toEqual([{ action: "share", access: "listen", revision: 1 }]);
@@ -674,7 +677,7 @@ test("an owner invites people to a playlist by name or email", async () => {
   const search = jest.fn(async () => ({ ok: true, json: async () => ({ users: [{ id: "u", name: "Ada" }] }) }));
   const store = { subscribe: () => () => {}, get: () => null };
   show(<PeopleContext.Provider value={{ client: { ...props.client, fetch: search }, store } as never}><Songs {...props} /></PeopleContext.Provider>);
-  fireEvent.press(await screen.findByText("Share"));
+  await pick("Share");
   fireEvent.changeText(screen.getByLabelText("Invite by name or email"), "ada");
   await fireEventAsync.press(await screen.findByLabelText("Invite Ada"));
   expect(await screen.findByText("Already in")).toBeTruthy();
@@ -706,7 +709,7 @@ test("searching a playlist finds songs further down", async () => {
   expect(await screen.findByText("Song 3")).toBeTruthy();
 });
 
-test("+ Songs finds library and other songs, adds each with one tap and lets a failed one be retried", async () => {
+test("Add songs finds library and other songs, adds each with one tap and lets a failed one be retried", async () => {
   const added: string[] = [];
   let refuse = true;
   const { props } = playlist((path, method, body) => {
@@ -728,7 +731,7 @@ test("+ Songs finds library and other songs, adds each with one tap and lets a f
   });
   (props.client as unknown as { fetch: unknown }).fetch = fetcher;
   const view = show(<ImportProvider client={props.client} player={props.player} notify={props.notify}><Songs {...props} /></ImportProvider>);
-  fireEvent.press(await screen.findByText("+ Songs"));
+  await pick("Add songs");
   fireEvent.changeText(screen.getByLabelText("Search for songs"), "echo");
   await screen.findByText("Echo Two");
   expect(screen.queryByText("echo")).toBeNull();
@@ -744,14 +747,14 @@ test("+ Songs finds library and other songs, adds each with one tap and lets a f
   view.unmount();
 });
 
-test("+ Songs keeps library results when the wider search fails", async () => {
+test("Add songs keeps library results when the wider search fails", async () => {
   const { props } = playlist(path => {
     if (path.includes("/library?")) return { tracks: [{ ...song, id: "own", title: "Echo", stage: "ready", durationSec: 60, artworkUrl: "" }], nextPage: null };
     if (path.includes("/catalog/search")) throw new Error("No connection");
     return playlistPage(path);
   });
   const view = show(<ImportProvider client={props.client} player={props.player} notify={props.notify}><Songs {...props} /></ImportProvider>);
-  fireEvent.press(await screen.findByText("+ Songs"));
+  await pick("Add songs");
   fireEvent.changeText(screen.getByLabelText("Search for songs"), "echo");
   expect(await screen.findByText("Some songs couldn't load.")).toBeTruthy();
   expect(screen.getByText("Echo")).toBeTruthy();
@@ -833,10 +836,10 @@ function library(change: (path: string, method: string, body?: unknown) => unkno
       return change(path, method, body);
     }) };
   const props = { route: { kind: "library" }, client, go, notify, player: {}, liked: new Set(), downloads: [], offline: false } as unknown as ScreenProps;
+  props.lists = keptLists(props.client);
   show(<SheetHost><Discover {...props} /></SheetHost>);
   return { sent, go, notify };
 }
-const dots = async (title: string) => fireEventAsync.press(await screen.findByLabelText(`More options for ${title}`));
 
 test("the dots act on that item: pin, unpin, rename and remove", async () => {
   const { sent, go } = library();
@@ -849,7 +852,7 @@ test("the dots act on that item: pin, unpin, rename and remove", async () => {
   await fireEventAsync.press(screen.getByLabelText("Pin to top"));
   await dots("Abba");
   await fireEventAsync.press(screen.getByLabelText("Unfollow"));
-  await dots("Mix");
+  await dots("Duo");
   await fireEventAsync.press(screen.getByLabelText("Rename"));
   fireEvent.changeText(screen.getByLabelText("Name"), " Night ");
   await fireEventAsync.press(screen.getByText("Save"));
@@ -858,9 +861,32 @@ test("the dots act on that item: pin, unpin, rename and remove", async () => {
     ["DELETE", "/api/music/pins/album/MPREa", undefined],
     ["PUT", "/api/music/pins/blend/b", undefined],
     ["DELETE", "/api/music/artist-follows/UCa", undefined],
-    ["PATCH", "/api/music/collections/list", { revision: 7, action: "update", title: "Night" }],
+    ["POST", "/api/blends/b/rename", { name: "Night" }],
   ]);
   expect(go).not.toHaveBeenCalled();
+  await pick("Edit details");
+  expect(go).toHaveBeenCalledWith({ kind: "playlist", id: "list", title: "Mix", page: "edit" });
+});
+
+test("a playlist has Play, Shuffle and one menu, and Enhance keeps what is added where it was shown", async () => {
+  const sent: object[] = [], ids = ["s1", "s2", "s3"], patch = (body: { action: string; trackIds?: string[] }) => { sent.push(body); if (body.trackIds) ids.push(...body.trackIds); return {}; };
+  const { props } = playlist((path, method, body) => method === "PATCH" ? patch(body as never)
+    : !path.startsWith("/api/music/collections") ? { items: [{ track: { ...song, id: "new", title: "Fits well", stage: "ready", durationSec: 60 }, reason: "Like s1" }] }
+    : { ...playlistPage(path), onProfile: true, entryTotal: ids.length, hasMore: false, entries: ids.map(id => ({ entryId: `e-${id}`, track: { ...song, id, title: id, stage: "ready", durationSec: 60, artworkUrl: "" } })) });
+  const kept = new Map<string, unknown>();
+  Object.assign(props.client, { read: (key: string) => kept.get(key), write: (key: string, value: unknown) => kept.set(key, value) });
+  show(<Songs {...props} />);
+  await screen.findByText("s1");
+  for (const label of ["+ Songs", "Edit", "Share", "More"]) expect(screen.queryByText(label)).toBeNull();
+  expect(screen.getByText(/^Public playlist · /)).toBeTruthy();
+  await pick("Enhance");
+  expect(await screen.findByText("Fits well")).toBeTruthy();
+  await fireEventAsync.press(screen.getByLabelText("Add Fits well to this playlist"));
+  await waitFor(() => expect(sent.length).toBeGreaterThan(1));
+  expect(sent[0]).toMatchObject({ trackIds: ["new"] });
+  expect(sent[1]).toMatchObject({ action: "reorder" });
+  await pick("Turn off Enhance");
+  expect(screen.queryByText("Enhance is on")).toBeNull();
 });
 
 test("a folder shows only its playlists, and a failed move stays open with the reason", async () => {
@@ -902,7 +928,7 @@ test("a Blend in the library opens as its own page, plays, and says why when it 
 test("Download on a playlist saves every page, also after the page is closed", async () => {
   const { props } = playlist(playlistPage);
   const view = show(<Songs {...props} />);
-  await fireEventAsync.press(await screen.findByLabelText("Download Mix"));
+  await pick("Download");
   view.unmount();
   await waitFor(() => expect(props.downloads.map(track => track.id).sort()).toEqual(["s1", "s2", "s3"]));
   expect(props.lists.status({ kind: "playlist", id: "list" })).toEqual({ state: "saved", total: 3, saved: 3 });

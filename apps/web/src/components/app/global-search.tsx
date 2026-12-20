@@ -14,7 +14,6 @@ import { ReportIssueButton } from "@/components/app/report-issue";
 import { fetchCatalog } from "@/lib/browser-catalog";
 import { formatDuration } from "@/lib/format";
 import type { CatalogCollectionAlbum, CatalogSongItem as CatalogSearchSong, RecordingSearchItem } from "@mint/client";
-import type { CollectionSummary } from "@mint/client";
 import { betterSpelling, searchSuggestions } from "@mint/client/search-identity";
 import { searchFilters, type LyricMatch, type RecentPick, type SearchFilter } from "@mint/client/search";
 import { coverUrls } from "@mint/client/library";
@@ -28,7 +27,7 @@ import { TrackMenuButton, usePlayer } from "./player";
 import { ArtistLink } from "./music-links";
 import { MusicItem } from "./music-item";
 import { DiscoveryShelves } from "./discovery-shelves";
-import { LyricMatches, PlaylistMatches } from "./search-extras";
+import { LyricMatches, PlaylistMatches, type NamedPlaylist } from "./search-extras";
 
 const recentKey = "mint:recent-searches";
 const browseTiles = [
@@ -77,7 +76,7 @@ const emptyCatalogAlbums: CatalogCollectionAlbum[] = [];
 const emptyGroups: ResultGroup[] = [];
 const emptyPlayerItems: PlayerItem[] = [];
 const emptyRecordings: RecordingResult[] = [];
-const emptyPlaylists: CollectionSummary[] = [];
+const emptyPlaylists: NamedPlaylist[] = [];
 const emptyLyrics: LyricMatch[] = [];
 const songRowClass = "group flex min-h-16 items-center gap-3 rounded-control px-2 py-2 hover:bg-hover focus-within:bg-hover";
 const songActionClass = "grid size-11 shrink-0 place-items-center rounded-full text-muted hover:bg-line hover:text-fg focus-visible:outline-2 focus-visible:outline-mint disabled:opacity-40";
@@ -128,8 +127,8 @@ export function GlobalSearch({ initialQuery, discoverySeeds, discoveryAvailable 
   renderProviderSong?: ProviderSongRenderer;
   /** Replaces the default empty state (recent searches and browse tiles) when the query is blank. */
   emptyState?: (search: (query: string) => void) => ReactNode;
-  /** The listener's playlists with this name, and library songs with these words in their lyrics. */
-  playlists?: CollectionSummary[]; lyrics?: LyricMatch[];
+  /** Playlists of the listener and public ones with this name, and library songs with these words in their lyrics. */
+  playlists?: NamedPlaylist[]; lyrics?: LyricMatch[];
   /** Something was opened or played from the results. */
   onPick?: (pick: RecentPick) => void;
   /** Below the results: loads more of them. */
