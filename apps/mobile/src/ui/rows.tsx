@@ -4,7 +4,7 @@ import { Text } from "./text";
 import { ArrowDownCircle, ListEnd, MoreHorizontal } from "./icons";
 import type { AddSong, RemoveSong, ScreenProps, Track } from "../types";
 import { colors, styles as themed } from "./theme";
-import { Art, ArtistLine } from "./primitives";
+import { Art, ArtistLine, ArtistNames } from "./primitives";
 import { LikeButton } from "./likeButton";
 import { Swipe } from "./swipe";
 import { onRightClick, over } from "../hooks/useRoom";
@@ -59,7 +59,7 @@ export function TrackRow({ track, screen, add, remove, note, missing, working, d
         <Text numberOfLines={1} style={{ color: current ? colors.mint : colors.text, fontSize: 16, fontWeight: "600" }}>{track.title}</Text>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 4, marginTop: 2 }}>
           {downloaded && <ArrowDownCircle color={colors.mint} size={14} />}
-          <ArtistLine explicit={track.explicit} also={track.also} style={{ flexShrink: 1, color: colors.muted, fontSize: 14 }}>{note ? `${note} · ` : ""}{track.artist || track.album || "Unknown artist"}</ArtistLine>
+          <ArtistLine explicit={track.explicit} also={track.also} style={{ flexShrink: 1, color: colors.muted, fontSize: 14 }}>{note ? `${note} · ` : ""}{track.artist ? blocked ? track.artist : <ArtistNames track={track} go={screen.go} /> : track.album || "Unknown artist"}</ArtistLine>
         </View>
       </View>
     </Pressable>

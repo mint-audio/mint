@@ -19,7 +19,7 @@ import { SongVersionsSheet, useVersionsOffered } from "./versions";
 import { FeatureActions, FeatureOpenings } from "../features/plugins/actions";
 import { shareSong } from "./share";
 import { colors } from "./theme";
-import { artistPlayerId, splitArtists } from "@mint/client/playback";
+import { creditedArtists } from "@mint/client/playback";
 import { Sheet, SheetRow, sheetStyles, useSheet } from "./sheets";
 
 export function Actions({ screen, track, add, remove, from, close }: {
@@ -30,10 +30,9 @@ export function Actions({ screen, track, add, remove, from, close }: {
   const radio = useRadio(screen);
   // A saved song that is linked belongs to the artist of the song that describes it.
   const described = useDescribedArtist(client, add ? null : track.id), artistId = described ?? track.artistId;
-  const credited = splitArtists(track.artist);
-  // Everyone on a song of the library has a page of their own.
-  const artists = artistId?.startsWith("ar_") && credited.length > 1 ? credited.slice(0, 5).map(name => ({ id: artistPlayerId(name), name, label: `Go to ${name}` }))
-    : artistId ? [{ id: artistId, name: track.artist, label: "Go to artist" }] : [];
+  const credited = artistId ? creditedArtists({ artist: track.artist, artistId, artistIds: described ? undefined : track.artistIds }) : [];
+  // Everyone on a song has a page of their own.
+  const artists = credited.slice(0, 5).map(({ id, name }) => ({ id, name, label: credited.length > 1 ? `Go to ${name}` : "Go to artist" }));
   const saved = screen.downloads.some(t => t.id === track.id);
   const liked = screen.liked.has(track.id);
   const blocks = client.read<Blocks>("get:/api/music/preferences") ?? {};

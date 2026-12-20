@@ -192,6 +192,13 @@ export function splitArtists(artist: string, ids: readonly string[] = []): strin
   return merged.length ? merged : [whole];
 }
 
+/** Everybody credited on a song, each with the id of their own page. Where a catalog gave ids, those decide. */
+export function creditedArtists({ artist, artistId, artistIds }: { artist?: string; artistId?: string; artistIds?: readonly string[] }): { name: string; id: string }[] {
+  const ids = artistIds?.length ? artistIds : artistId && !artistId.startsWith("ar_") ? [artistId] : [];
+  const names = splitArtists(artist ?? "", ids);
+  return names.map((name, index) => ({ name, id: ids.length === names.length ? ids[index]! : names.length === 1 && artistId || artistPlayerId(name) }));
+}
+
 /** Where a song of the library leads: the page of its first artist, and its album if it has one. */
 export const libraryLinks = (artist: string, album?: string | null) => ({
   artistId: artist.trim() ? artistPlayerId(splitArtists(artist)[0] ?? artist) : undefined,

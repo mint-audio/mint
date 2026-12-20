@@ -100,9 +100,8 @@ pub(crate) fn album_candidates(
         )));
     }
     if let Some(id) = video.filter(|id| valid_video_id(id)) {
-        urls.extend(allowed_url(&format!(
-            "https://i.ytimg.com/vi/{id}/hqdefault.jpg"
-        )));
+        // Not every video has the large one.
+        urls.extend(["maxresdefault", "hqdefault"].iter().filter_map(|size| allowed_url(&format!("https://i.ytimg.com/vi/{id}/{size}.jpg"))));
     }
     let mut unique = Vec::with_capacity(urls.len());
     for url in urls {
@@ -404,7 +403,9 @@ impl PublicArtwork {
     /// One allowlisted image: from what Mint keeps, or fetched once for everyone who asks. That there is none is
     /// remembered too, for a shorter time.
     pub(crate) async fn image(&self, url: &url::Url) -> Fetch<Arc<PublicImage>> {
-        let key = format!("picture:{url}");
+        // Stills of videos come in a black frame, which nobody wants on a cover.
+        let still = url.host_str() == Some("i.ytimg.com");
+        let key = format!("{}:{url}", if still { "still" } else { "picture" });
         if let Some(missed) = self.missed(&key) {
             return missed;
         }
@@ -412,6 +413,10 @@ impl PublicArtwork {
         let wanted = url.clone();
         let kept = self.images.get(&super::kept::PICTURES, &key, || async move {
             match timeout(FETCH_TIMEOUT, fetcher.fetch_image(wanted)).await.unwrap_or(Fetch::Unavailable) {
+                Fetch::Found(body) if still => {
+                    let framed = body.clone();
+                    Ok(tokio::task::spawn_blocking(move || super::looks::unframed(&framed)).await.ok().flatten().map_or(body, Bytes::from))
+                }
                 Fetch::Found(body) => Ok(body),
                 Fetch::Missing => Err(Fetch::Missing),
                 Fetch::Unavailable => Err(Fetch::Unavailable),

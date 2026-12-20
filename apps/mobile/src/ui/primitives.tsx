@@ -7,6 +7,8 @@ import { LinearGradient } from "expo-linear-gradient";
 import { colors, colors as c, styles as themed, tint, worn } from "./theme";
 import { coverUrl, skin } from "./looks";
 import { LIKED_COLORS } from "@mint/client/home";
+import { creditedArtists } from "@mint/client/playback";
+import type { Track } from "../types";
 import { pictureAgain } from "@mint/client/picture";
 import { alsoLabel, alsoOf, bestAlso, type Also } from "@mint/client/plugin-links";
 import Ionicons from "@expo/vector-icons/Ionicons";
@@ -117,6 +119,13 @@ export function AlsoMark({ also }: { also?: readonly Also[] | null }) {
   // Lists here are read as the server sends them; what makes no sense is left out.
   const known = alsoOf(also), best = bestAlso(known);
   return best && <Text allowFontScaling={false} numberOfLines={1} accessibilityLabel={known.map(alsoLabel).join(", ")} style={explicitStyles.also}>{alsoLabel(best)}</Text>;
+}
+
+/** Each credited artist by name, and a press on one opens their page. */
+export function ArtistNames({ track, go, style }: { track: Pick<Track, "artist" | "artistId" | "artistIds">; go(route: { kind: "artist"; id: string; title: string }): void; style?: StyleProp<TextStyle> }) {
+  return <>{creditedArtists(track).map(({ name, id }, index) => <React.Fragment key={`${index}:${id}`}>
+    {index > 0 && ", "}<Text accessibilityRole="link" style={style} onPress={() => go({ kind: "artist", id, title: name })}>{name}</Text>
+  </React.Fragment>)}</>;
 }
 
 /** A song's artist, after a small E when the song is explicit and the tag of another source that has it. */

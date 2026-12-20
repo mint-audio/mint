@@ -15,7 +15,7 @@ import { cast } from "../features/devices/cast";
 import { BeatCover, useSongShape } from "../features/player/SongShape";
 import { SongVideoSwitch, useMusicVideo, VideoScreen, type VideoClock } from "../features/player/MusicVideo";
 import { ListMusic, Quote } from "../ui/icons";
-import { Art, ArtistLine } from "../ui/primitives";
+import { Art, ArtistLine, ArtistNames } from "../ui/primitives";
 import { colors, styles as themed, tint } from "../ui/theme";
 import { DeviceButton, PlaybackControls } from "../ui/player";
 import { LikeButton } from "../ui/likeButton";
@@ -111,8 +111,7 @@ export default function PlayerScreen(props: ScreenProps & {
       {!panel && <DragArea style={s.identity}>
         <View style={s.flex}>
           <Text numberOfLines={1} style={s.title}>{track.title}</Text>
-          <ArtistLine explicit={track.explicit} onPress={track.artistId ? () => go({ kind: "artist", id: track.artistId, title: track.artist }) : undefined}
-            style={s.artist}>{track.artist}</ArtistLine>
+          <ArtistLine explicit={track.explicit} style={s.artist}><ArtistNames track={track} go={go} /></ArtistLine>
         </View>
         {heart}
       </DragArea>}

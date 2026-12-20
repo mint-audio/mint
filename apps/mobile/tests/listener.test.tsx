@@ -413,6 +413,19 @@ test("offline Home leads with downloaded lists, artists and songs, and unsaved s
   await act(async () => {});
 });
 
+test("each artist of a song opens their own page, and the rest of the row still plays it", async () => {
+  const go = jest.fn(), onPress = jest.fn();
+  const client = { request: async () => ({}), url: (path?: string) => path ?? "", read: () => undefined } as unknown as ScreenProps["client"];
+  const props = { route: { kind: "home" }, client, downloads: [], player: {}, go, liked: new Set() } as unknown as ScreenProps;
+  render(<TrackRow screen={props} track={{ ...song, title: "Duet", artist: "Sol, Luna" }} onPress={onPress} />);
+  fireEvent.press(screen.getByText("Luna"));
+  expect(go).toHaveBeenCalledWith({ kind: "artist", id: expect.stringMatching(/^ar_/), title: "Luna" });
+  expect(onPress).not.toHaveBeenCalled();
+  fireEvent.press(screen.getByText("Duet"));
+  expect(onPress).toHaveBeenCalledTimes(1);
+  await act(async () => {});
+});
+
 test("typing on drops the outdated search and looks the final one up twice, not per section", async () => {
   jest.useFakeTimers();
   try {

@@ -8,7 +8,7 @@ import type { DownloadLists } from "./features/library/downloads";
 
 export type Track = {
   id: string; title: string; artist: string; album?: string; thumb?: string;
-  duration?: number; artistId?: string; albumId?: string; explicit?: boolean;
+  duration?: number; artistId?: string; /** Of everybody credited, in the same order, if a catalog knows them all. */ artistIds?: string[]; albumId?: string; explicit?: boolean;
   /** Where a downloaded song came from in a catalog album, so that album finds it offline. */
   videoId?: string;
   /** Where it came from and its licence, when the list it is in says so. */

@@ -14,7 +14,7 @@ jest.mock("@react-navigation/native", () => ({ useFocusEffect: (run: () => void)
 jest.mock("../src/ui/reorder", () => ({ Swipe: ({ children }: { children: React.ReactNode }) => children, ReorderList: () => null, DragHandle: () => null }));
 jest.mock("../src/ui/headers", () => ({ CollectionHeader: () => null }));
 jest.mock("../src/ui/pageHeader", () => ({ usePageScroll: () => ({}) }));
-jest.mock("../src/ui/primitives", () => { const { Text } = require("react-native"); return { Art: () => null, ArtistLine: Text, Button: ({ label, onPress }: { label: string; onPress(): void }) => <Text onPress={onPress}>{label}</Text>, SearchPill: () => null, Chip: () => null, Field: () => null }; });
+jest.mock("../src/ui/primitives", () => { const { Text } = require("react-native"); return { Art: () => null, ArtistLine: Text, ArtistNames: ({ track }: { track: { artist: string } }) => <Text>{track.artist}</Text>, Button: ({ label, onPress }: { label: string; onPress(): void }) => <Text onPress={onPress}>{label}</Text>, SearchPill: () => null, Chip: () => null, Field: () => null }; });
 jest.mock("../src/ui/wash", () => ({ useWash: () => {} }));
 jest.mock("../src/ui/share", () => ({}));
 jest.mock("../src/features/library/DownloadButton", () => ({ DownloadButton: () => null }));

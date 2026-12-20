@@ -1,3 +1,5 @@
+import { creditedArtists } from "@mint/client/playback";
+import { ArtistNames } from "../ui/primitives";
 // One album page for every album: library albums show the full catalog track list when Mint knows it,
 // catalog albums show which songs you already have. Tap any song to play it.
 import React from "react";
@@ -57,6 +59,8 @@ export function Album({ screen }: Props) {
   const artist = album?.artist || first?.artist || (playlist && album.origin?.from) || "";
   const artistRoute = first?.artistId ? { kind: "artist" as const, id: first.artistId, title: artist }
     : album?.artist_ids?.[0] ? { kind: "artist" as const, id: album.artist_ids[0], title: artist } : undefined;
+  // Two artists on an album lead to two pages.
+  const credited = artistRoute && creditedArtists({ artist, artistId: artistRoute.id, artistIds: album?.artist_ids }), several = !!credited && credited.length > 1;
   const artistId = album?.artist_ids?.[0], seed = canRadio(artistId) ? artistId : undefined;
   const minutes = Math.round(songs.reduce((sum, song) => sum + (song.duration ?? 0), 0) / 60000);
   // As on the web: only when some of its songs are in Mint.
@@ -65,7 +69,7 @@ export function Album({ screen }: Props) {
     .filter(Boolean).join(" · ");
   return <Songs screen={screen} songs={songs} shared={shared(songs)} onward albumId={album ? browseId : undefined} header={(play, playable) => <>
     <View style={{ paddingHorizontal: 16 }}>
-    <CollectionHeader uri={client.url(cover)} title={title} byline={artist} meta={meta} also={alsoOf(album?.also)} description={album?.description} onByline={artistRoute ? () => screen.go(artistRoute) : undefined}
+    <CollectionHeader uri={client.url(cover)} title={title} byline={several ? <ArtistNames track={{ artist, artistId: artistRoute!.id, artistIds: album?.artist_ids }} go={screen.go} /> : artist} meta={meta} also={alsoOf(album?.also)} description={album?.description} onByline={artistRoute && !several ? () => screen.go(artistRoute) : undefined}
       disabled={!playable} onPlay={() => play()} onShuffle={() => play(true)}>
       <AlbumSave screen={screen} id={browseId || id} title={title} artist={artist} thumb={album?.thumbnail_url} />
       {playable && <DownloadButton screen={screen} list={{ kind: "album", id: album?.tracks.length ? browseId : id, title, thumb: cover }}

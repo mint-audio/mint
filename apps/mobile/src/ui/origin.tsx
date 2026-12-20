@@ -6,6 +6,7 @@ import { alsoOf, describedLines, describedOf } from "@mint/client/plugin-links";
 import { isAdmin, useSources } from "../features/sources";
 import type { Client, ScreenProps, Track } from "../types";
 import { usePage } from "../hooks/useRequest";
+import { creditedArtists } from "@mint/client/playback";
 import { Art, ArtistLine } from "./primitives";
 import { Check, Disc3, ExternalLink, FileText, Folder, Globe, Info, UserRound, type LucideIcon } from "./icons";
 import { Sheet, SheetRow, sheetStyles } from "./sheets";
@@ -40,7 +41,7 @@ export function SongDetails({ screen: { client, go }, track, close }: { screen: 
   const why = songChoice(usePage<unknown>(client, saved ? `/api/sources/songs/${track.id}` : "").data);
   const known = info.data?.track, also = alsoOf(track.also?.length ? track.also : known?.also);
   const row = (Icon: LucideIcon, label: string, text: string, onPress?: () => void, outside?: boolean) =>
-    <SheetRow key={label} icon={<Icon size={24} color={colors.strong} />} label={text} detail={label} onPress={onPress}
+    <SheetRow key={`${label}:${text}`} icon={<Icon size={24} color={colors.strong} />} label={text} detail={label} onPress={onPress}
       trailing={outside ? <ExternalLink size={18} color={colors.muted} /> : undefined} />;
   const visit = (kind: "artist" | "album", id?: string, title?: string) => id ? () => { close(); go({ kind, id, title }); } : undefined;
   return <Sheet close={close} title="Song details" header={<View style={sheetStyles.trackHead}>
@@ -48,7 +49,7 @@ export function SongDetails({ screen: { client, go }, track, close }: { screen: 
       <View style={{ flex: 1 }}><Text numberOfLines={2} style={sheetStyles.trackTitle}>{track.title}</Text>
         <ArtistLine explicit={track.explicit} style={sheetStyles.trackArtist}>{track.artist}</ArtistLine></View>
     </View>}>
-    {!!track.artist && row(UserRound, "Artist", track.artist, visit("artist", track.artistId, track.artist))}
+    {track.artistId ? creditedArtists(track).map(({ id, name }) => row(UserRound, "Artist", name, visit("artist", id, name))) : !!track.artist && row(UserRound, "Artist", track.artist)}
     {!!track.album && row(Disc3, "Album", track.album, visit("album", track.albumId, track.album))}
     {lines(track.origin ?? info.data?.track?.origin).map(({ label, text, href }) =>
       row(label === "Found in" ? Globe : FileText, label, text, href ? () => open(href) : undefined, !!href))}

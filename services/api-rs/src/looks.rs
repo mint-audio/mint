@@ -53,6 +53,49 @@ fn read(bytes: &[u8]) -> Option<DynamicImage> {
     reader.decode().ok()
 }
 
+/// A still of a video without the black bars around it, and where it is a cover between two plain sides, only the
+/// cover. None: there is nothing to cut off.
+pub(super) fn unframed(bytes: &[u8]) -> Option<Vec<u8>> {
+    let picture = read(bytes)?.to_rgb8();
+    let (width, height) = picture.dimensions();
+    let dark = |x: u32, y: u32| picture.get_pixel(x, y).0.iter().all(|part| *part < 24);
+    let row = |y: u32| (0..width).all(|x| dark(x, y));
+    let top = (0..height / 2).take_while(|y| row(*y)).count() as u32;
+    let bottom = (0..height / 2).take_while(|y| row(height - 1 - y)).count() as u32;
+    // Nothing but black.
+    if top + bottom >= height * 4 / 5 { return None; }
+    // Bars are equally high. A dark picture isn't a bar, nor is the edge of a night sky.
+    let bars = |one: u32, other: u32, of: u32| one.min(other) * 30 > of && one.abs_diff(other) * 25 <= of;
+    let (mut y, mut high) = (0, height);
+    // One line more, where the bar and the picture run into each other.
+    if bars(top, bottom, height) { (y, high) = (top + 1, height - top - bottom - 2); }
+    let column = |x: u32| (y..y + high).all(|y| dark(x, y));
+    let left = (0..width / 2).take_while(|x| column(*x)).count() as u32;
+    let right = (0..width / 2).take_while(|x| column(width - 1 - x)).count() as u32;
+    if left + right >= width * 4 / 5 { return None; }
+    let (mut x, mut wide) = (0, width);
+    if bars(left, right, width) { (x, wide) = (left + 1, width - left - right - 2); }
+    if wide > high + high / 5 {
+        let side = (wide - high) / 2;
+        // Nearly every pixel of a plain side has the same colour. Next to the cover they run into each other.
+        let plain = |from: u32, to: u32| {
+            let middle = picture.get_pixel((from + to) / 2, y + high / 2).0;
+            let (mut all, mut same) = (0u32, 0u32);
+            for (x, y) in (from..to).step_by(3).flat_map(|x| (y..y + high).step_by(3).map(move |y| (x, y))) {
+                all += 1;
+                same += u32::from(picture.get_pixel(x, y).0.iter().zip(middle).all(|(one, other)| one.abs_diff(other) <= 10));
+            }
+            all > 0 && same * 100 >= all * 97
+        };
+        let edge = (side / 12).max(2);
+        if side > 2 * edge && plain(x, x + side - edge) && plain(x + wide - side + edge, x + wide) { (x, wide) = (x + side, high); }
+    }
+    if (wide, high) == (width, height) { return None; }
+    let mut out = Vec::new();
+    image::imageops::crop_imm(&picture, x, y, wide, high).to_image().write_with_encoder(JpegEncoder::new_with_quality(&mut out, 92)).ok()?;
+    Some(out)
+}
+
 /// How many times as long as its short side a picture is.
 fn long(picture: &DynamicImage) -> f64 {
     let (width, height) = (picture.width(), picture.height());
@@ -298,6 +341,27 @@ mod tests {
         for wrong in ["look=huge", "look=tone", "look=tone&inks=000000-ffffff", "look=dither&inks=00000g-555555-aaaaaa-ffffff", "look=tone&inks=é0000-555555-aaaaaa-ffffff"] {
             assert!(wanted(wrong).is_err(), "{wrong}");
         }
+    }
+
+    /// A still as YouTube makes them: `bar` lines of black, plain sides and a cover in the middle.
+    fn still(width: u32, height: u32, bar: u32, sides: bool) -> Vec<u8> {
+        let (high, mut out) = (height - 2 * bar, Vec::new());
+        let left = (width - high) / 2;
+        image::RgbImage::from_fn(width, height, |x, y| if y < bar || y >= height - bar { image::Rgb([0; 3]) } else if x >= left && x < left + high { image::Rgb([200, (x % 200) as u8, (y % 200) as u8]) } else if sides { image::Rgb([40, 60, 90]) } else { image::Rgb([(x % 250) as u8, 120, (y % 250) as u8]) })
+            .write_with_encoder(JpegEncoder::new_with_quality(&mut out, 90)).unwrap();
+        out
+    }
+
+    #[test]
+    fn stills_lose_their_bars_and_plain_sides() {
+        let size = |bytes: Vec<u8>| unframed(&bytes).and_then(|bytes| read(&bytes)).map(|picture| (picture.width(), picture.height()));
+        let near = |found: Option<(u32, u32)>, width: u32, height: u32| found.is_some_and(|(w, h)| w.abs_diff(width) <= 4 && h.abs_diff(height) <= 4);
+        assert!(near(size(still(480, 360, 45, true)), 270, 270), "{:?}", size(still(480, 360, 45, true)));
+        assert!(near(size(still(480, 360, 45, false)), 480, 270));
+        assert!(near(size(still(1280, 720, 0, true)), 720, 720));
+        assert_eq!((size(still(1280, 720, 0, false)), size(still(300, 300, 0, true)), unframed(b"no picture")), (None, None, None));
+        let black = { let mut out = Vec::new(); image::RgbImage::new(480, 360).write_with_encoder(JpegEncoder::new_with_quality(&mut out, 90)).unwrap(); out };
+        assert_eq!(size(black), None);
     }
 
     #[test]

@@ -8,7 +8,7 @@ import { LIKED_COLORS } from "@mint/client/home";
 import type { LibraryFilter } from "@mint/client/library";
 import { LinearGradient } from "expo-linear-gradient";
 import type { Route, ScreenProps } from "../types";
-import { Art, ArtistLine, HostLogo, MintMark, PlaylistArt } from "../ui/primitives";
+import { Art, ArtistLine, ArtistNames, HostLogo, MintMark, PlaylistArt } from "../ui/primitives";
 import { Avatar, usePeople } from "../features/social/avatar";
 import { AssistantButton } from "../features/help/assistant";
 import { clock, DeviceButton, PlayButton, Transport } from "../ui/player";
@@ -143,7 +143,7 @@ export function PlayerBar({ shell, go, expand }: { shell: Shell; go(route: Route
         <View style={[st.words, { flexGrow: 0, flexBasis: "auto" }]}>
           <Text numberOfLines={1} style={st.song} onPress={track.albumId ? () => go({ kind: "album", id: track.albumId, title: track.album }) : expand}>{track.title}</Text>
           {p.device ? <Text numberOfLines={1} style={[st.sub, { color: w.lit, fontWeight: "700" }]}>Playing on {p.device.name}</Text>
-            : <ArtistLine explicit={track.explicit} style={st.sub} onPress={track.artistId ? () => go({ kind: "artist", id: track.artistId, title: track.artist }) : undefined}>{track.artist || track.album || "Unknown artist"}</ArtistLine>}
+            : <ArtistLine explicit={track.explicit} style={st.sub}>{track.artist ? <ArtistNames track={track} go={go} /> : track.album || "Unknown artist"}</ArtistLine>}
         </View>
         <LikeButton on={on} label={on ? `Remove ${track.title} from Liked Songs` : `Save ${track.title} to Liked Songs`} onPress={() => like(track)} color={w.muted} size={19} style={st.small} />
       </> : <Text style={st.sub}>Nothing playing</Text>}

@@ -134,6 +134,7 @@ fn only_allowlisted_https_sources_become_candidates() {
         [
             "https://archive.org/cover.png",
             "https://coverartarchive.org/release-group/6f6e4f5a-0000-4000-8000-000000000001/front-500",
+            "https://i.ytimg.com/vi/fixture_001/maxresdefault.jpg",
             "https://i.ytimg.com/vi/fixture_001/hqdefault.jpg",
         ]
     );

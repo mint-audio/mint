@@ -15,6 +15,9 @@ import { desktop } from "../desktop/bridge";
 import { metered } from "./network";
 import { HttpError, send, unreachable, upgrades, type Session } from "./transport";
 
+/** The app keeps covers for good. A new number lets go of the old ones: 2 is without black bars. */
+const COVERS = "v2";
+
 export const key = "mint.listener";
 
 /** The record that says whether songs use less mobile data. */
@@ -186,7 +189,7 @@ export function connect(session: SavedSession, expire: () => void) {
   const covers = new Map(Object.entries(read<Record<string, string>>("covers") ?? {}));
   const coversComing = new Map<string, Promise<boolean>>();
   async function fetchCover(path: string, address: string) {
-    const name = randomUUID(), file = `${dir}cover-${name}`;
+    const name = `${COVERS}-${randomUUID()}`, file = `${dir}cover-${name}`, old = covers.get(path);
     let saved = false;
     try {
       await FS.makeDirectoryAsync(dir, { intermediates: true });
@@ -198,6 +201,7 @@ export function connect(session: SavedSession, expire: () => void) {
     if (saved) {
       covers.set(path, name);
       write("covers", Object.fromEntries(covers));
+      if (old) await FS.deleteAsync(`${dir}cover-${old}`, { idempotent: true }).catch(() => {});
     } else await FS.deleteAsync(file, { idempotent: true }).catch(() => {});
     return saved;
   }
@@ -225,10 +229,17 @@ export function connect(session: SavedSession, expire: () => void) {
       return { uri: file.uri, dispose() { if (file.exists) file.delete(); } };
     } finally { clearTimeout(timer); }
   }
+  function remote(path: string) {
+    try {
+      const url = new URL(pictureUrl(path), server);
+      if (url.origin === server && url.pathname.startsWith("/api/artwork/")) url.searchParams.set("v", COVERS);
+      return url.protocol === "https:" || url.origin === server ? url.href : "";
+    } catch { return ""; }
+  }
   /** Keeps a cover on this phone. False when it couldn't. */
   async function cover(path?: string) {
-    const address = path && client.url(path);
-    if (!path || !address || covers.has(path)) return true;
+    const address = path && remote(path), saved = path && covers.get(path);
+    if (!path || !address || saved && (saved.startsWith(`${COVERS}-`) || !path.startsWith("/api/artwork/"))) return true;
     if (offline || closed) return false;
     const job = coversComing.get(path) ?? fetchCover(path, address).finally(() => coversComing.delete(path));
     coversComing.set(path, job);
@@ -387,11 +398,7 @@ export function connect(session: SavedSession, expire: () => void) {
     url(path) {
       if (!path) return "";
       const saved = covers.get(path);
-      if (saved) return `${dir}cover-${saved}`;
-      try {
-        const url = new URL(pictureUrl(path), server);
-        return url.protocol === "https:" || url.origin === server ? url.href : "";
-      } catch { return ""; }
+      return saved ? `${dir}cover-${saved}` : remote(path);
     },
     offline: () => offline,
     prepare(songs, playing) {

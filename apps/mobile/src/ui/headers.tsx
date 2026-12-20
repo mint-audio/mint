@@ -17,7 +17,7 @@ import { Resource } from "../hooks/useRequest";
 
 /** The top of every album, playlist, station and Liked Songs: cover, title, who made it, how much there is, then Play. */
 export function CollectionHeader({ uri, uris, liked, cover, title, byline, onByline, meta, also, description, disabled, loading, onPlay, onShuffle, children }: {
-  uri?: string; /** A playlist's cover. */ uris?: string[]; liked?: boolean; /** Generated art, for stations. */ cover?: Cover; title: string; byline?: string; onByline?: () => void;
+  uri?: string; /** A playlist's cover. */ uris?: string[]; liked?: boolean; /** Generated art, for stations. */ cover?: Cover; title: string; byline?: ReactNode; onByline?: () => void;
   meta?: string; /** Other sources that have it. */ also?: readonly Also[]; description?: string | null; disabled?: boolean; /** Play was pressed and is waiting for songs. */ loading?: boolean; onPlay(): void; onShuffle(): void; /** More round actions. */ children?: ReactNode;
 }) {
   const { width, wide } = useRoom();

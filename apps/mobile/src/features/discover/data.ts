@@ -102,6 +102,7 @@ export function providerSong(row: Item, context: Context, album?: Album): Song {
     title: row.title, artist: row.artist || album?.artist || "", album: row.album ?? album?.title,
     thumb: row.thumbnail_url ?? album?.thumbnail_url, duration: seconds * 1000, explicit: row.explicit, origin: row.origin ?? album?.origin, also: row.also,
     artistId: row.artist_ids?.find(id => /^(?:MPLA)?UC[A-Za-z0-9_-]{1,124}$/.test(id)),
+    artistIds: row.artist_ids?.every(id => /^(?:MPLA)?UC[A-Za-z0-9_-]{1,124}$/.test(id)) ? row.artist_ids : undefined,
     listed: row.library, videoId,
     context: (eligible || row.library) && videoId && /^[A-Za-z0-9_-]{11}$/.test(videoId) ? context : undefined,
   };
