@@ -1,0 +1,10 @@
+// Only the emulator preview needs HTTP access to the ADB-reversed fixture.
+gradle.beforeProject { project ->
+    if (project.path == ':app') {
+        project.pluginManager.withPlugin('com.android.application') {
+            def preview = new File(project.rootDir, '../scripts/preview')
+            project.android.sourceSets.release.manifest.srcFile(new File(preview, 'AndroidManifest.xml'))
+            project.android.sourceSets.release.res.srcDir(new File(preview, 'res'))
+        }
+    }
+}

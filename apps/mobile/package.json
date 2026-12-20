@@ -1,0 +1,109 @@
+{
+  "name": "mint-mobile",
+  "version": "1.0.0",
+  "private": true,
+  "main": "expo/AppEntry",
+  "expo": {
+    "autolinking": {
+      "android": {
+        "buildFromSource": [
+          "expo-audio"
+        ]
+      },
+      "ios": {
+        "buildFromSource": [
+          "expo-audio"
+        ]
+      }
+    }
+  },
+  "scripts": {
+    "start": "expo start",
+    "visual": "node scripts/visual.mjs",
+    "visual:server": "node scripts/visual-server.mjs",
+    "visual:rust": "bash scripts/visual-rust.sh",
+    "typecheck": "tsc --noEmit",
+    "test": "node --experimental-strip-types --test tests/*.test.mjs && jest --runInBand",
+    "android": "expo run:android",
+    "ios": "expo run:ios",
+    "web": "node scripts/web-preview.mjs",
+    "web:shots": "node scripts/web-shots.mjs"
+  },
+  "jest": {
+    "preset": "jest-expo",
+    "modulePaths": [
+      "<rootDir>/node_modules"
+    ],
+    "testMatch": [
+      "**/tests/*.test.tsx"
+    ],
+    "transformIgnorePatterns": [
+      "node_modules/(?!((jest-)?react-native[^/]*|@react-native(-community)?|@react-native-masked-view|expo[^/]*|@expo|@react-navigation)/)"
+    ],
+    "moduleNameMapper": {
+      "\\.png$": "<rootDir>/tests/picture.js",
+      "^lucide-react-native/icons/(.*)$": "<rootDir>/node_modules/lucide-react-native/dist/cjs/icons/$1.js"
+    },
+    "setupFiles": [
+      "<rootDir>/tests/jest.setup.js"
+    ]
+  },
+  "dependencies": {
+    "@expo-google-fonts/jetbrains-mono": "^0.4.1",
+    "@expo-google-fonts/lora": "^0.4.2",
+    "@expo-google-fonts/nunito": "^0.4.2",
+    "@expo-google-fonts/orbitron": "^0.4.2",
+    "@expo-google-fonts/patrick-hand": "^0.4.1",
+    "@expo-google-fonts/pixelify-sans": "^0.4.2",
+    "@expo-google-fonts/vt323": "^0.4.1",
+    "@expo/metro-runtime": "~55.0.12",
+    "@expo/vector-icons": "^15.0.2",
+    "@react-native-community/netinfo": "11.5.2",
+    "@react-native-community/slider": "5.1.2",
+    "@react-native-masked-view/masked-view": "0.3.2",
+    "@react-navigation/bottom-tabs": "^7.22.1",
+    "@react-navigation/native": "^7.5.3",
+    "@react-navigation/native-stack": "^7.21.2",
+    "expo": "~55.0.32",
+    "expo-asset": "~55.0.20",
+    "expo-audio": "~55.0.18",
+    "expo-constants": "~55.0.17",
+    "expo-crypto": "~55.0.19",
+    "expo-document-picker": "~55.0.17",
+    "expo-file-system": "~55.0.26",
+    "expo-font": "~55.0.8",
+    "expo-haptics": "~55.0.18",
+    "expo-image": "~55.0.11",
+    "expo-linear-gradient": "~55.0.18",
+    "expo-secure-store": "~55.0.18",
+    "expo-sharing": "~55.0.25",
+    "expo-speech": "~55.0.18",
+    "expo-sqlite": "~55.0.20",
+    "expo-video": "~55.0.21",
+    "expo-web-browser": "~55.0.20",
+    "lucide-react-native": "^1.91.0",
+    "react": "19.2.0",
+    "react-dom": "19.2.0",
+    "react-native": "0.83.10",
+    "react-native-gesture-handler": "~2.30.0",
+    "react-native-reanimated": "4.2.1",
+    "react-native-safe-area-context": "~5.6.2",
+    "react-native-screens": "~4.23.0",
+    "react-native-svg": "15.15.3",
+    "react-native-web": "^0.21.0",
+    "react-native-webview": "13.16.0",
+    "react-native-worklets": "0.7.4",
+    "toqr": "^0.1.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@testing-library/react-native": "^13.3.3",
+    "@types/jest": "^29.5.14",
+    "@types/react": "~19.2.2",
+    "jest": "^29.7.0",
+    "jest-expo": "~55.0.22",
+    "playwright-core": "1.57",
+    "react-test-renderer": "^19.2.0",
+    "typescript": "~5.9.2"
+  }
+}

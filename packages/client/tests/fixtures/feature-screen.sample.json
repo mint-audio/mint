@@ -1,0 +1,264 @@
+{
+  "title": "Garden",
+  "tint": "/api/plugins/22222222-2222-4222-8222-222222222222/picture?url=art%2Fbed%2F3f9c.png&key=abc",
+  "more": [
+    {
+      "label": "Copy a link",
+      "icon": "list",
+      "tap": {
+        "link": "garden"
+      }
+    }
+  ],
+  "blocks": [
+    {
+      "kind": "hero",
+      "kicker": "Song Garden",
+      "title": "Ada’s garden",
+      "text": "12 plants, 3 in bloom",
+      "picture": "/api/plugins/22222222-2222-4222-8222-222222222222/picture?url=art%2Fflower%2Fa1.png&key=abc",
+      "buttons": [
+        {
+          "label": "Play my garden",
+          "icon": "play",
+          "tone": "main",
+          "tap": {
+            "play": [
+              {
+                "track": {
+                  "id": "11111111-1111-4111-8111-111111111111",
+                  "title": "Clair de Lune",
+                  "artist": "Claude Debussy",
+                  "album": "Suite bergamasque",
+                  "thumb": "/api/artwork/11111111-1111-4111-8111-111111111111",
+                  "seconds": 300,
+                  "explicit": false,
+                  "artistId": "33333333-3333-4333-8333-333333333333",
+                  "albumId": "44444444-4444-4444-8444-444444444444"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "kind": "tabs",
+      "tabs": [
+        {
+          "name": "Garden",
+          "page": "garden"
+        },
+        {
+          "name": "Flower book",
+          "page": "book"
+        }
+      ]
+    },
+    {
+      "kind": "scene",
+      "picture": "/api/plugins/22222222-2222-4222-8222-222222222222/picture?url=art%2Fbed%2F3f9c.png&key=abc",
+      "ratio": 1.6,
+      "alt": "A bed with two plants under a light rain",
+      "spots": [
+        {
+          "x": 0.2,
+          "y": 0.5,
+          "w": 0.1,
+          "h": 0.3,
+          "label": "Clair de Lune, in bloom",
+          "tap": {
+            "page": "plant",
+            "item": "p42"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "stats",
+      "stats": [
+        {
+          "value": "3",
+          "label": "in bloom",
+          "icon": "flower",
+          "tone": "accent"
+        },
+        {
+          "value": "9",
+          "label": "growing"
+        }
+      ]
+    },
+    {
+      "kind": "songs",
+      "title": "Thirsty today",
+      "songs": [
+        {
+          "track": {
+            "id": "11111111-1111-4111-8111-111111111111",
+            "title": "Clair de Lune",
+            "artist": "Claude Debussy",
+            "album": "Suite bergamasque",
+            "thumb": "/api/artwork/11111111-1111-4111-8111-111111111111",
+            "seconds": 300,
+            "explicit": false,
+            "artistId": "33333333-3333-4333-8333-333333333333",
+            "albumId": "44444444-4444-4444-8444-444444444444"
+          },
+          "note": "Bud"
+        },
+        {
+          "found": {
+            "kind": "song",
+            "provider_id": "9qnqYL0eNNI",
+            "title": "Rain on Leaves",
+            "artist": "The Garden",
+            "album": null,
+            "year": null,
+            "thumbnail_url": null,
+            "duration_seconds": 90,
+            "artist_ids": [
+              "UCplugin_abcdefghij_-12345678"
+            ],
+            "importable": true,
+            "explicit": false,
+            "library": null,
+            "origin": {
+              "from": "Song Garden",
+              "link": null,
+              "license": null,
+              "credit": null
+            },
+            "described_by": null,
+            "also": []
+          }
+        }
+      ]
+    },
+    {
+      "kind": "progress",
+      "label": "Two more plays until it opens",
+      "value": 0.6
+    },
+    {
+      "kind": "progress",
+      "label": "Finish this song and it grows",
+      "live": {
+        "from": 0.6,
+        "to": 0.8
+      }
+    },
+    {
+      "kind": "bars",
+      "title": "Waterings",
+      "bars": [
+        {
+          "label": "Mon",
+          "value": 2
+        },
+        {
+          "label": "Tue",
+          "value": 5
+        }
+      ]
+    },
+    {
+      "kind": "heading",
+      "title": "Flowers",
+      "button": {
+        "label": "Show all",
+        "tap": {
+          "page": "book"
+        }
+      }
+    },
+    {
+      "kind": "cards",
+      "as": "shelf",
+      "cards": [
+        {
+          "title": "Clair de Lune",
+          "text": "Flower",
+          "picture": "/api/plugins/22222222-2222-4222-8222-222222222222/picture?url=art%2Fflower%2Fa1.png&key=abc",
+          "tap": {
+            "page": "plant",
+            "item": "p42"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "rows",
+      "rows": [
+        {
+          "icon": "drop",
+          "title": "Water every day",
+          "switch": {
+            "on": true,
+            "act": "daily"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "notice",
+      "tone": "good",
+      "text": "Rain today: every plant got some water."
+    },
+    {
+      "kind": "form",
+      "act": "rename",
+      "button": "Save",
+      "fields": [
+        {
+          "id": "name",
+          "kind": "text",
+          "label": "Name",
+          "max": 40,
+          "needed": true
+        }
+      ]
+    },
+    {
+      "kind": "buttons",
+      "buttons": [
+        {
+          "label": "Water",
+          "icon": "drop",
+          "tap": {
+            "act": "water",
+            "with": {
+              "plant": "p42"
+            }
+          }
+        },
+        {
+          "label": "Dig up",
+          "tone": "danger",
+          "tap": {
+            "act": "dig",
+            "ask": {
+              "title": "Dig it up?",
+              "yes": "Dig up",
+              "danger": true
+            }
+          }
+        }
+      ]
+    },
+    {
+      "kind": "text",
+      "text": "Plants you leave alone **sleep**. One play wakes them."
+    },
+    {
+      "kind": "empty",
+      "icon": "sprout",
+      "title": "Nothing here yet",
+      "text": "Finish any song and something will come up."
+    },
+    {
+      "kind": "text",
+      "text": "A block from the future."
+    }
+  ]
+}

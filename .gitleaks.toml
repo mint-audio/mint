@@ -1,0 +1,18 @@
+title = "Mint"
+
+[extend]
+useDefault = true
+
+# History contains placeholder names, not live credentials. The scanner still
+# checks every other file.
+[allowlist]
+description = "Test fixtures and documented placeholder identifiers"
+paths = [
+  '''apps/worker/src/music-requests\.test\.ts''',
+  # Fixture session tokens and their SHA-256 hashes on the unmerged `migration` branch.
+  '''packages/domain-accounts/tests/session-(lookup|lifecycle)\.test\.ts''',
+]
+regexTarget = "secret"
+regexes = [
+  '''^OTA_[A-Z0-9_]+=?$''',
+]

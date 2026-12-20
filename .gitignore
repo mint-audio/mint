@@ -1,0 +1,12 @@
+node_modules
+dist
+.env
+.env.*
+*.log
+.DS_Store
+coverage
+data/
+existing-library/
+.impeccable/
+/.agent-memory/
+/.mint-ci/

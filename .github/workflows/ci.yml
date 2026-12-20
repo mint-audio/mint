@@ -1,0 +1,271 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main, develop, qa]
+
+concurrency:
+  group: ci-${{ github.ref }}-${{ github.ref == 'refs/heads/main' && github.sha || 'latest' }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  ONNXRUNTIME_NODE_INSTALL_CUDA: skip
+
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npm run agents:check
+      - run: npm run test:agents
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      - run: npm audit --omit=dev --audit-level=moderate
+      - run: bash -n run-local.sh && node --test deploy/local/run-local.test.mjs
+
+  launcher:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install launcher dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql redis-server caddy ffmpeg
+      - name: Test the Rust launcher
+        working-directory: services/mint-launcher
+        run: |
+          export TMPDIR="$GITHUB_WORKSPACE/.mint-ci/launcher-tests"
+          mkdir -p "$TMPDIR"
+          cargo test --locked
+          cargo build --locked
+      - name: Build, start and restart a fresh Mint installation
+        env:
+          CARGO_BUILD_JOBS: "2"
+        run: bash deploy/ci/launcher-smoke.sh "$PWD/services/mint-launcher/target/debug/mint"
+
+  rust-runtime:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    env:
+      CARGO_TARGET_DIR: ${{ github.workspace }}/.mint-ci/target
+      CARGO_BUILD_JOBS: "2"
+      TMPDIR: ${{ github.workspace }}/.mint-ci/scratch
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Start isolated PostgreSQL and install fixture tools
+        run: |
+          mkdir -p "$TMPDIR"
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql redis-server ffmpeg
+          bash deploy/ci/postgres.sh 55439 mint_library_test mint_bootstrap_test_ci
+          psql -X -v ON_ERROR_STOP=1 -d postgres -c "CREATE ROLE ubuntu WITH LOGIN CREATEDB PASSWORD 'fixture-only'"
+      - name: Check Rust formatting
+        continue-on-error: true
+        run: |
+          status=0
+          for crate in media-rs bootstrap-rs pipeline-rs realtime-rs mintd-rs api-rs; do
+            cargo fmt --manifest-path "services/$crate/Cargo.toml" --check || status=1
+          done
+          exit "$status"
+      - name: Test and build Rust media
+        working-directory: services/media-rs
+        env:
+          MINT_MEDIA_TEST_FFMPEG: /usr/bin/ffmpeg
+        run: |
+          cargo clippy --locked --all-targets -- -D warnings
+          cargo test --locked
+          cargo build --locked
+      - name: Test PostgreSQL bootstrap
+        working-directory: services/bootstrap-rs
+        env:
+          BOOTSTRAP_TEST_ALLOW_CREATE: "1"
+          BOOTSTRAP_TEST_URL: postgres://mint@127.0.0.1:55439/mint_bootstrap_test_ci
+          BOOTSTRAP_TEST_PASSWORD: fixture-only
+        run: |
+          cargo clippy --locked --all-targets -- -D warnings
+          cargo test --locked -- --include-ignored --test-threads=1
+      - name: Test pipeline and indexing
+        working-directory: services/pipeline-rs
+        env:
+          PIPELINE_TEST_DATABASE_URL: postgres://mint:fixture-only@127.0.0.1:55439/mint_library_test
+          PIPELINE_TEST_MEDIA_BINARY: ${{ github.workspace }}/.mint-ci/target/debug/mint-media
+          PIPELINE_TEST_REDIS_BINARY: /usr/bin/redis-server
+        run: |
+          cargo clippy --locked --all-targets -- -D warnings
+          cargo test --locked
+          cargo test --locked --test end_to_end -- --ignored
+          cargo test --locked --lib status::integration_tests::real_redis_auth_database_and_tls -- --ignored
+          cargo test --locked --lib playback_cleanup -- --ignored
+          PIPELINE_TEST_NODE_BINARY="$(command -v node)" cargo test --locked --lib node_zod_code_point_bounds_match -- --ignored
+      - name: Test Rust realtime
+        working-directory: services/realtime-rs
+        env:
+          REALTIME_TEST_DATABASE_URL: postgres://mint:fixture-only@127.0.0.1:55439/mint_library_test
+          REALTIME_TEST_REDIS_SERVER: /usr/bin/redis-server
+        run: |
+          export REALTIME_TEST_NODE="$(command -v node)"
+          cargo clippy --locked --all-targets -- -D warnings
+          cargo test --locked -- --include-ignored
+      - name: Test and build the unified Rust runtime
+        working-directory: services/mintd-rs
+        run: |
+          cargo clippy --locked --all-targets -- -D warnings
+          cargo test --locked
+          cargo build --locked
+      - name: Test the contract with plugins
+        run: cargo test --locked --manifest-path services/plugin-rs/Cargo.toml
+      - name: Test the sources of plugins
+        run: cargo test --locked --manifest-path services/source-rs/Cargo.toml
+      - name: Check that Mint stands on its own
+        env:
+          MINT_CORE_TARGET_DIR: ${{ github.workspace }}/.mint-ci/target
+        run: npm run check:core
+      - name: Test Rust HTTP API
+        working-directory: services/api-rs
+        env:
+          API_TEST_DATABASE_URL: postgres://mint:fixture-only@127.0.0.1:55439/mint_library_test
+          API_QUEUE_TEST_DATABASE_URL: postgres://mint:fixture-only@127.0.0.1:55439/mint_library_test
+          API_ITEMS_TEST_DATABASE_URL: postgres://mint:fixture-only@127.0.0.1:55439/mint_library_test
+          ACQUISITION_API_TEST_URL: postgres://ubuntu@127.0.0.1:55439/postgres
+          ACCOUNT_TEST_DATABASE_URL: postgres://ubuntu@127.0.0.1:55439/postgres
+          ACCOUNT_TEST_REDIS_SERVER: /usr/bin/redis-server
+          API_TEST_REDIS_SERVER: /usr/bin/redis-server
+          MINT_TEST_REDIS_BIN: /usr/bin/redis-server
+          DEVICE_TEST_DATABASE_URL: postgres://mint:fixture-only@127.0.0.1:55439/postgres
+          DEVICE_TEST_REDIS_SERVER: /usr/bin/redis-server
+          API_TEST_MEDIA: ${{ github.workspace }}/.mint-ci/target/debug/mint-media
+          API_TEST_MINTD_BINARY: ${{ github.workspace }}/.mint-ci/target/debug/mintd-rs
+          API_TEST_FFMPEG: /usr/bin/ffmpeg
+        run: |
+          export API_TEST_NODE="$(command -v node)"
+          export BROWSER_LIBRARY_TEST_NODE="$API_TEST_NODE"
+          export MINT_CATALOG_TEST_NODE="$API_TEST_NODE"
+          export MINT_TEST_NODE="$API_TEST_NODE"
+          export MINT_TEST_POSTGRES_BIN="$(pg_config --bindir)"
+          export MINT_TEST_POSTGRES_SHARE="$(pg_config --sharedir)"
+          export ACQUISITION_API_TEST_PASSWORD_FILE="$CI_PG_PASSWORD_FILE"
+          export ACCOUNT_TEST_DATABASE_PASSWORD_FILE="$CI_PG_PASSWORD_FILE"
+          export MINT_CATALOG_TEST_PG_PASSWORD_FILE="$CI_PG_PASSWORD_FILE"
+          cargo clippy --locked --all-targets -- -D warnings
+          cargo test --locked -- --include-ignored --test-threads=1
+      - name: Stop isolated PostgreSQL
+        if: always()
+        run: |
+          data="$PWD/.mint-ci/postgres-55439/data"
+          if [ -f "$data/postmaster.pid" ]; then "$(pg_config --bindir)/pg_ctl" -D "$data" -m fast -w stop; fi
+
+  rust-analysis:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Start isolated PostgreSQL and install audio tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql ffmpeg
+          bash deploy/ci/postgres.sh 55438
+      - name: Check Rust analysis formatting
+        working-directory: services/analysis-rs
+        run: cargo fmt --check
+        continue-on-error: true
+      - name: Test Rust analysis and the optional worker
+        env:
+          ANALYSIS_TEST_ADMIN_URL: postgres://mint:fixture-only@127.0.0.1:55438/postgres
+          ANALYSIS_TEST_ALLOW_CREATE: "1"
+          MINT_TEST_FFMPEG: /usr/bin/ffmpeg
+          MINT_TEST_FFPROBE: /usr/bin/ffprobe
+        run: |
+          export TMPDIR="$GITHUB_WORKSPACE/.mint-ci/analysis-tests"
+          mkdir -p "$TMPDIR"
+          export MINT_NODE_ORACLE="$(command -v node)"
+          node --import tsx --test services/analysis-rs/tests/node-schema-parity.mjs
+          cd services/analysis-rs
+          cargo clippy --locked --all-targets -- -D warnings
+          cargo clippy --locked --all-targets --features ml -- -D warnings
+          cargo test --locked
+          cargo test --locked --features ml --lib
+          cargo test --locked --test dsp_parity --test assembly -- --include-ignored
+          cd ../worker-rs
+          cargo test --locked
+      - name: Stop isolated PostgreSQL
+        if: always()
+        run: |
+          data="$PWD/.mint-ci/postgres-55438/data"
+          if [ -f "$data/postmaster.pid" ]; then "$(pg_config --bindir)/pg_ctl" -D "$data" -m fast -w stop; fi
+
+  rust-catalog:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - name: Start isolated PostgreSQL
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql
+          bash deploy/ci/postgres.sh 55440 mint_catalog_rs_test
+      - name: Check Rust catalog formatting
+        working-directory: services/catalog-rs
+        run: cargo fmt --check
+        continue-on-error: true
+      - name: Test Rust cache
+        working-directory: services/cache-rs
+        run: cargo test --locked
+      - name: Test Rust catalog service
+        working-directory: services/catalog-rs
+        env:
+          MINT_CATALOG_RS_TEST_DATABASE_URL: postgres://mint:fixture-only@127.0.0.1:55440/mint_catalog_rs_test
+          MINT_CATALOG_BOOTSTRAP_TEST_ALLOW_CREATE: "1"
+          MINT_CATALOG_BOOTSTRAP_TEST_PORT: "55440"
+          MINT_CATALOG_BOOTSTRAP_TEST_USER: mint
+        run: |
+          export MINT_CATALOG_BOOTSTRAP_TEST_PASSWORD_FILE="$CI_PG_PASSWORD_FILE"
+          cargo clippy --locked --all-targets -- -D warnings
+          cargo test --locked -- --include-ignored
+      - name: Stop isolated PostgreSQL
+        if: always()
+        run: |
+          data="$PWD/.mint-ci/postgres-55440/data"
+          if [ -f "$data/postmaster.pid" ]; then "$(pg_config --bindir)/pg_ctl" -D "$data" -m fast -w stop; fi
+
+  secrets:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - name: Scan Git history without disclosing matches
+        run: |
+          curl --fail --silent --show-error --location --retry 3 -O https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz
+          curl --fail --silent --show-error --location --retry 3 -O https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_checksums.txt
+          grep 'gitleaks_8.30.1_linux_x64.tar.gz$' gitleaks_8.30.1_checksums.txt | sha256sum --check
+          tar -xzf gitleaks_8.30.1_linux_x64.tar.gz gitleaks
+          ./gitleaks git . --redact --no-banner --log-opts="--all"

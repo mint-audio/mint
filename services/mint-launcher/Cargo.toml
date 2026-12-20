@@ -1,0 +1,30 @@
+[package]
+name = "mint-launcher"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "Mint server launcher: setup, services, updates and TUI"
+
+[[bin]]
+name = "mint"
+path = "src/main.rs"
+
+[dependencies]
+anyhow = "1"
+argon2 = { version = "0.5", features = ["std"] }
+base64 = "0.22"
+clap = { version = "4", features = ["derive"] }
+crossterm = "0.28"
+ed25519-dalek = "2"
+libc = "0.2"
+mint-sources = { path = "../source-rs" }
+ratatui = "0.29"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+signal-hook = "0.3"
+toml = "0.8"
+zip = { version = "2", default-features = false, features = ["deflate"] }
+
+[profile.release]
+strip = true

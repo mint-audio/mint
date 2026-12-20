@@ -1,0 +1,45 @@
+name: Something is wrong
+description: Mint does something it shouldn't
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: "Please read [When something goes wrong](https://github.com/mint-audio/mint/blob/develop/docs/troubleshooting.md) first. Take names, addresses and keys out of everything you paste."
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: And what did you expect instead?
+    validations: { required: true }
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can we see it too?
+      placeholder: |
+        1. Open an album
+        2. Press …
+    validations: { required: true }
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where?
+      multiple: true
+      options: [Browser, Android app, iPhone app, Windows app, Installing or updating, Server, Plugins]
+    validations: { required: true }
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: The first line of `mint status`, or Settings → About
+    validations: { required: true }
+  - type: input
+    id: system
+    attributes:
+      label: System
+      placeholder: Ubuntu 24.04, Pixel 8 with Android 15, Firefox 140 …
+  - type: textarea
+    id: logs
+    attributes:
+      label: Log
+      description: The last lines of `mint logs mintd`, or of `logs/build.log` after a failed update
+      render: text

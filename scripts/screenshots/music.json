@@ -1,0 +1,20 @@
+{
+  "about": "Albums the pictures use, all from the Free music plugin. Each license was checked by hand on the album's page; seed.mjs checks it again and stops for anything but CC0, public domain or CC BY. No cover shows a person anybody could recognize.",
+  "albums": [
+    { "source": "ia:jamendo-185422", "page": "https://archive.org/details/jamendo-185422", "artist": "Josh Woodward", "title": "The Shade from Our Trees" },
+    { "source": "ia:jamendo-158415", "page": "https://archive.org/details/jamendo-158415", "artist": "Josh Woodward", "title": "Addressed to the Stars" },
+    { "source": "ia:jamendo-135128", "page": "https://archive.org/details/jamendo-135128", "artist": "Josh Woodward", "title": "The Beautiful Machine" },
+    { "source": "ia:jamendo-120008", "page": "https://archive.org/details/jamendo-120008", "artist": "Josh Woodward", "title": "She Lost Her Wings" },
+    { "source": "ia:jamendo-192137", "page": "https://archive.org/details/jamendo-192137", "artist": "Alan Sanderson", "title": "Lost and Found" },
+    { "source": "ia:jamendo-121486", "page": "https://archive.org/details/jamendo-121486", "artist": "Shearer", "title": "Duck On Cover" },
+    { "source": "oa:18414", "page": "https://open.audio/library/albums/18414", "artist": "Chris Zabriskie", "title": "Cylinders" },
+    { "source": "oa:18420", "page": "https://open.audio/library/albums/18420", "artist": "Chris Zabriskie", "title": "Music from Neptune Flux" },
+    { "source": "ia:jamendo-122870", "page": "https://archive.org/details/jamendo-122870", "artist": "Stellardrone", "title": "Light Years" },
+    { "source": "ia:jamendo-150932", "page": "https://archive.org/details/jamendo-150932", "artist": "Komiku", "title": "It is time for Adventure" },
+    { "source": "oa:1842", "page": "https://open.audio/library/albums/1842", "artist": "The OO-Ray", "title": "Empty Orchestra" },
+    { "source": "ia:jamendo-462675", "page": "https://archive.org/details/jamendo-462675", "artist": "zero-project", "title": "Fairytale" }
+  ],
+  "search": "story",
+  "album": "She Lost Her Wings",
+  "playing": "Cylinder One"
+}

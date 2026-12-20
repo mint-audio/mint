@@ -1,0 +1,13 @@
+{
+  "extends": "expo/tsconfig.base",
+  "compilerOptions": {
+    "strict": true,
+    "allowImportingTsExtensions": true,
+    "paths": {
+      "@mint/client": ["../../packages/client/src/index.ts"],
+      "@mint/client/*": ["../../packages/client/src/*"],
+      "@mint/core/*": ["../../packages/core/src/*"],
+      "zod": ["./node_modules/zod"]
+    }
+  }
+}

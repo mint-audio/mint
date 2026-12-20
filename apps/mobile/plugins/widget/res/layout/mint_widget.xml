@@ -1,0 +1,100 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The background is a picture so MintWidget.kt can tint it and keep its round corners. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+  android:id="@+id/mint_widget_open"
+  android:layout_width="match_parent"
+  android:layout_height="match_parent">
+
+  <ImageView
+    android:id="@+id/mint_widget_background"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:importantForAccessibility="no"
+    android:scaleType="fitXY"
+    android:src="@drawable/mint_widget_shape"
+    android:tint="#1F3A30" />
+
+  <LinearLayout
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:gravity="center_vertical"
+    android:orientation="horizontal"
+    android:paddingStart="10dp"
+    android:paddingEnd="6dp">
+
+    <ImageView
+      android:id="@+id/mint_widget_cover"
+      android:layout_width="80dp"
+      android:layout_height="80dp"
+      android:importantForAccessibility="no" />
+
+    <LinearLayout
+      android:layout_width="0dp"
+      android:layout_height="wrap_content"
+      android:layout_marginStart="12dp"
+      android:layout_weight="1"
+      android:orientation="vertical">
+
+      <TextView
+        android:id="@+id/mint_widget_title"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:ellipsize="end"
+        android:maxLines="1"
+        android:text="Mint"
+        android:textColor="#FFFFFF"
+        android:textSize="15sp"
+        android:textStyle="bold" />
+
+      <TextView
+        android:id="@+id/mint_widget_artist"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:ellipsize="end"
+        android:maxLines="1"
+        android:text="Play your music"
+        android:textColor="#CCFFFFFF"
+        android:textSize="13sp" />
+
+      <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="44dp"
+        android:layout_marginStart="-10dp"
+        android:orientation="horizontal">
+
+        <ImageView
+          android:id="@+id/mint_widget_play"
+          android:layout_width="48dp"
+          android:layout_height="match_parent"
+          android:background="?android:attr/selectableItemBackgroundBorderless"
+          android:contentDescription="Play"
+          android:scaleType="centerInside"
+          android:padding="8dp"
+          android:src="@drawable/media3_icon_play"
+          android:tint="#FFFFFF" />
+
+        <ImageView
+          android:id="@+id/mint_widget_next"
+          android:layout_width="48dp"
+          android:layout_height="match_parent"
+          android:background="?android:attr/selectableItemBackgroundBorderless"
+          android:contentDescription="Next"
+          android:scaleType="centerInside"
+          android:padding="8dp"
+          android:src="@drawable/media3_icon_next"
+          android:tint="#FFFFFF" />
+
+        <ImageView
+          android:id="@+id/mint_widget_like"
+          android:layout_width="48dp"
+          android:layout_height="match_parent"
+          android:background="?android:attr/selectableItemBackgroundBorderless"
+          android:contentDescription="Add to Liked Songs"
+          android:scaleType="centerInside"
+          android:padding="10dp"
+          android:src="@drawable/media3_icon_heart_unfilled"
+          android:tint="#FFFFFF" />
+      </LinearLayout>
+    </LinearLayout>
+  </LinearLayout>
+</FrameLayout>

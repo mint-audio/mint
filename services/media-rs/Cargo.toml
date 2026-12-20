@@ -1,0 +1,17 @@
+[package]
+name = "mint-media"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+async-stream = "0.3"
+libc = "0.2"
+lofty = "0.24"
+prost = "0.13"
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "fs", "io-util", "sync", "process", "time"] }
+tokio-stream = "0.1"
+tonic = { version = "0.12", features = ["transport"] }
+
+[build-dependencies]
+protoc-bin-vendored = "3"
+tonic-build = "0.12"

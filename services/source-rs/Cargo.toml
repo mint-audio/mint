@@ -1,0 +1,20 @@
+[package]
+name = "mint-sources"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "Signed sources of plugins, shared by the launcher and the volunteers' program"
+
+[dependencies]
+anyhow = "1"
+base64 = "0.22"
+ed25519-dalek = "2"
+flate2 = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+tar = { version = "0.4", default-features = false }
+zip = { version = "2", default-features = false, features = ["deflate"] }
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"

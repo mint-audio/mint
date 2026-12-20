@@ -1,0 +1,65 @@
+{
+  "name": "Mint",
+  "slug": "mint",
+  "scheme": "mint",
+  "version": "1.0.0",
+  "platforms": [
+    "ios",
+    "android",
+    "web"
+  ],
+  "extra": {
+    "eas": { "projectId": "5a1e1df0-825c-4b34-8f29-21747fb78b97" }
+  },
+  "icon": "./icon.png",
+  "userInterfaceStyle": "dark",
+  "backgroundColor": "#111314",
+  "splash": { "backgroundColor": "#111314" },
+  "ios": {
+    "bundleIdentifier": "org.mintmusic.mobile",
+    "supportsTablet": true,
+    "infoPlist": {
+      "ITSAppUsesNonExemptEncryption": false,
+      "NSPhotoLibraryAddUsageDescription": "Mint saves the lyric pictures you share to your photos."
+    }
+  },
+  "android": {
+    "package": "audio.mint.mobile",
+    "adaptiveIcon": {
+      "backgroundColor": "#42e3a4",
+      "backgroundImage": "./assets/icon-background.png",
+      "foregroundImage": "./assets/icon-leaf.png",
+      "monochromeImage": "./assets/icon-themed.png"
+    },
+    "allowBackup": false,
+    "blockedPermissions": [
+      "android.permission.RECORD_AUDIO"
+    ]
+  },
+  "plugins": [
+    [
+      "expo-audio",
+      {
+        "enableBackgroundPlayback": true,
+        "microphonePermission": false,
+        "recordAudioAndroid": false
+      }
+    ],
+    "./plugins/withMintCast",
+    "./plugins/withMintCar",
+    "./plugins/withMintWidget",
+    "./plugins/withMintRemote",
+    "./plugins/withMintDsp",
+    "./plugins/withMintCrash",
+    "expo-image",
+    "expo-sqlite",
+    "expo-secure-store",
+    "expo-web-browser",
+    "expo-font",
+    "expo-asset"
+  ],
+  "web": {
+    "bundler": "metro",
+    "output": "single"
+  }
+}

@@ -1,0 +1,54 @@
+[package]
+name = "mint-worker"
+version = "0.2.0"
+edition = "2021"
+description = "Volunteer worker for Mint: songs from the volunteer's own plugins, and audio analysis"
+publish = false
+
+[[bin]]
+name = "mint-worker"
+path = "src/main.rs"
+
+[dependencies]
+anyhow = "1"
+base64 = "0.22"
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
+ctrlc = { version = "3", features = ["termination"] }
+dirs = "5"
+fastrand = "2"
+gethostname = "0.5"
+getrandom = "0.3"
+lzma-rs = "0.3"
+mint-plugin = { path = "../plugin-rs" }
+mint-sources = { path = "../source-rs" }
+reqwest = { version = "0.12", default-features = false, features = ["blocking", "json", "rustls-tls"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tar = "0.4"
+tokio = { version = "1", features = ["rt-multi-thread", "time"] }
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
+[target.'cfg(target_os = "linux")'.dependencies]
+mint-analysis-lease = { path = "../analysis-rs", optional = true, default-features = false }
+
+# For the pretended server, plugin and source of the tests.
+[dev-dependencies]
+axum = "0.8"
+ed25519-dalek = "2"
+futures-core = "0.3"
+sha2 = "0.10"
+tokio = { version = "1", features = ["macros", "net", "rt-multi-thread", "sync", "time"] }
+zip = { version = "2", default-features = false, features = ["deflate"] }
+
+[features]
+default = ["analysis"]
+analysis = ["dep:mint-analysis-lease"]
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+strip = true
+panic = "abort"

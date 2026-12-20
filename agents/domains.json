@@ -1,0 +1,812 @@
+{
+  "$comment": "Source of truth for agent domain routing. Edit, then run `npm run agents:sync`. See agents/working-at-scale.md.",
+  "alwaysRead": [
+    "agents/product-decisions.md",
+    "agents/engineering.md"
+  ],
+  "budgets": {
+    "cardBytes": 6000,
+    "domainFiles": 70,
+    "domainLines": 9000
+  },
+  "ignore": [
+    "package-lock.json",
+    "apps/desktop/package-lock.json",
+    "apps/mobile/package-lock.json"
+  ],
+  "domains": [
+    {
+      "id": "desktop",
+      "title": "Windows app",
+      "summary": "The Electron program around the web build of the Expo listener: window, tray, media buttons, kept files, Discord, signed updates and the installer",
+      "keywords": [
+        "windows",
+        "desktop",
+        "electron",
+        "tray",
+        "installer",
+        "discord"
+      ],
+      "guides": [
+        "apps/desktop/README.md",
+        "DESIGN.md"
+      ],
+      "paths": [
+        "apps/desktop/**"
+      ],
+      "validate": [
+        "npm --prefix apps/desktop test"
+      ]
+    },
+    {
+      "id": "mobile",
+      "title": "Expo listener",
+      "summary": "iOS and Android listening, mobile navigation, authenticated playback and offline storage",
+      "keywords": [
+        "expo",
+        "mobile",
+        "react native",
+        "ios",
+        "android",
+        "offline playback"
+      ],
+      "guides": [
+        "DESIGN.md"
+      ],
+      "paths": [
+        "apps/mobile/**"
+      ],
+      "validate": [
+        "npm --prefix apps/mobile run typecheck",
+        "npm --prefix apps/mobile test"
+      ]
+    },
+    {
+      "id": "api-contracts",
+      "title": "Rust HTTP and browser contracts",
+      "summary": "Rust API routes, authorization, and browser request and response contracts",
+      "keywords": [
+        "rust api",
+        "browser api",
+        "client dto",
+        "http endpoint",
+        "api route",
+        "session"
+      ],
+      "guides": [],
+      "paths": [
+        "services/api-rs/**",
+        "packages/client/**",
+        "apps/web/src/lib/native-*.ts",
+        "apps/web/tests/native-*.test.ts"
+      ],
+      "validate": [
+        "cargo test --locked --manifest-path services/api-rs/Cargo.toml"
+      ]
+    },
+    {
+      "id": "platform",
+      "title": "Application runtime and schema",
+      "summary": "Mint server composition, fresh database bootstrap, and application statistics",
+      "keywords": [
+        "schema",
+        "migration",
+        "database",
+        "postgres",
+        "redis",
+        "job queue",
+        "crypto",
+        "signing",
+        "env",
+        "config",
+        "monorepo",
+        "typescript",
+        "workspace",
+        "unified rust runtime",
+        "mintd",
+        "read cache",
+        "public read cache",
+        "public-cache"
+      ],
+      "guides": [],
+      "paths": [
+        "package.json",
+        "tsconfig.base.json",
+        "packages/core/**",
+        "services/bootstrap-rs/**",
+        "services/mintd-rs/**",
+        "apps/web/package.json",
+        "apps/web/tsconfig.json"
+      ],
+      "validate": [
+        "cargo test --locked --manifest-path services/bootstrap-rs/Cargo.toml",
+        "cargo test --locked --manifest-path services/mintd-rs/Cargo.toml"
+      ]
+    },
+    {
+      "id": "playback",
+      "title": "Browser playback",
+      "summary": "Browser transport, queues, audio delivery, DSP, DJ timing, and lyrics",
+      "keywords": [
+        "player",
+        "playback",
+        "queue",
+        "shuffle",
+        "repeat",
+        "audio",
+        "dsp",
+        "eq",
+        "smart fades",
+        "crossfade",
+        "normalization",
+        "lyrics",
+        "offline",
+        "pwa",
+        "service worker",
+        "now playing",
+        "history",
+        "transcode",
+        "mp3"
+      ],
+      "guides": [
+        "agents/browser-testing-and-mocks.md"
+      ],
+      "ui": true,
+      "paths": [
+        "apps/web/src/lib/native-player.ts",
+        "apps/web/src/lib/playback-sync.ts",
+        "apps/web/src/lib/player-analysis.ts",
+        "apps/web/src/browser/history*",
+        "apps/web/src/browser/legacy-service-worker.ts",
+        "apps/web/src/browser/retire-sw.js",
+        "apps/web/src/lib/host/**",
+        "apps/web/src/components/app/host/**",
+        "apps/web/src/components/app/now-playing-cards.tsx",
+        "apps/web/tests/browser-history*",
+        "apps/web/tests/playback-sync.test.ts",
+        "apps/web/tests/host.test.ts",
+        "apps/web/src/lib/progressive-queue.ts",
+        "apps/web/src/lib/player-protocol.ts",
+        "apps/web/src/lib/smart-fades.ts",
+        "apps/web/src/lib/browser-dsp.ts",
+        "apps/web/src/lib/shuffle-mode.ts",
+        "packages/client/src/queue.ts",
+        "packages/client/src/host.ts",
+        "packages/client/src/voice-kit.ts",
+        "packages/client/tests/host.test.ts",
+        "services/api-rs/src/plugins/feature/hosting*.rs",
+        "services/api-rs/src/plugins/feature/fetching.rs",
+        "packages/client/src/sleep.ts",
+        "packages/client/tests/queue.test.ts",
+        "packages/client/tests/sleep.test.ts",
+        "apps/web/src/lib/lyrics*.ts",
+        "apps/web/src/lib/voice-*.ts",
+        "apps/web/tests/voice-reducer.test.ts",
+        "packages/client/src/lyric*.ts",
+        "packages/client/tests/lyric*.test.ts",
+        "packages/client/src/latin.ts",
+        "packages/client/tests/latin.test.ts",
+        "apps/web/src/lib/listening-history.ts",
+        "apps/web/src/components/app/player*.tsx",
+        "apps/web/src/components/app/player-sheet-gesture.ts",
+        "apps/web/src/components/app/sleep-timer.tsx",
+        "apps/web/src/components/app/now-playing.tsx",
+        "apps/web/public/**",
+        "apps/web/tests/native-player.test.ts",
+        "apps/web/tests/player-sheet.test.ts"
+      ]
+    },
+    {
+      "id": "library",
+      "title": "Library and indexing",
+      "summary": "Read-only media indexing, library browsing, and artwork",
+      "keywords": [
+        "library",
+        "catalog",
+        "browse",
+        "search",
+        "album",
+        "artist",
+        "artwork",
+        "cover",
+        "portrait",
+        "media scanner",
+        "index",
+        "indexing",
+        "metadata",
+        "musicbrainz artist",
+        "wikipedia",
+        "listenbrainz"
+      ],
+      "guides": [],
+      "ui": true,
+      "paths": [
+        "services/media-rs/**",
+        "services/pipeline-rs/**",
+        "apps/web/src/lib/browser-catalog.ts",
+        "apps/web/src/browser/catalog-*",
+        "apps/web/src/browser/artist-page*",
+        "apps/web/src/browser/library-home.tsx",
+        "apps/web/src/browser/search-*",
+        "apps/web/src/browser/artist-follows*",
+        "apps/web/src/lib/unified-search.ts",
+        "apps/web/tests/browser-artist.e2e.mjs",
+        "apps/web/tests/unified-search.test.ts",
+        "apps/web/tests/music-links.test.ts",
+        "apps/web/src/lib/go-back.ts",
+        "apps/web/src/components/app/music-browser.tsx",
+        "apps/web/src/components/app/catalog-artist-albums.tsx",
+        "apps/web/src/components/app/catalog-collection-songs.tsx",
+        "apps/web/src/components/app/music-links.tsx",
+        "apps/web/src/components/app/global-search.tsx",
+        "apps/web/src/components/artwork.tsx",
+        "apps/web/tests/go-back.test.ts",
+        "packages/core/src/artwork.ts"
+      ],
+      "validate": [
+        "cargo test --locked --manifest-path services/media-rs/Cargo.toml"
+      ]
+    },
+    {
+      "id": "collections",
+      "title": "Collections",
+      "summary": "Likes, playlists, shared collections, and discovery shelves",
+      "keywords": [
+        "playlist",
+        "collection",
+        "likes",
+        "liked",
+        "smart playlist",
+        "smart rules",
+        "folder",
+        "pin",
+        "collaborative",
+        "your music",
+        "discover",
+        "discovery",
+        "shelf",
+        "shelves",
+        "sleeve",
+        "mix",
+        "mixes",
+        "radio",
+        "station",
+        "stations",
+        "recommendation",
+        "context menu",
+        "gesture",
+        "long press"
+      ],
+      "guides": [],
+      "ui": true,
+      "paths": [
+        "apps/web/src/lib/music-*.ts",
+        "apps/web/src/browser/playlist-*",
+        "apps/web/src/browser/collections.tsx",
+        "apps/web/src/browser/stations*",
+        "apps/web/src/browser/stations-admin/**",
+        "apps/web/src/browser/song-track-list.tsx",
+        "apps/web/src/components/app/mint-cover.tsx",
+        "packages/client/src/stations.ts",
+        "services/api-rs/src/station*.rs",
+        "docs/stations.md",
+        "apps/web/src/browser/search-landing.tsx",
+        "apps/web/src/browser/radio*",
+        "apps/web/src/browser/smart-shuffle-host.tsx",
+        "packages/client/src/smart-playlists.ts",
+        "services/api-rs/src/explicit_songs.rs",
+        "apps/web/src/components/app/like-button.tsx",
+        "apps/web/src/components/app/likes-store.ts",
+        "apps/web/src/components/app/playlist-picker.tsx",
+        "apps/web/src/components/app/playlists.ts",
+        "apps/web/src/components/app/shelf.tsx",
+        "apps/web/tests/static-collections.e2e.mjs",
+        "apps/web/src/components/app/music-*.tsx",
+        "apps/web/src/components/app/collection-actions.tsx",
+        "apps/web/src/browser/smart-playlist.tsx",
+        "apps/web/src/components/app/discovery-shelves.tsx",
+        "apps/web/src/components/app/track-music-actions.tsx",
+        "apps/web/src/components/app/save-album-button.tsx",
+        "apps/web/tests/music-gestures.test.ts",
+        "packages/core/src/music.ts"
+      ]
+    },
+    {
+      "id": "providers",
+      "title": "Providers and imports",
+      "summary": "Spotify imports, external metadata, and chart browse",
+      "keywords": [
+        "chart",
+        "charts",
+        "apple music",
+        "listenbrainz",
+        "audius",
+        "spotify",
+        "oauth",
+        "sync",
+        "provider",
+        "import"
+      ],
+      "guides": [
+        "docs/imports.md",
+        "docs/stations.md"
+      ],
+      "ui": true,
+      "paths": [
+        "services/api-rs/src/plugins/**",
+        "apps/web/src/browser/plugins-admin.tsx",
+        "docs/plugins.md",
+        "docs/writing-plugins.md",
+        "examples/plugins/**",
+        "services/api-rs/src/spotify_admin.rs",
+        "services/api-rs/src/spotify_admin_tests.rs",
+        "services/api-rs/src/spotify_import.rs",
+        "services/api-rs/src/spotify_import_upload.rs",
+        "services/pipeline-rs/src/spotify_album.rs",
+        "services/pipeline-rs/src/spotify_import.rs",
+        "services/pipeline-rs/src/spotify_import_items.rs",
+        "apps/web/src/lib/chart*.ts",
+        "apps/web/src/browser/import*",
+        "apps/web/src/components/app/import-credentials-panel.tsx",
+        "apps/web/src/lib/spotify-*.ts",
+        "apps/web/src/components/app/spotify-import-panel.tsx",
+        "packages/client/src/spotify-import.ts",
+        "docs/imports.md"
+      ]
+    },
+    {
+      "id": "acquisition",
+      "title": "Acquisition",
+      "summary": "Explicit member requests, matching, and Rust acquisition jobs",
+      "keywords": [
+        "acquire",
+        "acquisition",
+        "download",
+        "request",
+        "missing",
+        "backlog",
+        "pipeline",
+        "stage",
+        "finalize",
+        "prowlarr",
+        "musicbrainz",
+        "matching",
+        "upgrade",
+        "jobs"
+      ],
+      "guides": [],
+      "ui": true,
+      "paths": [
+        "services/pipeline-rs/src/acquisition/import_match.rs",
+        "services/pipeline-rs/src/acquisition/import_resolution.rs",
+        "apps/web/src/browser/acquisition-admin*",
+        "apps/web/tests/browser-acquisition-admin*",
+        "apps/web/tests/browser-pending-requests*",
+        "packages/core/src/stages.ts"
+      ],
+      "validate": [
+        "cargo test --locked --manifest-path services/pipeline-rs/Cargo.toml"
+      ]
+    },
+    {
+      "id": "analysis",
+      "title": "Audio analysis",
+      "summary": "Measured DSP, scheduling, leases, and analysis administration",
+      "keywords": [
+        "analysis",
+        "analyze",
+        "dsp",
+        "loudness",
+        "lufs",
+        "bpm",
+        "key",
+        "camelot",
+        "beatgrid",
+        "embedding",
+        "mood",
+        "genre",
+        "backfill",
+        "sonic",
+        "remote analysis",
+        "waveform"
+      ],
+      "guides": [],
+      "ui": true,
+      "paths": [
+        "services/analysis-rs/**",
+        "apps/web/src/browser/analysis-admin*",
+        "apps/web/tests/browser-analysis-admin.e2e.mjs",
+        "apps/web/src/components/app/track-analysis.tsx",
+        "apps/web/src/components/app/peek-inside.tsx",
+        "apps/web/src/components/app/playback-settings.tsx",
+        "packages/core/src/analysis.ts"
+      ],
+      "validate": [
+        "cargo test --locked --manifest-path services/analysis-rs/Cargo.toml"
+      ]
+    },
+    {
+      "id": "devices",
+      "title": "Devices",
+      "summary": "Browser device registry, handoff, and playback commands",
+      "keywords": [
+        "device",
+        "devices",
+        "handoff",
+        "remote control",
+        "party",
+        "parties",
+        "cast"
+      ],
+      "guides": [
+        "docs/devices.md"
+      ],
+      "ui": true,
+      "paths": [
+        "apps/web/src/lib/device*.ts",
+        "apps/web/src/browser/devices.tsx",
+        "apps/web/src/components/app/account-playback.tsx",
+        "apps/web/src/lib/account-playback.ts",
+        "apps/web/tests/multi-device-seek.e2e.mjs",
+        "packages/core/src/devices.ts",
+        "docs/devices.md"
+      ]
+    },
+    {
+      "id": "workers",
+      "title": "Rust remote workers",
+      "summary": "Volunteer acquisition and analysis worker protocol and integration",
+      "keywords": [
+        "agent",
+        "volunteer",
+        "mint-agent",
+        "worker onboarding",
+        "hub",
+        "upload",
+        "heartbeat",
+        "claim",
+        "lease",
+        "worker.yml",
+        "registration token"
+      ],
+      "guides": [
+        "services/worker-rs/README.md"
+      ],
+      "ui": true,
+      "paths": [
+        "services/worker-rs/**",
+        "services/api-rs/src/volunteers.rs",
+        "services/api-rs/src/volunteers/**",
+        "services/pipeline-rs/src/acquisition/volunteer.rs",
+        "apps/web/src/browser/workers-admin.tsx",
+        "apps/web/src/browser/workers-admin-api.ts",
+        "apps/web/src/browser/workers-admin-state.ts",
+        "apps/web/tests/workers-admin.test.ts"
+      ],
+      "validate": [
+        "cargo test --locked --manifest-path services/worker-rs/Cargo.toml"
+      ]
+    },
+    {
+      "id": "realtime",
+      "title": "Realtime gateway",
+      "summary": "WebSocket gateway, Redis events, and browser subscriptions",
+      "keywords": [
+        "realtime",
+        "websocket",
+        "ws",
+        "live",
+        "event",
+        "invalidation",
+        "ticket",
+        "pubsub"
+      ],
+      "guides": [],
+      "paths": [
+        "services/realtime-rs/**",
+        "apps/web/src/components/realtime.tsx",
+        "packages/client/src/live-socket.ts",
+        "packages/client/tests/live-socket.test.ts",
+        "packages/core/src/events.ts"
+      ],
+      "validate": [
+        "cargo test --locked --manifest-path services/realtime-rs/Cargo.toml"
+      ]
+    },
+    {
+      "id": "web-shell",
+      "title": "Browser shell and admin",
+      "summary": "Static React shell, routes, account screens, and shared UI",
+      "keywords": [
+        "layout",
+        "navigation",
+        "sidebar",
+        "design",
+        "ui",
+        "component",
+        "css",
+        "theme",
+        "auth",
+        "login",
+        "session",
+        "account",
+        "admin",
+        "settings",
+        "manage",
+        "onboarding",
+        "public",
+        "landing",
+        "toast",
+        "dialog",
+        "accessibility"
+      ],
+      "guides": [
+        "DESIGN.md"
+      ],
+      "ui": true,
+      "paths": [
+        "apps/web/**"
+      ],
+      "validate": [
+        "npm run build"
+      ]
+    },
+    {
+      "id": "deploy",
+      "title": "Mint launcher and CI",
+      "summary": "Launcher, Linux installer, standalone releases, and CI",
+      "keywords": [
+        "install",
+        "run-local",
+        "launcher",
+        "self-hosting",
+        "caddy",
+        "release",
+        "ci",
+        "environment"
+      ],
+      "guides": [
+        "docs/self-hosting.md"
+      ],
+      "paths": [
+        ".gitleaks.toml",
+        "deploy/**",
+        "run-local.sh",
+        "scripts/check-core.sh",
+        "services/mint-launcher/**",
+        ".github/workflows/**",
+        "docs/self-hosting.md"
+      ],
+      "validate": [
+        "bash -n run-local.sh && node --test deploy/local/run-local.test.mjs",
+        "cargo test --locked --manifest-path services/mint-launcher/Cargo.toml",
+        "npm run check:core"
+      ]
+    },
+    {
+      "id": "local-plugins",
+      "title": "Plugins that run on the server",
+      "summary": "The contract Mint shares with its plugins, on the web and as programs on the server",
+      "keywords": [
+        "plugin",
+        "plugin contract",
+        "free music",
+        "catalog plugin",
+        "plugin source",
+        "mint source",
+        "install plugin"
+      ],
+      "guides": [
+        "docs/plugins.md",
+        "docs/writing-plugins.md",
+        "services/plugin-rs/README.md",
+        "services/source-rs/README.md"
+      ],
+      "paths": [
+        "services/plugin-rs/**",
+        "services/source-rs/**"
+      ],
+      "validate": [
+        "cargo test --locked --manifest-path services/plugin-rs/Cargo.toml",
+        "cargo test --locked --manifest-path services/source-rs/Cargo.toml",
+        "npm run check:core"
+      ]
+    },
+    {
+      "id": "catalog",
+      "title": "Rust metadata catalog",
+      "summary": "Catalog storage, search, MusicBrainz ingestion, and music search through plugins",
+      "keywords": [
+        "standalone catalog",
+        "metadata crawler",
+        "popularity graph",
+        "catalog embeddings",
+        "catalog schema",
+        "musicbrainz"
+      ],
+      "ui": true,
+      "guides": [
+        "services/catalog-rs/README.md"
+      ],
+      "paths": [
+        "services/catalog-rs/**",
+        "services/cache-rs/**"
+      ],
+      "validate": [
+        "cargo test --locked --manifest-path services/catalog-rs/Cargo.toml"
+      ]
+    },
+    {
+      "id": "agent-tooling",
+      "title": "Agent tooling",
+      "summary": "Ownership map, repository skills, bounded context, and task coordination",
+      "keywords": [
+        "agent context",
+        "domain",
+        "routing",
+        "instructions",
+        "skills",
+        "task tracking",
+        "orchestration",
+        "triage"
+      ],
+      "guides": [
+        "agents/working-at-scale.md",
+        "agents/orchestration.md"
+      ],
+      "paths": [
+        "scripts/agents/**",
+        "agents/domains.json",
+        "agents/domains/**",
+        ".github/instructions/**",
+        ".github/skills/mint-task-tracking/**",
+        ".github/skills/orchestrate/**",
+        "agents/working-at-scale.md",
+        "agents/local-memory.md",
+        "agents/orchestration.md",
+        ".github/skills/mint-rust-runtime/**",
+        ".github/skills/mint-browser-player/**",
+        ".github/skills/mint-fresh-install/**"
+      ],
+      "validate": [
+        "npm run test:agents",
+        "npm run agents:check"
+      ]
+    },
+    {
+      "id": "handbook",
+      "title": "Handbook and public docs",
+      "summary": "Public setup, product and design guidance, and operator documentation",
+      "keywords": [
+        "readme",
+        "docs",
+        "documentation",
+        "handbook",
+        "agents",
+        "screenshot",
+        "product",
+        "public guidance"
+      ],
+      "guides": [
+        "agents/README.md"
+      ],
+      "paths": [
+        ".github/ISSUE_TEMPLATE/**",
+        ".github/PULL_REQUEST_TEMPLATE.md",
+        "CODE_OF_CONDUCT.md",
+        "CONTRIBUTING.md",
+        "LICENSE",
+        "SECURITY.md",
+        "SUPPORT.md",
+        "THIRD-PARTY.md",
+        "README.md",
+        "PRODUCT.md",
+        "DESIGN.md",
+        "AGENTS.md",
+        ".gitignore",
+        "agents/**",
+        "docs/**",
+        "scripts/screenshots/**"
+      ],
+      "validate": [
+        "npm run agents:check"
+      ]
+    },
+    {
+      "id": "mcp",
+      "title": "MCP server",
+      "summary": "Remote Rust Model Context Protocol server and public /api/v1 developer REST API mounted in Mint, exposing member and admin actions, including issue-report triage, to agents and integrations",
+      "keywords": [
+        "mcp",
+        "model context protocol",
+        "agent tools",
+        "report triage",
+        "issue reports",
+        "developer api",
+        "openapi",
+        "rest api"
+      ],
+      "guides": [
+        "docs/mcp.md",
+        "docs/developer-api.md"
+      ],
+      "paths": [
+        "services/mcp-rs/**",
+        "services/bootstrap-rs/migrations/0009_mcp_tokens.sql",
+        "apps/web/src/browser/agent-access.tsx",
+        "docs/mcp.md",
+        "docs/developer-api.md"
+      ],
+      "validate": [
+        "cargo test --offline --manifest-path services/mcp-rs/Cargo.toml"
+      ]
+    },
+    {
+      "id": "wrapped",
+      "title": "Mint Wrapped",
+      "summary": "Yearly listening recap: scheduled build/delivery, story viewer, social sharing and the Top Songs playlist",
+      "keywords": [
+        "wrapped",
+        "year in review",
+        "recap",
+        "your listening",
+        "story",
+        "share"
+      ],
+      "guides": [
+        "docs/wrapped.md"
+      ],
+      "paths": [
+        "services/api-rs/src/wrapped.rs",
+        "services/bootstrap-rs/migrations/0010_wrapped.sql",
+        "apps/web/src/browser/wrapped*",
+        "apps/web/src/browser/recap.tsx",
+        "apps/mobile/src/features/discover/Wrapped.tsx",
+        "packages/client/src/wrapped.ts",
+        "docs/wrapped.md"
+      ],
+      "validate": [
+        "cd apps/web && npx tsx --test src/browser/wrapped-model.test.ts"
+      ]
+    },
+    {
+      "id": "mix",
+      "title": "Pages of plugins",
+      "summary": "Pages that a plugin draws itself in a sealed frame: the bridge, the kit, the places that open them and their page in the phone app. Mix is the first",
+      "keywords": [
+        "mix",
+        "dj mix",
+        "studio",
+        "app page",
+        "sealed frame",
+        "plugin kit",
+        "bridge"
+      ],
+      "guides": [
+        "docs/feature-plugins.md",
+        "docs/mix.md"
+      ],
+      "ui": true,
+      "paths": [
+        "services/api-rs/src/plugins/feature/app*.rs",
+        "services/api-rs/src/plugins/feature/library.rs",
+        "services/api-rs/src/plugins/feature/mixes.rs",
+        "services/source-rs/src/web.rs",
+        "services/bootstrap-rs/migrations/0033_mixes.sql",
+        "packages/client/src/app-page.ts",
+        "packages/client/src/plugin-kit.ts",
+        "apps/web/src/browser/features/app*",
+        "apps/web/src/browser/features/in*.ts*",
+        "apps/web/src/browser/features/shelf.tsx",
+        "apps/mobile/src/features/apps/**",
+        "apps/mobile/tests/appBridge.test.mjs",
+        "docs/mix.md"
+      ],
+      "validate": [
+        "cargo test --manifest-path services/api-rs/Cargo.toml --lib plugins::feature",
+        "npm --prefix packages/client test",
+        "npm --prefix apps/web test"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,53 @@
+[package]
+name = "mint-native-api"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+anyhow = "1"
+aes-gcm = "0.10"
+argon2 = "0.5"
+async-stream = "0.3"
+axum = "0.8"
+base64 = "0.22"
+chrono = { version = "0.4", features = ["serde"] }
+futures-util = "0.3"
+hex = "0.4"
+hmac = "0.12"
+zip = { version = "2", default-features = false, features = ["deflate"] }
+image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp"] }
+libc = "0.2"
+md-5 = "0.10"
+mint-analysis-lease = { path = "../analysis-rs" }
+mint-cache = { path = "../cache-rs" }
+mint-mcp = { path = "../mcp-rs" }
+mint-pipeline-index = { path = "../pipeline-rs" }
+mint-plugin = { path = "../plugin-rs" }
+mint-sources = { path = "../source-rs" }
+percent-encoding = "2"
+prost = "0.13"
+rand = "0.8"
+redis = { version = "1.8", default-features = false, features = ["tokio-comp", "tokio-rustls-comp", "tls-rustls-webpki-roots"] }
+regex = "1"
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+sqlx = { version = "0.8", default-features = false, features = ["runtime-tokio-rustls", "postgres", "uuid", "chrono"] }
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "net", "signal", "sync", "time", "io-util", "fs", "process"] }
+tokio-stream = "0.1"
+tonic = { version = "0.12", features = ["transport", "tls", "tls-webpki-roots"] }
+tower = { version = "0.5", features = ["util"] }
+url = "2"
+unicode-normalization = "0.1"
+uuid = { version = "1", features = ["serde"] }
+
+[build-dependencies]
+protoc-bin-vendored = "3"
+tonic-build = "0.12"
+
+[dev-dependencies]
+rsa = { version = "0.9", features = ["sha2"] }
+mint-bootstrap = { path = "../bootstrap-rs" }
+mint-plugin = { path = "../plugin-rs", features = ["fake"] }

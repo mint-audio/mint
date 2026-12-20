@@ -1,0 +1,70 @@
+name: iOS EAS Build
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: ios-distribution-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  CI: "1"
+  EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+  IOS_APPLE_TEAM_ID: ${{ vars.IOS_APPLE_TEAM_ID }}
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    defaults:
+      run:
+        working-directory: apps/mobile
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/mobile/package-lock.json
+      - name: Require Expo access, Apple team and API key
+        env:
+          IOS_ASC_API_KEY_P8: ${{ secrets.IOS_ASC_API_KEY_P8 }}
+          IOS_ASC_KEY_ID: ${{ secrets.IOS_ASC_KEY_ID }}
+          IOS_ASC_ISSUER_ID: ${{ secrets.IOS_ASC_ISSUER_ID }}
+          IOS_APPLE_TEAM_TYPE: ${{ vars.IOS_APPLE_TEAM_TYPE }}
+        run: |
+          for name in EXPO_TOKEN IOS_APPLE_TEAM_ID IOS_ASC_API_KEY_P8 IOS_ASC_KEY_ID IOS_ASC_ISSUER_ID IOS_APPLE_TEAM_TYPE; do
+            test -n "${!name}" || { echo "::error::Configure $name."; exit 1; }
+          done
+      - run: npm ci --no-audit --no-fund
+      - run: npm run typecheck
+      - run: npm install --global eas-cli@27.5.0 --no-audit --no-fund
+      - name: Prepare Apple API key for non-interactive provisioning
+        env:
+          IOS_ASC_API_KEY_P8: ${{ secrets.IOS_ASC_API_KEY_P8 }}
+          IOS_ASC_KEY_ID: ${{ secrets.IOS_ASC_KEY_ID }}
+          IOS_ASC_ISSUER_ID: ${{ secrets.IOS_ASC_ISSUER_ID }}
+          IOS_APPLE_TEAM_TYPE: ${{ vars.IOS_APPLE_TEAM_TYPE }}
+        run: |
+          umask 077
+          key="$RUNNER_TEMP/AuthKey.p8"
+          printf '%s' "$IOS_ASC_API_KEY_P8" > "$key"
+          {
+            echo "EXPO_ASC_API_KEY_PATH=$key"
+            echo "EXPO_ASC_KEY_ID=$IOS_ASC_KEY_ID"
+            echo "EXPO_ASC_ISSUER_ID=$IOS_ASC_ISSUER_ID"
+            echo "EXPO_APPLE_TEAM_ID=$IOS_APPLE_TEAM_ID"
+            echo "EXPO_APPLE_TEAM_TYPE=$IOS_APPLE_TEAM_TYPE"
+          } >> "$GITHUB_ENV"
+      - name: Build the IPA and refresh registered devices
+        run: |
+          eas build --platform ios --profile ios-production --wait --refresh-ad-hoc-provisioning-profile --json --non-interactive > "$RUNNER_TEMP/build.json"
+          node -e 'const [b]=JSON.parse(require("fs").readFileSync(process.argv[1]));console.log(`Install from ${b.buildDetailsPageUrl} (status ${b.status})`);if(b.status!=="FINISHED")process.exit(1)' "$RUNNER_TEMP/build.json" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Remove Apple key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/AuthKey.p8"

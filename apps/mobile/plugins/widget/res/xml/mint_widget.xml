@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- One size: the launcher gives it as many cells as these need. It can be made wider. -->
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+  android:initialLayout="@layout/mint_widget"
+  android:previewLayout="@layout/mint_widget"
+  android:minWidth="250dp"
+  android:minHeight="100dp"
+  android:minResizeWidth="250dp"
+  android:resizeMode="horizontal"
+  android:widgetCategory="home_screen"
+  android:updatePeriodMillis="0" />

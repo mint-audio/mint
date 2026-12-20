@@ -1,0 +1,87 @@
+name: Worker release
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing version tag and published release to attach worker binaries to
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  source:
+    runs-on: ubuntu-latest
+    outputs:
+      sha: ${{ steps.revision.outputs.sha }}
+    steps:
+      - name: Validate release tag
+        env:
+          TAG: ${{ inputs.tag }}
+        run: '[[ "$TAG" =~ ^(worker-)?v[0-9]+\.[0-9]+\.[0-9]+([.-][A-Za-z0-9.-]+)?$ ]]'
+      - uses: actions/checkout@v4
+        with:
+          ref: refs/tags/${{ inputs.tag }}
+          persist-credentials: false
+      - id: revision
+        run: printf 'sha=%s\n' "$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: source
+    name: Build ${{ matrix.target }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { target: linux-x86_64, os: ubuntu-latest, triple: x86_64-unknown-linux-gnu, ext: "" }
+          - { target: linux-aarch64, os: ubuntu-24.04-arm, triple: aarch64-unknown-linux-gnu, ext: "" }
+          - { target: macos-x86_64, os: macos-15-intel, triple: x86_64-apple-darwin, ext: "" }
+          - { target: macos-aarch64, os: macos-14, triple: aarch64-apple-darwin, ext: "" }
+          - { target: windows-x86_64.exe, os: windows-latest, triple: x86_64-pc-windows-msvc, ext: ".exe" }
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.source.outputs.sha }}
+          persist-credentials: false
+      - name: Install Rust
+        run: rustup toolchain install stable --profile minimal --target ${{ matrix.triple }} && rustup default stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: services/worker-rs
+      - name: Test
+        working-directory: services/worker-rs
+        run: cargo test --locked --target ${{ matrix.triple }}
+      - name: Build
+        working-directory: services/worker-rs
+        run: cargo build --release --locked --target ${{ matrix.triple }}
+      - name: Stage asset
+        shell: bash
+        run: cp "services/worker-rs/target/${{ matrix.triple }}/release/mint-worker${{ matrix.ext }}" "mint-worker-${{ matrix.target }}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mint-worker-${{ matrix.target }}
+          path: mint-worker-${{ matrix.target }}
+          if-no-files-found: error
+
+  publish:
+    needs: [source, build]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ inputs.tag }}
+      SHA: ${{ needs.source.outputs.sha }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Upload to release
+        run: |
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/$TAG" --jq .sha)" = "$SHA"
+          test "$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft)" = false
+          gh release upload "$TAG" dist/mint-worker-* --repo "$GITHUB_REPOSITORY"

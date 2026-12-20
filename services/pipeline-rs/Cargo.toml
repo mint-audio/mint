@@ -1,0 +1,39 @@
+[package]
+name = "mint-pipeline-index"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+anyhow = "1"
+async-compression = { version = "0.4", features = ["tokio", "gzip", "deflate", "zlib", "brotli"] }
+base64 = "0.22"
+futures-util = "0.3"
+httpdate = "1"
+libc = "0.2"
+mint-analysis-lease = { path = "../analysis-rs" }
+mint-plugin = { path = "../plugin-rs" }
+prost = "0.13"
+redis = { version = "1.0.5", default-features = false, features = ["script", "tokio-rustls-comp"] }
+regex = "1"
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls", "stream"] }
+ring = "0.17"
+sha2 = "0.10"
+serde_json = { version = "1", features = ["arbitrary_precision", "raw_value"] }
+sqlx = { version = "0.8", default-features = false, features = ["runtime-tokio-rustls", "postgres"] }
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "net", "time", "io-util", "process", "sync", "signal"] }
+tokio-util = { version = "0.7", features = ["io"] }
+tonic = { version = "0.12", features = ["transport"] }
+unicode-normalization = "0.1"
+url = "2"
+
+[dev-dependencies]
+mint-bootstrap = { path = "../bootstrap-rs" }
+mint-plugin = { path = "../plugin-rs", features = ["fake"] }
+tokio-stream = { version = "0.1", features = ["net"] }
+
+[build-dependencies]
+protoc-bin-vendored = "3"
+tonic-build = "0.12"
+
+[features]
+ml = ["mint-analysis-lease/ml"]

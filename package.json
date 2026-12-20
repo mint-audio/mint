@@ -1,0 +1,25 @@
+{
+  "name": "mint",
+  "private": true,
+  "version": "3.9.0",
+  "license": "MIT",
+  "workspaces": [
+    "apps/web",
+    "packages/client",
+    "packages/core"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "npm run build -w @mint/web",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present",
+    "agents": "node scripts/agents/cli.mjs",
+    "agents:sync": "node scripts/agents/cli.mjs sync",
+    "agents:check": "node scripts/agents/cli.mjs check",
+    "test:agents": "node --test scripts/agents/lib.test.mjs",
+    "check:core": "bash scripts/check-core.sh",
+    "screenshots": "bash scripts/screenshots/run.sh"
+  }
+}

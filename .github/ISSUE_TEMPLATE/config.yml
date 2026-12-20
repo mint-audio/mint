@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Question, or help with my server
+    url: https://github.com/mint-audio/mint/discussions/new?category=q-a
+    about: Ask here when you aren't sure that it is a mistake in Mint.
+  - name: Idea
+    url: https://github.com/mint-audio/mint/discussions/new?category=ideas
+    about: Tell us what is missing.
+  - name: Security problem
+    url: https://github.com/mint-audio/mint/security/advisories/new
+    about: Please report it privately.

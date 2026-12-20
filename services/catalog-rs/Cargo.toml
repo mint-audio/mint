@@ -1,0 +1,29 @@
+[package]
+name = "mint-catalog-rs"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+axum = { version = "0.8", features = ["http2"] }
+httpdate = "1"
+icu_casemap = "=1.4.0"
+mint-cache = { path = "../cache-rs" }
+mint-plugin = { path = "../plugin-rs" }
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "json", "stream"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+sqlx = { version = "0.8", default-features = false, features = ["runtime-tokio-rustls", "postgres", "uuid"] }
+subtle = "2"
+tower = { version = "0.5", features = ["util"] }
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "net", "signal", "sync", "time"] }
+unicode-normalization = "0.1"
+unicode-properties = { version = "0.1", default-features = false, features = ["general-category"] }
+uuid = { version = "1", features = ["serde", "v4"] }
+
+[dev-dependencies]
+bytes = "1"
+h2 = "0.4"
+http = "1"
+mint-plugin = { path = "../plugin-rs", features = ["fake"] }
+tower = { version = "0.5", features = ["util"] }

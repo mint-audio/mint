@@ -1,0 +1,5 @@
+{
+  "extends": "./tsconfig.json",
+  "include": ["src/browser/**/*.ts", "src/browser/**/*.tsx"],
+  "exclude": ["src/browser/*.test.*"]
+}

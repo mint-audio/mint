@@ -1,0 +1,1261 @@
+{
+  "about": "Music that can be seen or heard in these pictures, from Mint's Free music plugin. Every song is under CC0, in the public domain, or under CC BY, which asks you to name the artist.",
+  "albums": [
+    {
+      "title": "The Shade from Our Trees",
+      "artist": "Josh Woodward",
+      "license": "CC BY 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/3.0/",
+      "link": "https://archive.org/details/jamendo-185422"
+    },
+    {
+      "title": "Addressed to the Stars",
+      "artist": "Josh Woodward",
+      "license": "CC BY 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/3.0/",
+      "link": "https://archive.org/details/jamendo-158415"
+    },
+    {
+      "title": "The Beautiful Machine",
+      "artist": "Josh Woodward",
+      "license": "CC BY 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/3.0/",
+      "link": "https://archive.org/details/jamendo-135128"
+    },
+    {
+      "title": "She Lost Her Wings",
+      "artist": "Josh Woodward",
+      "license": "CC BY 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/3.0/",
+      "link": "https://archive.org/details/jamendo-120008"
+    },
+    {
+      "title": "Lost and Found",
+      "artist": "Alan Sanderson",
+      "license": "CC BY 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/3.0/",
+      "link": "https://archive.org/details/jamendo-192137"
+    },
+    {
+      "title": "Duck On Cover",
+      "artist": "Shearer",
+      "license": "CC BY 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/3.0/",
+      "link": "https://archive.org/details/jamendo-121486"
+    },
+    {
+      "title": "Cylinders",
+      "artist": "Chris Zabriskie",
+      "license": "CC BY 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "link": "https://open.audio/library/albums/18414"
+    },
+    {
+      "title": "Music from Neptune Flux",
+      "artist": "Chris Zabriskie",
+      "license": "CC BY 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "link": "https://open.audio/library/albums/18420"
+    },
+    {
+      "title": "Light Years",
+      "artist": "Stellardrone",
+      "license": "CC BY 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/3.0/",
+      "link": "https://archive.org/details/jamendo-122870"
+    },
+    {
+      "title": "It is time for Adventure",
+      "artist": "Komiku",
+      "license": "CC BY 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/3.0/",
+      "link": "https://archive.org/details/jamendo-150932"
+    },
+    {
+      "title": "Empty Orchestra",
+      "artist": "The OO-Ray",
+      "license": "CC BY 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "link": "https://open.audio/library/albums/1842"
+    },
+    {
+      "title": "Fairytale",
+      "artist": "zero-project",
+      "license": "CC BY 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/3.0/",
+      "link": "https://archive.org/details/jamendo-462675"
+    }
+  ],
+  "songs": [
+    {
+      "title": "Alpha",
+      "artist": "Alan Sanderson",
+      "album": "Lost and Found",
+      "license": "CC BY 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/3.0/",
+      "link": "https://archive.org/details/jamendo-192137",
+      "credit": "“Alpha” by Alan Sanderson, CC BY 3.0, from Jamendo, kept by the Internet Archive"
+    },
+    {
+      "title": "Healing Heart",
+      "artist": "Alan Sanderson",
+      "album": "Lost and Found",
+      "license": "CC BY 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/3.0/",
+      "link": "https://archive.org/details/jamendo-192137",
+      "credit": "“Healing Heart” by Alan Sanderson, CC BY 3.0, from Jamendo, kept by the Internet Archive"
+    },
+    {
+      "title": "If You Remember",
+      "artist": "Alan Sanderson",
+      "album": "Lost and Found",
+      "license": "CC BY 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/3.0/",
+      "link": "https://archive.org/details/jamendo-192137",
+      "credit": "“If You Remember” by Alan Sanderson, CC BY 3.0, from Jamendo, kept by the Internet Archive"
+    },
+    {
+      "title": "Lost and Found",
+      "artist": "Alan Sanderson",
+      "album": "Lost and Found",
+      "license": "CC BY 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/3.0/",
+      "link": "https://archive.org/details/jamendo-192137",
+      "credit": "“Lost and Found” by Alan Sanderson, CC BY 3.0, from Jamendo, kept by the Internet Archive"
+    },
+    {
+      "title": "Lullabye",
+      "artist": "Alan Sanderson",
+      "album": "Lost and Found",
+      "license": "CC BY 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/3.0/",
+      "link": "https://archive.org/details/jamendo-192137",
+      "credit": "“Lullabye” by Alan Sanderson, CC BY 3.0, from Jamendo, kept by the Internet Archive"
+    },
+    {
+      "title": "My Abode",
+      "artist": "Alan Sanderson",
+      "album": "Lost and Found",
+      "license": "CC BY 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/3.0/",
+      "link": "https://archive.org/details/jamendo-192137",
+      "credit": "“My Abode” by Alan Sanderson, CC BY 3.0, from Jamendo, kept by the Internet Archive"
+    },
+    {
+      "title": "Omega",
+      "artist": "Alan Sanderson",
+      "album": "Lost and Found",
+      "license": "CC BY 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/3.0/",
+      "link": "https://archive.org/details/jamendo-192137",
+      "credit": "“Omega” by Alan Sanderson, CC BY 3.0, from Jamendo, kept by the Internet Archive"
+    },
+    {
+      "title": "Rising Sun",
+      "artist": "Alan Sanderson",
+      "album": "Lost and Found",
+      "license": "CC BY 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/3.0/",
+      "link": "https://archive.org/details/jamendo-192137",
+      "credit": "“Rising Sun” by Alan Sanderson, CC BY 3.0, from Jamendo, kept by the Internet Archive"
+    },
+    {
+      "title": "Something Wrong",
+      "artist": "Alan Sanderson",
+      "album": "Lost and Found",
+      "license": "CC BY 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/3.0/",
+      "link": "https://archive.org/details/jamendo-192137",
+      "credit": "“Something Wrong” by Alan Sanderson, CC BY 3.0, from Jamendo, kept by the Internet Archive"
+    },
+    {
+      "title": "Song for Evelyn",
+      "artist": "Alan Sanderson",
+      "album": "Lost and Found",
+      "license": "CC BY 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/3.0/",
+      "link": "https://archive.org/details/jamendo-192137",
+      "credit": "“Song for Evelyn” by Alan Sanderson, CC BY 3.0, from Jamendo, kept by the Internet Archive"
+    },
+    {
+      "title": "Standing on High",
+      "artist": "Alan Sanderson",
+      "album": "Lost and Found",
+      "license": "CC BY 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/3.0/",
+      "link": "https://archive.org/details/jamendo-192137",
+      "credit": "“Standing on High” by Alan Sanderson, CC BY 3.0, from Jamendo, kept by the Internet Archive"
+    },
+    {
+      "title": "U-Turn",
+      "artist": "Alan Sanderson",
+      "album": "Lost and Found",
+      "license": "CC BY 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/3.0/",
+      "link": "https://archive.org/details/jamendo-192137",
+      "credit": "“U-Turn” by Alan Sanderson, CC BY 3.0, from Jamendo, kept by the Internet Archive"
+    },
+    {
+      "title": "Cylinder Eight",
+      "artist": "Chris Zabriskie",
+      "album": "Cylinders",
+      "license": "CC BY 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "link": "https://open.audio/library/tracks/432475",
+      "credit": "“Cylinder Eight” by Chris Zabriskie, CC BY 4.0, from the Free Music Archive, kept by Open Audio"
+    },
+    {
+      "title": "Cylinder Five",
+      "artist": "Chris Zabriskie",
+      "album": "Cylinders",
+      "license": "CC BY 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "link": "https://open.audio/library/tracks/432472",
+      "credit": "“Cylinder Five” by Chris Zabriskie, CC BY 4.0, from the Free Music Archive, kept by Open Audio"
+    },
+    {
+      "title": "Cylinder Four",
+      "artist": "Chris Zabriskie",
+      "album": "Cylinders",
+      "license": "CC BY 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "link": "https://open.audio/library/tracks/432471",
+      "credit": "“Cylinder Four” by Chris Zabriskie, CC BY 4.0, from the Free Music Archive, kept by Open Audio"
+    },
+    {
+      "title": "Cylinder Nine",
+      "artist": "Chris Zabriskie",
+      "album": "Cylinders",
+      "license": "CC BY 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "link": "https://open.audio/library/tracks/432476",
+      "credit": "“Cylinder Nine” by Chris Zabriskie, CC BY 4.0, from the Free Music Archive, kept by Open Audio"
+    },
+    {
+      "title": "Cylinder One",
+      "artist": "Chris Zabriskie",
+      "album": "Cylinders",
+      "license": "CC BY 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "link": "https://open.audio/library/tracks/432468",
+      "credit": "“Cylinder One” by Chris Zabriskie, CC BY 4.0, from the Free Music Archive, kept by Open Audio"
+    },
+    {
+      "title": "Cylinder Seven",
+      "artist": "Chris Zabriskie",
+      "album": "Cylinders",
+      "license": "CC BY 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "link": "https://open.audio/library/tracks/432474",
+      "credit": "“Cylinder Seven” by Chris Zabriskie, CC BY 4.0, from the Free Music Archive, kept by Open Audio"
+    },
+    {
+      "title": "Cylinder Six",
+      "artist": "Chris Zabriskie",
+      "album": "Cylinders",
+      "license": "CC BY 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "link": "https://open.audio/library/tracks/432473",
+      "credit": "“Cylinder Six” by Chris Zabriskie, CC BY 4.0, from the Free Music Archive, kept by Open Audio"
+    },
+    {
+      "title": "Cylinder Three",
+      "artist": "Chris Zabriskie",
+      "album": "Cylinders",
+      "license": "CC BY 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "link": "https://open.audio/library/tracks/432470",
+      "credit": "“Cylinder Three” by Chris Zabriskie, CC BY 4.0, from the Free Music Archive, kept by Open Audio"
+    },
+    {
+      "title": "Cylinder Two",
+      "artist": "Chris Zabriskie",
+      "album": "Cylinders",
+      "license": "CC BY 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "link": "https://open.audio/library/tracks/432469",
+      "credit": "“Cylinder Two” by Chris Zabriskie, CC BY 4.0, from the Free Music Archive, kept by Open Audio"
+    },
+    {
+      "title": "A New Day in a New Sector",
+      "artist": "Chris Zabriskie",
+      "album": "Music from Neptune Flux",
+      "license": "CC BY 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "link": "https://open.audio/library/tracks/430284",
+      "credit": "“A New Day in a New Sector” by Chris Zabriskie, CC BY 4.0, from the Free Music Archive, kept by Open Audio"
+    },
+    {
+      "title": "I Should Have Been More Human",
+      "artist": "Chris Zabriskie",
+      "album": "Music from Neptune Flux",
+      "license": "CC BY 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "link": "https://open.audio/library/tracks/430291",
+      "credit": "“I Should Have Been More Human” by Chris Zabriskie, CC BY 4.0, from the Free Music Archive, kept by Open Audio"
+    },
+    {
+      "title": "Itasca, It's Glowing Red Hot",
+      "artist": "Chris Zabriskie",
+      "album": "Music from Neptune Flux",
+      "license": "CC BY 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "link": "https://open.audio/library/tracks/430288",
+      "credit": "“Itasca, It's Glowing Red Hot” by Chris Zabriskie, CC BY 4.0, from the Free Music Archive, kept by Open Audio"
+    },
+    {
+      "title": "Remember Trees?",
+      "artist": "Chris Zabriskie",
+      "album": "Music from Neptune Flux",
+      "license": "CC BY 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "link": "https://open.audio/library/tracks/430289",
+      "credit": "“Remember Trees?” by Chris Zabriskie, CC BY 4.0, from the Free Music Archive, kept by Open Audio"
+    },
+    {
+      "title": "Stories About the World That Once Was",
+      "artist": "Chris Zabriskie",
+      "album": "Music from Neptune Flux",
+      "license": "CC BY 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "link": "https://open.audio/library/tracks/430283",
+      "credit": "“Stories About the World That Once Was” by Chris Zabriskie, CC BY 4.0, from the Free Music Archive, kept by Open Audio"
+    },
+    {
+      "title": "That Hopeful Future Is All I've Ever Known",
+      "artist": "Chris Zabriskie",
+      "album": "Music from Neptune Flux",
+      "license": "CC BY 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "link": "https://open.audio/library/tracks/430290",
+      "credit": "“That Hopeful Future Is All I've Ever Known” by Chris Zabriskie, CC BY 4.0, from the Free Music Archive, kept by Open Audio"
+    },
+    {
+      "title": "The Oceans Continue to Rise",
+      "artist": "Chris Zabriskie",
+      "album": "Music from Neptune Flux",
+      "license": "CC BY 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "link": "https://open.audio/library/tracks/430286",
+      "credit": "“The Oceans Continue to Rise” by Chris Zabriskie, CC BY 4.0, from the Free Music Archive, kept by Open Audio"
+    },
+    {
+      "title": "To Hide Their Secrets",
+      "artist": "Chris Zabriskie",
+      "album": "Music from Neptune Flux",
+      "license": "CC BY 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "link": "https://open.audio/library/tracks/430287",
+      "credit": "“To Hide Their Secrets” by Chris Zabriskie, CC BY 4.0, from the Free Music Archive, kept by Open Audio"
+    },
+    {
+      "title": "We Were Never Meant to Live Here",
+      "artist": "Chris Zabriskie",
+      "album": "Music from Neptune Flux",
+      "license": "CC BY 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "link": "https://open.audio/library/tracks/430292",
+      "credit": "“We Were Never Meant to Live Here” by Chris Zabriskie, CC BY 4.0, from the Free Music Archive, kept by Open Audio"
+    },
+    {
+      "title": "Your Mother's Daughter",
+      "artist": "Chris Zabriskie",
+      "album": "Music from Neptune Flux",
+      "license": "CC BY 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "link": "https://open.audio/library/tracks/430285",
+      "credit": "“Your Mother's Daughter” by Chris Zabriskie, CC BY 4.0, from the Free Music Archive, kept by Open Audio"
+    },
+    {
+      "title": "After the Flames",
+      "artist": "Josh Woodward",
+      "album": "Addressed to the Stars",
+      "license": "CC BY 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/3.0/",
+      "link": "https://archive.org/details/jamendo-158415",
+      "credit": "“After the Flames” by Josh Woodward, CC BY 3.0, from Jamendo, kept by the Internet Archive"
+    },
+    {
+      "title": "Aimless",
+      "artist": "Josh Woodward",
+      "album": "Addressed to the Stars",
+      "license": "CC BY 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/3.0/",
+      "link": "https://archive.org/details/jamendo-158415",
+      "credit": "“Aimless” by Josh Woodward, CC BY 3.0, from Jamendo, kept by the Internet Archive"
+    },
+    {
+      "title": "Bloom",
+      "artist": "Josh Woodward",
+      "album": "Addressed to the Stars",
+      "license": "CC BY 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/3.0/",
+      "link": "https://archive.org/details/jamendo-158415",
+      "credit": "“Bloom” by Josh Woodward, CC BY 3.0, from Jamendo, kept by the Internet Archive"
+    },
+    {
+      "title": "Knock",
+      "artist": "Josh Woodward",
+      "album": "Addressed to the Stars",
+      "license": "CC BY 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/3.0/",
+      "link": "https://archive.org/details/jamendo-158415",
+      "credit": "“Knock” by Josh Woodward, CC BY 3.0, from Jamendo, kept by the Internet Archive"
+    },
+    {
+      "title": "My Favorite Regret",
+      "artist": "Josh Woodward",
+      "album": "Addressed to the Stars",
+      "license": "CC BY 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/3.0/",
+      "link": "https://archive.org/details/jamendo-158415",
+      "credit": "“My Favorite Regret” by Josh Woodward, CC BY 3.0, from Jamendo, kept by the Internet Archive"
+    },
+    {
+      "title": "Orbit",
+      "artist": "Josh Woodward",
+      "album": "Addressed to the Stars",
+      "license": "CC BY 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/3.0/",
+      "link": "https://archive.org/details/jamendo-158415",
+      "credit": "“Orbit” by Josh Woodward, CC BY 3.0, from Jamendo, kept by the Internet Archive"
+    },
+    {
+      "title": "Perfect",
+      "artist": "Josh Woodward",
+      "album": "Addressed to the Stars",
+      "license": "CC BY 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/3.0/",
+      "link": "https://archive.org/details/jamendo-158415",
+      "credit": "“Perfect” by Josh Woodward, CC BY 3.0, from Jamendo, kept by the Internet Archive"
+    },
+    {
+      "title": "Princess",
+      "artist": "Josh Woodward",
+      "album": "Addressed to the Stars",
+      "license": "CC BY 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/3.0/",
+      "link": "https://archive.org/details/jamendo-158415",
+      "credit": "“Princess” by Josh Woodward, CC BY 3.0, from Jamendo, kept by the Internet Archive"
+    },
+    {
+      "title": "Release",
+      "artist": "Josh Woodward",
+      "album": "Addressed to the Stars",
+      "license": "CC BY 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/3.0/",
+      "link": "https://archive.org/details/jamendo-158415",
+      "credit": "“Release” by Josh Woodward, CC BY 3.0, from Jamendo, kept by the Internet Archive"
+    },
+    {
+      "title": "Show Me",
+      "artist": "Josh Woodward",
+      "album": "Addressed to the Stars",
+      "license": "CC BY 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/3.0/",
+      "link": "https://archive.org/details/jamendo-158415",
+      "credit": "“Show Me” by Josh Woodward, CC BY 3.0, from Jamendo, kept by the Internet Archive"
+    },
+    {
+      "title": "The Nest",
+      "artist": "Josh Woodward",
+      "album": "Addressed to the Stars",
+      "license": "CC BY 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/3.0/",
+      "link": "https://archive.org/details/jamendo-158415",
+      "credit": "“The Nest” by Josh Woodward, CC BY 3.0, from Jamendo, kept by the Internet Archive"
+    },
+    {
+      "title": "Too Many Valleys",
+      "artist": "Josh Woodward",
+      "album": "Addressed to the Stars",
+      "license": "CC BY 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/3.0/",
+      "link": "https://archive.org/details/jamendo-158415",
+      "credit": "“Too Many Valleys” by Josh Woodward, CC BY 3.0, from Jamendo, kept by the Internet Archive"
+    },
+    {
+      "title": "With a Whimper",
+      "artist": "Josh Woodward",
+      "album": "Addressed to the Stars",
+      "license": "CC BY 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/3.0/",
+      "link": "https://archive.org/details/jamendo-158415",
+      "credit": "“With a Whimper” by Josh Woodward, CC BY 3.0, from Jamendo, kept by the Internet Archive"
+    },
+    {
+      "title": "Words Fall Apart",
+      "artist": "Josh Woodward",
+      "album": "Addressed to the Stars",
+      "license": "CC BY 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/3.0/",
+      "link": "https://archive.org/details/jamendo-158415",
+      "credit": "“Words Fall Apart” by Josh Woodward, CC BY 3.0, from Jamendo, kept by the Internet Archive"
+    },
+    {
+      "title": "She Lost Her Wings",
+      "artist": "Josh Woodward",
+      "album": "She Lost Her Wings",
+      "license": "CC BY 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/3.0/",
+      "link": "https://archive.org/details/jamendo-120008",
+      "credit": "“She Lost Her Wings” by Josh Woodward, CC BY 3.0, from Jamendo, kept by the Internet Archive"
+    },
+    {
+      "title": "She Lost Her Wings (Instrumental Version)",
+      "artist": "Josh Woodward",
+      "album": "She Lost Her Wings",
+      "license": "CC BY 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/3.0/",
+      "link": "https://archive.org/details/jamendo-120008",
+      "credit": "“She Lost Her Wings (Instrumental Version)” by Josh Woodward, CC BY 3.0, from Jamendo, kept by the Internet Archive"
+    },
+    {
+      "title": "Airplane Mode",
+      "artist": "Josh Woodward",
+      "album": "The Beautiful Machine",
+      "license": "CC BY 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/3.0/",
+      "link": "https://archive.org/details/jamendo-135128",
+      "credit": "“Airplane Mode” by Josh Woodward, CC BY 3.0, from Jamendo, kept by the Internet Archive"
+    },
+    {
+      "title": "Bags of Water",
+      "artist": "Josh Woodward",
+      "album": "The Beautiful Machine",
+      "license": "CC BY 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/3.0/",
+      "link": "https://archive.org/details/jamendo-135128",
+      "credit": "“Bags of Water” by Josh Woodward, CC BY 3.0, from Jamendo, kept by the Internet Archive"
+    },
+    {
+      "title": "Branches",
+      "artist": "Josh Woodward",
+      "album": "The Beautiful Machine",
+      "license": "CC BY 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/3.0/",
+      "link": "https://archive.org/details/jamendo-135128",
+      "credit": "“Branches” by Josh Woodward, CC BY 3.0, from Jamendo, kept by the Internet Archive"
+    },
+    {
+      "title": "California Lullabye",
+      "artist": "Josh Woodward",
+      "album": "The Beautiful Machine",
+      "license": "CC BY 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/3.0/",
+      "link": "https://archive.org/details/jamendo-135128",
+      "credit": "“California Lullabye” by Josh Woodward, CC BY 3.0, from Jamendo, kept by the Internet Archive"
+    },
+    {
+      "title": "Evolution",
+      "artist": "Josh Woodward",
+      "album": "The Beautiful Machine",
+      "license": "CC BY 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/3.0/",
+      "link": "https://archive.org/details/jamendo-135128",
+      "credit": "“Evolution” by Josh Woodward, CC BY 3.0, from Jamendo, kept by the Internet Archive"
+    },
+    {
+      "title": "Faded War",
+      "artist": "Josh Woodward",
+      "album": "The Beautiful Machine",
+      "license": "CC BY 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/3.0/",
+      "link": "https://archive.org/details/jamendo-135128",
+      "credit": "“Faded War” by Josh Woodward, CC BY 3.0, from Jamendo, kept by the Internet Archive"
+    },
+    {
+      "title": "Follow the Road",
+      "artist": "Josh Woodward",
+      "album": "The Beautiful Machine",
+      "license": "CC BY 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/3.0/",
+      "link": "https://archive.org/details/jamendo-135128",
+      "credit": "“Follow the Road” by Josh Woodward, CC BY 3.0, from Jamendo, kept by the Internet Archive"
+    },
+    {
+      "title": "Memory Replaced",
+      "artist": "Josh Woodward",
+      "album": "The Beautiful Machine",
+      "license": "CC BY 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/3.0/",
+      "link": "https://archive.org/details/jamendo-135128",
+      "credit": "“Memory Replaced” by Josh Woodward, CC BY 3.0, from Jamendo, kept by the Internet Archive"
+    },
+    {
+      "title": "She Lost Her Wings",
+      "artist": "Josh Woodward",
+      "album": "The Beautiful Machine",
+      "license": "CC BY 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/3.0/",
+      "link": "https://archive.org/details/jamendo-135128",
+      "credit": "“She Lost Her Wings” by Josh Woodward, CC BY 3.0, from Jamendo, kept by the Internet Archive"
+    },
+    {
+      "title": "Shot Down",
+      "artist": "Josh Woodward",
+      "album": "The Beautiful Machine",
+      "license": "CC BY 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/3.0/",
+      "link": "https://archive.org/details/jamendo-135128",
+      "credit": "“Shot Down” by Josh Woodward, CC BY 3.0, from Jamendo, kept by the Internet Archive"
+    },
+    {
+      "title": "The Dreamers",
+      "artist": "Josh Woodward",
+      "album": "The Beautiful Machine",
+      "license": "CC BY 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/3.0/",
+      "link": "https://archive.org/details/jamendo-135128",
+      "credit": "“The Dreamers” by Josh Woodward, CC BY 3.0, from Jamendo, kept by the Internet Archive"
+    },
+    {
+      "title": "The Last Slice of Pecan Pie",
+      "artist": "Josh Woodward",
+      "album": "The Beautiful Machine",
+      "license": "CC BY 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/3.0/",
+      "link": "https://archive.org/details/jamendo-135128",
+      "credit": "“The Last Slice of Pecan Pie” by Josh Woodward, CC BY 3.0, from Jamendo, kept by the Internet Archive"
+    },
+    {
+      "title": "Tick Tock",
+      "artist": "Josh Woodward",
+      "album": "The Beautiful Machine",
+      "license": "CC BY 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/3.0/",
+      "link": "https://archive.org/details/jamendo-135128",
+      "credit": "“Tick Tock” by Josh Woodward, CC BY 3.0, from Jamendo, kept by the Internet Archive"
+    },
+    {
+      "title": "As I Am",
+      "artist": "Josh Woodward",
+      "album": "The Shade from Our Trees",
+      "license": "CC BY 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/3.0/",
+      "link": "https://archive.org/details/jamendo-185422",
+      "credit": "“As I Am” by Josh Woodward, CC BY 3.0, from Jamendo, kept by the Internet Archive"
+    },
+    {
+      "title": "Beyond the Sky",
+      "artist": "Josh Woodward",
+      "album": "The Shade from Our Trees",
+      "license": "CC BY 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/3.0/",
+      "link": "https://archive.org/details/jamendo-185422",
+      "credit": "“Beyond the Sky” by Josh Woodward, CC BY 3.0, from Jamendo, kept by the Internet Archive"
+    },
+    {
+      "title": "Bully",
+      "artist": "Josh Woodward",
+      "album": "The Shade from Our Trees",
+      "license": "CC BY 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/3.0/",
+      "link": "https://archive.org/details/jamendo-185422",
+      "credit": "“Bully” by Josh Woodward, CC BY 3.0, from Jamendo, kept by the Internet Archive"
+    },
+    {
+      "title": "Flickering Flame",
+      "artist": "Josh Woodward",
+      "album": "The Shade from Our Trees",
+      "license": "CC BY 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/3.0/",
+      "link": "https://archive.org/details/jamendo-185422",
+      "credit": "“Flickering Flame” by Josh Woodward, CC BY 3.0, from Jamendo, kept by the Internet Archive"
+    },
+    {
+      "title": "Half-Life",
+      "artist": "Josh Woodward",
+      "album": "The Shade from Our Trees",
+      "license": "CC BY 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/3.0/",
+      "link": "https://archive.org/details/jamendo-185422",
+      "credit": "“Half-Life” by Josh Woodward, CC BY 3.0, from Jamendo, kept by the Internet Archive"
+    },
+    {
+      "title": "Here Lies",
+      "artist": "Josh Woodward",
+      "album": "The Shade from Our Trees",
+      "license": "CC BY 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/3.0/",
+      "link": "https://archive.org/details/jamendo-185422",
+      "credit": "“Here Lies” by Josh Woodward, CC BY 3.0, from Jamendo, kept by the Internet Archive"
+    },
+    {
+      "title": "Same Boat",
+      "artist": "Josh Woodward",
+      "album": "The Shade from Our Trees",
+      "license": "CC BY 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/3.0/",
+      "link": "https://archive.org/details/jamendo-185422",
+      "credit": "“Same Boat” by Josh Woodward, CC BY 3.0, from Jamendo, kept by the Internet Archive"
+    },
+    {
+      "title": "Shade",
+      "artist": "Josh Woodward",
+      "album": "The Shade from Our Trees",
+      "license": "CC BY 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/3.0/",
+      "link": "https://archive.org/details/jamendo-185422",
+      "credit": "“Shade” by Josh Woodward, CC BY 3.0, from Jamendo, kept by the Internet Archive"
+    },
+    {
+      "title": "The Maze",
+      "artist": "Josh Woodward",
+      "album": "The Shade from Our Trees",
+      "license": "CC BY 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/3.0/",
+      "link": "https://archive.org/details/jamendo-185422",
+      "credit": "“The Maze” by Josh Woodward, CC BY 3.0, from Jamendo, kept by the Internet Archive"
+    },
+    {
+      "title": "The Rival Within",
+      "artist": "Josh Woodward",
+      "album": "The Shade from Our Trees",
+      "license": "CC BY 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/3.0/",
+      "link": "https://archive.org/details/jamendo-185422",
+      "credit": "“The Rival Within” by Josh Woodward, CC BY 3.0, from Jamendo, kept by the Internet Archive"
+    },
+    {
+      "title": "Vanishing Note",
+      "artist": "Josh Woodward",
+      "album": "The Shade from Our Trees",
+      "license": "CC BY 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/3.0/",
+      "link": "https://archive.org/details/jamendo-185422",
+      "credit": "“Vanishing Note” by Josh Woodward, CC BY 3.0, from Jamendo, kept by the Internet Archive"
+    },
+    {
+      "title": "With No Goodbye",
+      "artist": "Josh Woodward",
+      "album": "The Shade from Our Trees",
+      "license": "CC BY 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/3.0/",
+      "link": "https://archive.org/details/jamendo-185422",
+      "credit": "“With No Goodbye” by Josh Woodward, CC BY 3.0, from Jamendo, kept by the Internet Archive"
+    },
+    {
+      "title": "Aeterna",
+      "artist": "Komiku",
+      "album": "It is time for Adventure",
+      "license": "CC BY 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/3.0/",
+      "link": "https://archive.org/details/jamendo-150932",
+      "credit": "“Aeterna” by Komiku, CC BY 3.0, from Jamendo, kept by the Internet Archive"
+    },
+    {
+      "title": "Au sommet de l'Edelweiss",
+      "artist": "Komiku",
+      "album": "It is time for Adventure",
+      "license": "CC BY 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/3.0/",
+      "link": "https://archive.org/details/jamendo-150932",
+      "credit": "“Au sommet de l'Edelweiss” by Komiku, CC BY 3.0, from Jamendo, kept by the Internet Archive"
+    },
+    {
+      "title": "Avalon",
+      "artist": "Komiku",
+      "album": "It is time for Adventure",
+      "license": "CC BY 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/3.0/",
+      "link": "https://archive.org/details/jamendo-150932",
+      "credit": "“Avalon” by Komiku, CC BY 3.0, from Jamendo, kept by the Internet Archive"
+    },
+    {
+      "title": "Barque sur le lac",
+      "artist": "Komiku",
+      "album": "It is time for Adventure",
+      "license": "CC BY 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/3.0/",
+      "link": "https://archive.org/details/jamendo-150932",
+      "credit": "“Barque sur le lac” by Komiku, CC BY 3.0, from Jamendo, kept by the Internet Archive"
+    },
+    {
+      "title": "Bouton d'Or",
+      "artist": "Komiku",
+      "album": "It is time for Adventure",
+      "license": "CC BY 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/3.0/",
+      "link": "https://archive.org/details/jamendo-150932",
+      "credit": "“Bouton d'Or” by Komiku, CC BY 3.0, from Jamendo, kept by the Internet Archive"
+    },
+    {
+      "title": "La citadelle",
+      "artist": "Komiku",
+      "album": "It is time for Adventure",
+      "license": "CC BY 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/3.0/",
+      "link": "https://archive.org/details/jamendo-150932",
+      "credit": "“La citadelle” by Komiku, CC BY 3.0, from Jamendo, kept by the Internet Archive"
+    },
+    {
+      "title": "Le Grand Village",
+      "artist": "Komiku",
+      "album": "It is time for Adventure",
+      "license": "CC BY 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/3.0/",
+      "link": "https://archive.org/details/jamendo-150932",
+      "credit": "“Le Grand Village” by Komiku, CC BY 3.0, from Jamendo, kept by the Internet Archive"
+    },
+    {
+      "title": "Les Terres d'Emeraude",
+      "artist": "Komiku",
+      "album": "It is time for Adventure",
+      "license": "CC BY 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/3.0/",
+      "link": "https://archive.org/details/jamendo-150932",
+      "credit": "“Les Terres d'Emeraude” by Komiku, CC BY 3.0, from Jamendo, kept by the Internet Archive"
+    },
+    {
+      "title": "Les terres du Yin et du Yang",
+      "artist": "Komiku",
+      "album": "It is time for Adventure",
+      "license": "CC BY 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/3.0/",
+      "link": "https://archive.org/details/jamendo-150932",
+      "credit": "“Les terres du Yin et du Yang” by Komiku, CC BY 3.0, from Jamendo, kept by the Internet Archive"
+    },
+    {
+      "title": "Megido's Blues",
+      "artist": "Komiku",
+      "album": "It is time for Adventure",
+      "license": "CC BY 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/3.0/",
+      "link": "https://archive.org/details/jamendo-150932",
+      "credit": "“Megido's Blues” by Komiku, CC BY 3.0, from Jamendo, kept by the Internet Archive"
+    },
+    {
+      "title": "Sceptilinost",
+      "artist": "Komiku",
+      "album": "It is time for Adventure",
+      "license": "CC BY 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/3.0/",
+      "link": "https://archive.org/details/jamendo-150932",
+      "credit": "“Sceptilinost” by Komiku, CC BY 3.0, from Jamendo, kept by the Internet Archive"
+    },
+    {
+      "title": "The Blue Heart",
+      "artist": "Komiku",
+      "album": "It is time for Adventure",
+      "license": "CC BY 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/3.0/",
+      "link": "https://archive.org/details/jamendo-150932",
+      "credit": "“The Blue Heart” by Komiku, CC BY 3.0, from Jamendo, kept by the Internet Archive"
+    },
+    {
+      "title": "The Storm and the Adventure",
+      "artist": "Komiku",
+      "album": "It is time for Adventure",
+      "license": "CC BY 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/3.0/",
+      "link": "https://archive.org/details/jamendo-150932",
+      "credit": "“The Storm and the Adventure” by Komiku, CC BY 3.0, from Jamendo, kept by the Internet Archive"
+    },
+    {
+      "title": "Utopia",
+      "artist": "Komiku",
+      "album": "It is time for Adventure",
+      "license": "CC BY 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/3.0/",
+      "link": "https://archive.org/details/jamendo-150932",
+      "credit": "“Utopia” by Komiku, CC BY 3.0, from Jamendo, kept by the Internet Archive"
+    },
+    {
+      "title": "Brown Eyes",
+      "artist": "Shearer",
+      "album": "Duck On Cover",
+      "license": "CC BY 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/3.0/",
+      "link": "https://archive.org/details/jamendo-121486",
+      "credit": "“Brown Eyes” by Shearer, CC BY 3.0, from Jamendo, kept by the Internet Archive"
+    },
+    {
+      "title": "I'll Be Right Behind You, Josephine",
+      "artist": "Shearer",
+      "album": "Duck On Cover",
+      "license": "CC BY 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/3.0/",
+      "link": "https://archive.org/details/jamendo-121486",
+      "credit": "“I'll Be Right Behind You, Josephine” by Shearer, CC BY 3.0, from Jamendo, kept by the Internet Archive"
+    },
+    {
+      "title": "Insides Outsides",
+      "artist": "Shearer",
+      "album": "Duck On Cover",
+      "license": "CC BY 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/3.0/",
+      "link": "https://archive.org/details/jamendo-121486",
+      "credit": "“Insides Outsides” by Shearer, CC BY 3.0, from Jamendo, kept by the Internet Archive"
+    },
+    {
+      "title": "Julia",
+      "artist": "Shearer",
+      "album": "Duck On Cover",
+      "license": "CC BY 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/3.0/",
+      "link": "https://archive.org/details/jamendo-121486",
+      "credit": "“Julia” by Shearer, CC BY 3.0, from Jamendo, kept by the Internet Archive"
+    },
+    {
+      "title": "Let Go",
+      "artist": "Shearer",
+      "album": "Duck On Cover",
+      "license": "CC BY 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/3.0/",
+      "link": "https://archive.org/details/jamendo-121486",
+      "credit": "“Let Go” by Shearer, CC BY 3.0, from Jamendo, kept by the Internet Archive"
+    },
+    {
+      "title": "Mindset",
+      "artist": "Shearer",
+      "album": "Duck On Cover",
+      "license": "CC BY 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/3.0/",
+      "link": "https://archive.org/details/jamendo-121486",
+      "credit": "“Mindset” by Shearer, CC BY 3.0, from Jamendo, kept by the Internet Archive"
+    },
+    {
+      "title": "Miniscule",
+      "artist": "Shearer",
+      "album": "Duck On Cover",
+      "license": "CC BY 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/3.0/",
+      "link": "https://archive.org/details/jamendo-121486",
+      "credit": "“Miniscule” by Shearer, CC BY 3.0, from Jamendo, kept by the Internet Archive"
+    },
+    {
+      "title": "No Love",
+      "artist": "Shearer",
+      "album": "Duck On Cover",
+      "license": "CC BY 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/3.0/",
+      "link": "https://archive.org/details/jamendo-121486",
+      "credit": "“No Love” by Shearer, CC BY 3.0, from Jamendo, kept by the Internet Archive"
+    },
+    {
+      "title": "Nothing To Keep Me",
+      "artist": "Shearer",
+      "album": "Duck On Cover",
+      "license": "CC BY 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/3.0/",
+      "link": "https://archive.org/details/jamendo-121486",
+      "credit": "“Nothing To Keep Me” by Shearer, CC BY 3.0, from Jamendo, kept by the Internet Archive"
+    },
+    {
+      "title": "The Future Is Lost",
+      "artist": "Shearer",
+      "album": "Duck On Cover",
+      "license": "CC BY 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/3.0/",
+      "link": "https://archive.org/details/jamendo-121486",
+      "credit": "“The Future Is Lost” by Shearer, CC BY 3.0, from Jamendo, kept by the Internet Archive"
+    },
+    {
+      "title": "Warmachine",
+      "artist": "Shearer",
+      "album": "Duck On Cover",
+      "license": "CC BY 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/3.0/",
+      "link": "https://archive.org/details/jamendo-121486",
+      "credit": "“Warmachine” by Shearer, CC BY 3.0, from Jamendo, kept by the Internet Archive"
+    },
+    {
+      "title": "Without Your Ghost",
+      "artist": "Shearer",
+      "album": "Duck On Cover",
+      "license": "CC BY 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/3.0/",
+      "link": "https://archive.org/details/jamendo-121486",
+      "credit": "“Without Your Ghost” by Shearer, CC BY 3.0, from Jamendo, kept by the Internet Archive"
+    },
+    {
+      "title": "Airglow",
+      "artist": "Stellardrone",
+      "album": "Light Years",
+      "license": "CC BY 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/3.0/",
+      "link": "https://archive.org/details/jamendo-122870",
+      "credit": "“Airglow” by Stellardrone, CC BY 3.0, from Jamendo, kept by the Internet Archive"
+    },
+    {
+      "title": "Cepheid",
+      "artist": "Stellardrone",
+      "album": "Light Years",
+      "license": "CC BY 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/3.0/",
+      "link": "https://archive.org/details/jamendo-122870",
+      "credit": "“Cepheid” by Stellardrone, CC BY 3.0, from Jamendo, kept by the Internet Archive"
+    },
+    {
+      "title": "Comet Halley",
+      "artist": "Stellardrone",
+      "album": "Light Years",
+      "license": "CC BY 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/3.0/",
+      "link": "https://archive.org/details/jamendo-122870",
+      "credit": "“Comet Halley” by Stellardrone, CC BY 3.0, from Jamendo, kept by the Internet Archive"
+    },
+    {
+      "title": "Eternity",
+      "artist": "Stellardrone",
+      "album": "Light Years",
+      "license": "CC BY 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/3.0/",
+      "link": "https://archive.org/details/jamendo-122870",
+      "credit": "“Eternity” by Stellardrone, CC BY 3.0, from Jamendo, kept by the Internet Archive"
+    },
+    {
+      "title": "Eternity (Reprise)",
+      "artist": "Stellardrone",
+      "album": "Light Years",
+      "license": "CC BY 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/3.0/",
+      "link": "https://archive.org/details/jamendo-122870",
+      "credit": "“Eternity (Reprise)” by Stellardrone, CC BY 3.0, from Jamendo, kept by the Internet Archive"
+    },
+    {
+      "title": "In Time",
+      "artist": "Stellardrone",
+      "album": "Light Years",
+      "license": "CC BY 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/3.0/",
+      "link": "https://archive.org/details/jamendo-122870",
+      "credit": "“In Time” by Stellardrone, CC BY 3.0, from Jamendo, kept by the Internet Archive"
+    },
+    {
+      "title": "Light Years",
+      "artist": "Stellardrone",
+      "album": "Light Years",
+      "license": "CC BY 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/3.0/",
+      "link": "https://archive.org/details/jamendo-122870",
+      "credit": "“Light Years” by Stellardrone, CC BY 3.0, from Jamendo, kept by the Internet Archive"
+    },
+    {
+      "title": "Messier 45",
+      "artist": "Stellardrone",
+      "album": "Light Years",
+      "license": "CC BY 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/3.0/",
+      "link": "https://archive.org/details/jamendo-122870",
+      "credit": "“Messier 45” by Stellardrone, CC BY 3.0, from Jamendo, kept by the Internet Archive"
+    },
+    {
+      "title": "Red Giant",
+      "artist": "Stellardrone",
+      "album": "Light Years",
+      "license": "CC BY 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/3.0/",
+      "link": "https://archive.org/details/jamendo-122870",
+      "credit": "“Red Giant” by Stellardrone, CC BY 3.0, from Jamendo, kept by the Internet Archive"
+    },
+    {
+      "title": "Ultra Deep Field",
+      "artist": "Stellardrone",
+      "album": "Light Years",
+      "license": "CC BY 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/3.0/",
+      "link": "https://archive.org/details/jamendo-122870",
+      "credit": "“Ultra Deep Field” by Stellardrone, CC BY 3.0, from Jamendo, kept by the Internet Archive"
+    },
+    {
+      "title": "Barriers",
+      "artist": "The OO-Ray",
+      "album": "Empty Orchestra",
+      "license": "CC BY 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "link": "https://open.audio/library/tracks/12028",
+      "credit": "“Barriers” by The OO-Ray, CC BY 4.0, from the Free Music Archive, kept by Open Audio"
+    },
+    {
+      "title": "Blackmidi",
+      "artist": "The OO-Ray",
+      "album": "Empty Orchestra",
+      "license": "CC BY 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "link": "https://open.audio/library/tracks/12034",
+      "credit": "“Blackmidi” by The OO-Ray, CC BY 4.0, from the Free Music Archive, kept by Open Audio"
+    },
+    {
+      "title": "Crush Point",
+      "artist": "The OO-Ray",
+      "album": "Empty Orchestra",
+      "license": "CC BY 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "link": "https://open.audio/library/tracks/12033",
+      "credit": "“Crush Point” by The OO-Ray, CC BY 4.0, from the Free Music Archive, kept by Open Audio"
+    },
+    {
+      "title": "Hindsight",
+      "artist": "The OO-Ray",
+      "album": "Empty Orchestra",
+      "license": "CC BY 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "link": "https://open.audio/library/tracks/12030",
+      "credit": "“Hindsight” by The OO-Ray, CC BY 4.0, from the Free Music Archive, kept by Open Audio"
+    },
+    {
+      "title": "Hunting Song",
+      "artist": "The OO-Ray",
+      "album": "Empty Orchestra",
+      "license": "CC BY 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "link": "https://open.audio/library/tracks/12036",
+      "credit": "“Hunting Song” by The OO-Ray, CC BY 4.0, from the Free Music Archive, kept by Open Audio"
+    },
+    {
+      "title": "Normals",
+      "artist": "The OO-Ray",
+      "album": "Empty Orchestra",
+      "license": "CC BY 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "link": "https://open.audio/library/tracks/12031",
+      "credit": "“Normals” by The OO-Ray, CC BY 4.0, from the Free Music Archive, kept by Open Audio"
+    },
+    {
+      "title": "Our Wasted Summer",
+      "artist": "The OO-Ray",
+      "album": "Empty Orchestra",
+      "license": "CC BY 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "link": "https://open.audio/library/tracks/12029",
+      "credit": "“Our Wasted Summer” by The OO-Ray, CC BY 4.0, from the Free Music Archive, kept by Open Audio"
+    },
+    {
+      "title": "Summits",
+      "artist": "The OO-Ray",
+      "album": "Empty Orchestra",
+      "license": "CC BY 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "link": "https://open.audio/library/tracks/12035",
+      "credit": "“Summits” by The OO-Ray, CC BY 4.0, from the Free Music Archive, kept by Open Audio"
+    },
+    {
+      "title": "Vapours",
+      "artist": "The OO-Ray",
+      "album": "Empty Orchestra",
+      "license": "CC BY 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "link": "https://open.audio/library/tracks/12032",
+      "credit": "“Vapours” by The OO-Ray, CC BY 4.0, from the Free Music Archive, kept by Open Audio"
+    },
+    {
+      "title": "Awakening",
+      "artist": "zero-project",
+      "album": "Fairytale",
+      "license": "CC BY 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/3.0/",
+      "link": "https://archive.org/details/jamendo-462675",
+      "credit": "“Awakening” by zero-project, CC BY 3.0, from Jamendo, kept by the Internet Archive"
+    },
+    {
+      "title": "Bless and glory",
+      "artist": "zero-project",
+      "album": "Fairytale",
+      "license": "CC BY 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/3.0/",
+      "link": "https://archive.org/details/jamendo-462675",
+      "credit": "“Bless and glory” by zero-project, CC BY 3.0, from Jamendo, kept by the Internet Archive"
+    },
+    {
+      "title": "Cradlesong",
+      "artist": "zero-project",
+      "album": "Fairytale",
+      "license": "CC BY 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/3.0/",
+      "link": "https://archive.org/details/jamendo-462675",
+      "credit": "“Cradlesong” by zero-project, CC BY 3.0, from Jamendo, kept by the Internet Archive"
+    },
+    {
+      "title": "Dance of the fairies",
+      "artist": "zero-project",
+      "album": "Fairytale",
+      "license": "CC BY 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/3.0/",
+      "link": "https://archive.org/details/jamendo-462675",
+      "credit": "“Dance of the fairies” by zero-project, CC BY 3.0, from Jamendo, kept by the Internet Archive"
+    },
+    {
+      "title": "Dreamland",
+      "artist": "zero-project",
+      "album": "Fairytale",
+      "license": "CC BY 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/3.0/",
+      "link": "https://archive.org/details/jamendo-462675",
+      "credit": "“Dreamland” by zero-project, CC BY 3.0, from Jamendo, kept by the Internet Archive"
+    },
+    {
+      "title": "End of a story",
+      "artist": "zero-project",
+      "album": "Fairytale",
+      "license": "CC BY 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/3.0/",
+      "link": "https://archive.org/details/jamendo-462675",
+      "credit": "“End of a story” by zero-project, CC BY 3.0, from Jamendo, kept by the Internet Archive"
+    },
+    {
+      "title": "Forest of the unicorns",
+      "artist": "zero-project",
+      "album": "Fairytale",
+      "license": "CC BY 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/3.0/",
+      "link": "https://archive.org/details/jamendo-462675",
+      "credit": "“Forest of the unicorns” by zero-project, CC BY 3.0, from Jamendo, kept by the Internet Archive"
+    },
+    {
+      "title": "Knights of darkness",
+      "artist": "zero-project",
+      "album": "Fairytale",
+      "license": "CC BY 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/3.0/",
+      "link": "https://archive.org/details/jamendo-462675",
+      "credit": "“Knights of darkness” by zero-project, CC BY 3.0, from Jamendo, kept by the Internet Archive"
+    },
+    {
+      "title": "Letter to a princess",
+      "artist": "zero-project",
+      "album": "Fairytale",
+      "license": "CC BY 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/3.0/",
+      "link": "https://archive.org/details/jamendo-462675",
+      "credit": "“Letter to a princess” by zero-project, CC BY 3.0, from Jamendo, kept by the Internet Archive"
+    },
+    {
+      "title": "Moon waltz",
+      "artist": "zero-project",
+      "album": "Fairytale",
+      "license": "CC BY 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/3.0/",
+      "link": "https://archive.org/details/jamendo-462675",
+      "credit": "“Moon waltz” by zero-project, CC BY 3.0, from Jamendo, kept by the Internet Archive"
+    },
+    {
+      "title": "The forgotten castle",
+      "artist": "zero-project",
+      "album": "Fairytale",
+      "license": "CC BY 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/3.0/",
+      "link": "https://archive.org/details/jamendo-462675",
+      "credit": "“The forgotten castle” by zero-project, CC BY 3.0, from Jamendo, kept by the Internet Archive"
+    },
+    {
+      "title": "The return of the king",
+      "artist": "zero-project",
+      "album": "Fairytale",
+      "license": "CC BY 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/3.0/",
+      "link": "https://archive.org/details/jamendo-462675",
+      "credit": "“The return of the king” by zero-project, CC BY 3.0, from Jamendo, kept by the Internet Archive"
+    },
+    {
+      "title": "Winter princess",
+      "artist": "zero-project",
+      "album": "Fairytale",
+      "license": "CC BY 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/3.0/",
+      "link": "https://archive.org/details/jamendo-462675",
+      "credit": "“Winter princess” by zero-project, CC BY 3.0, from Jamendo, kept by the Internet Archive"
+    }
+  ]
+}

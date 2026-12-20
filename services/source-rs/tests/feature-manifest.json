@@ -1,0 +1,57 @@
+{
+  "id": "showcase",
+  "name": "Song Garden",
+  "version": "0.1.0",
+  "maker": "The Mint authors",
+  "description": "Songs you play grow into flowers. It shows everything a Mint plugin can do.",
+  "icon": "icon.svg",
+  "protocol": 2,
+  "does": ["catalog", "feature"],
+  "runs_for": ["plugins"],
+  "hosts": [],
+  "build": { "manifest": "Cargo.toml", "binary": "mint-plugin-showcase" },
+  "feature": {
+    "contract": 1,
+    "icon": "flower",
+    "colors": ["#1f8f5f", "#e8a93a"],
+    "pages": [
+      { "id": "garden", "name": "Garden", "icon": "flower", "menu": true },
+      { "id": "plant", "name": "Plant" },
+      { "id": "book", "name": "Flower book" },
+      { "id": "neighbours", "name": "Neighbours" },
+      { "id": "bouquet", "name": "Bouquet" },
+      { "id": "manage", "name": "Look after the gardens", "for": "admins" }
+    ],
+    "home": true,
+    "panel": { "name": "Plant", "icon": "sprout" },
+    "actions": [
+      { "id": "plant", "name": "Plant in my garden", "icon": "sprout", "on": ["song"] },
+      { "id": "plant_best", "name": "Plant songs from this album", "icon": "sprout", "on": ["album"] }
+    ],
+    "settings": {
+      "member": [
+        { "id": "garden_name", "kind": "text", "label": "Name of your garden", "max": 40, "default": "" },
+        { "id": "sky", "kind": "choice", "label": "Sky", "default": "real",
+          "options": [{ "value": "real", "label": "Like outside" }, { "value": "day", "label": "Always day" }, { "value": "night", "label": "Always night" }] },
+        { "id": "auto", "kind": "switch", "label": "Plant songs when I finish them", "default": true },
+        { "id": "shared", "kind": "switch", "label": "Let neighbours see my garden", "default": false }
+      ],
+      "server": [
+        { "id": "speed", "kind": "choice", "label": "How fast plants grow", "default": "usual",
+          "options": [{ "value": "slow", "label": "Slowly" }, { "value": "usual", "label": "Usual" }, { "value": "fast", "label": "Fast, for trying it out" }] },
+        { "id": "waterings", "kind": "slider", "label": "Waterings a day for each plant", "min": 1, "max": 5, "step": 1, "default": 3 },
+        { "id": "visitors", "kind": "switch", "label": "Neighbours can water each other’s plants", "default": true },
+        { "id": "magic_word", "kind": "secret", "label": "Magic word", "help": "Whoever says it in their garden gets a golden seed." }
+      ]
+    },
+    "hears": ["played", "liked", "unliked"],
+    "knows": ["names"],
+    "may": ["notices", "playlists"],
+    "schedule": [
+      { "id": "weather", "name": "Change the weather", "minutes": 30 },
+      { "id": "night", "name": "Let the gardens rest", "at": "04:00" },
+      { "id": "bouquet", "name": "Tie the bouquets", "at": "18:00", "on": "sunday" }
+    ],
+    "services": [{ "id": "painter", "name": "Painter", "about": "Paints the gardens and makes their sounds" }]
+  }
+}

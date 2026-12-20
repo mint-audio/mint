@@ -1,0 +1,68 @@
+{
+  "name": "mint-desktop",
+  "productName": "Mint",
+  "version": "1.0.0",
+  "private": true,
+  "description": "The Mint app for Windows",
+  "author": "Mint",
+  "type": "module",
+  "main": "src/main.mjs",
+  "scripts": {
+    "start": "electron .",
+    "icons": "node scripts/icons.mjs",
+    "test": "node --test tests/*.test.mjs"
+  },
+  "devDependencies": {
+    "@fontsource-variable/figtree": "^5.3.1",
+    "electron": "45.7.0",
+    "electron-builder": "26.18.0",
+    "esbuild": "0.28.2"
+  },
+  "build": {
+    "appId": "audio.mint.desktop",
+    "productName": "Mint",
+    "npmRebuild": false,
+    "files": [
+      "src",
+      "assets",
+      "page",
+      "build.json",
+      "package.json"
+    ],
+    "asar": true,
+    "electronLanguages": [
+      "en-US"
+    ],
+    "directories": {
+      "output": "dist",
+      "buildResources": "assets"
+    },
+    "protocols": [
+      {
+        "name": "Mint",
+        "schemes": [
+          "mint"
+        ]
+      }
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "assets/icon.ico"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "deleteAppDataOnUninstall": false,
+      "shortcutName": "Mint",
+      "artifactName": "mint-setup.exe"
+    },
+    "publish": null
+  }
+}

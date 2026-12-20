@@ -1,0 +1,115 @@
+syntax = "proto3";
+package mint.media.v1;
+
+service Media {
+  rpc ScanLibrary(ScanLibraryRequest) returns (stream LibraryEntry);
+  rpc ReadFile(ReadFileRequest) returns (stream ReadFileResponse);
+  rpc ReadMp3(ReadMp3Request) returns (stream ReadFileResponse);
+  rpc ReadArtwork(ReadArtworkRequest) returns (ReadArtworkResponse);
+  rpc Health(HealthRequest) returns (HealthResponse);
+}
+// Private, trusted callers only. A complete stream must end successfully.
+service AnalysisMedia {
+  rpc InspectOriginal(AnalysisOriginalRequest) returns (AnalysisOriginalFingerprint);
+  rpc StreamOriginal(AnalysisOriginalRequest) returns (stream AnalysisOriginalResponse);
+}
+message AnalysisOriginalRequest {
+  string id = 1;
+  MediaRoot root = 2;
+}
+message AnalysisOriginalFingerprint {
+  uint64 size_bytes = 1;
+  // Signed Unix seconds and normalized nanoseconds preserve the exact mtime.
+  int64 mtime_seconds = 2;
+  uint32 mtime_nanos = 3;
+  // Compatible with Node's fs.stat().mtimeMs (IEEE-754 milliseconds).
+  double mtime_ms = 4;
+  // Private metadata comparison token, not a content hash or secret.
+  // Version 1 is 33 bytes: version byte 0x01 followed by big-endian 64-bit device,
+  // inode, signed ctime seconds, and signed ctime nanoseconds. Compare the
+  // whole value; do not expose or log it.
+  bytes identity_token = 5;
+}
+message AnalysisOriginalResponse {
+  oneof part {
+    AnalysisOriginalFingerprint header = 1;
+    bytes data = 2;
+  }
+}
+message ScanLibraryRequest {}
+// Omitted fields and zero select the existing indexed library.
+enum MediaRoot {
+  MEDIA_ROOT_INDEXED = 0;
+  MEDIA_ROOT_ACQUIRED = 1;
+}
+message ReadArtworkRequest {
+  string id = 1;
+  MediaRoot root = 2;
+}
+// Empty data means a successfully inspected file has no embedded picture.
+message ReadArtworkResponse { bytes data = 1; string content_type = 2; }
+
+message LibraryEntry {
+  string id = 1; // normalized, relative to MUSIC_DIR
+  bool is_directory = 2;
+  uint64 size_bytes = 3; // files only
+  AudioMetadata metadata = 4; // files only; tags may be absent
+  optional uint64 duration_ms = 5; // absent if duration is unavailable
+  optional string codec = 6; // content-derived codec; absent if unknown
+}
+message AudioMetadata {
+  string title = 1;
+  string artist = 2;
+  string album = 3;
+  string track = 4;
+  string disc = 5;
+  string year = 6;
+}
+// Start is zero-based; omitted length means through EOF. An explicit length
+// of zero is valid. Ranges beyond EOF are rejected, not silently clipped.
+message ReadFileRequest {
+  string id = 1;
+  uint64 offset = 2;
+  optional uint64 length = 3;
+  // When present, resolve an HTTP Range against the same open file used for
+  // streaming. Do not combine with offset or length.
+  HttpReadOptions http = 4;
+  MediaRoot root = 5;
+}
+message HttpReadOptions {
+  optional string range = 1;
+  bool head_only = 2;
+}
+// Opt-in compatibility conversion. HTTP options are required. The header is
+// emitted only after the conversion succeeds; failures may be stream errors.
+message ReadMp3Request {
+  string id = 1;
+  HttpReadOptions http = 2;
+  MediaRoot root = 3;
+  ConvertedFormat format = 4;
+}
+enum ConvertedFormat {
+  // 192 kbit/s, for players that cannot play the original.
+  CONVERTED_FORMAT_MP3 = 0;
+  // Small copies for mobile data: 64 kbit/s Ogg Opus, and 96 kbit/s MP3 where Opus does not play.
+  CONVERTED_FORMAT_OPUS_SMALL = 1;
+  CONVERTED_FORMAT_MP3_SMALL = 2;
+  // 128 kbit/s Ogg Opus, for plans without the original.
+  CONVERTED_FORMAT_OPUS_STANDARD = 3;
+}
+message ReadFileResponse {
+  oneof part {
+    FileHeader header = 1;
+    bytes data = 2;
+  }
+}
+message FileHeader {
+  uint64 size_bytes = 1;
+  uint64 offset = 2;
+  uint64 length = 3;
+  string content_type = 4;
+  // 200, 206 or 416 for HttpReadOptions; zero for legacy offset reads.
+  uint32 http_status = 5;
+}
+message HealthRequest {}
+message HealthResponse { bool ready = 1; }

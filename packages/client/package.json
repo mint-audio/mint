@@ -1,0 +1,13 @@
+{
+  "name": "@mint/client",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": { ".": "./src/index.ts", "./people": "./src/people.ts", "./picture": "./src/picture.ts", "./playback": "./src/playback.ts", "./along": "./src/along.ts", "./devices": "./src/devices.ts", "./device-queue": "./src/device-queue.ts", "./live-socket": "./src/live-socket.ts", "./home": "./src/home.ts", "./links": "./src/links.ts", "./phone-app": "./src/phone-app.ts", "./queue": "./src/queue.ts", "./sing": "./src/sing.ts", "./sleep": "./src/sleep.ts", "./reorder": "./src/reorder.ts", "./releases": "./src/releases.ts", "./stations": "./src/stations.ts", "./telemetry": "./src/telemetry.ts", "./search": "./src/search.ts", "./search-identity": "./src/search-identity.ts", "./lyrics": "./src/lyrics.ts", "./library": "./src/library.ts", "./spotify-import": "./src/spotify-import.ts", "./song-list": "./src/song-list.ts", "./qr": "./src/qr.ts", "./taste": "./src/taste.ts", "./history": "./src/history.ts", "./plugins": "./src/plugins.ts", "./plugin-links": "./src/plugin-links.ts", "./choosing": "./src/choosing.ts", "./versions": "./src/versions.ts", "./playlists": "./src/playlists.ts", "./joining": "./src/joining.ts", "./wrapped": "./src/wrapped.ts", "./lyric-card": "./src/lyric-card.ts", "./latin": "./src/latin.ts", "./look": "./src/look.ts", "./theme": "./src/theme.ts", "./pixels": "./src/pixels.ts", "./sound": "./src/sound.ts", "./song-shape": "./src/song-shape.ts", "./smart-playlists": "./src/smart-playlists.ts", "./assistant": "./src/assistant.ts", "./billing": "./src/billing.ts", "./markdown": "./src/markdown.ts", "./help": "./src/help.ts", "./features": "./src/features.ts", "./feature-ui": "./src/feature-ui.ts", "./feature-icons": "./src/feature-icons.ts", "./feature-run": "./src/feature-run.ts", "./app-page": "./src/app-page.ts", "./plugin-kit": "./src/plugin-kit.ts", "./host": "./src/host.ts", "./voice-kit": "./src/voice-kit.ts" },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "tsx --test tests/*.test.ts"
+  },
+  "dependencies": { "zod": "^4.6.7" },
+  "devDependencies": { "@types/node": "^22.15.0", "typescript": "^5.9.3", "tsx": "^4.23.15" }
+}

@@ -1,0 +1,88 @@
+{
+  "albums": [
+    {
+      "title": "The Shade from Our Trees",
+      "artist": "Josh Woodward",
+      "license": "CC BY 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/3.0/",
+      "link": "https://archive.org/details/jamendo-185422"
+    },
+    {
+      "title": "Addressed to the Stars",
+      "artist": "Josh Woodward",
+      "license": "CC BY 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/3.0/",
+      "link": "https://archive.org/details/jamendo-158415"
+    },
+    {
+      "title": "The Beautiful Machine",
+      "artist": "Josh Woodward",
+      "license": "CC BY 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/3.0/",
+      "link": "https://archive.org/details/jamendo-135128"
+    },
+    {
+      "title": "She Lost Her Wings",
+      "artist": "Josh Woodward",
+      "license": "CC BY 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/3.0/",
+      "link": "https://archive.org/details/jamendo-120008"
+    },
+    {
+      "title": "Lost and Found",
+      "artist": "Alan Sanderson",
+      "license": "CC BY 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/3.0/",
+      "link": "https://archive.org/details/jamendo-192137"
+    },
+    {
+      "title": "Duck On Cover",
+      "artist": "Shearer",
+      "license": "CC BY 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/3.0/",
+      "link": "https://archive.org/details/jamendo-121486"
+    },
+    {
+      "title": "Cylinders",
+      "artist": "Chris Zabriskie",
+      "license": "CC BY 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "link": "https://open.audio/library/albums/18414"
+    },
+    {
+      "title": "Music from Neptune Flux",
+      "artist": "Chris Zabriskie",
+      "license": "CC BY 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "link": "https://open.audio/library/albums/18420"
+    },
+    {
+      "title": "Light Years",
+      "artist": "Stellardrone",
+      "license": "CC BY 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/3.0/",
+      "link": "https://archive.org/details/jamendo-122870"
+    },
+    {
+      "title": "It is time for Adventure",
+      "artist": "Komiku",
+      "license": "CC BY 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/3.0/",
+      "link": "https://archive.org/details/jamendo-150932"
+    },
+    {
+      "title": "Empty Orchestra",
+      "artist": "The OO-Ray",
+      "license": "CC BY 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "link": "https://open.audio/library/albums/1842"
+    },
+    {
+      "title": "Fairytale",
+      "artist": "zero-project",
+      "license": "CC BY 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/3.0/",
+      "link": "https://archive.org/details/jamendo-462675"
+    }
+  ]
+}
