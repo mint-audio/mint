@@ -42,7 +42,8 @@ use tokio::{
     time::timeout,
 };
 use futures_util::future::BoxFuture;
-use mint_plugin::{download::ProgressFn, fake::{Fake, Served}};
+use mint_pipeline_index::spotify_import::{read_once, Refused, Services};
+use mint_plugin::{download::ProgressFn, fake::{Fake, Served}, import::{Kind, List, Part, Song as Imported, Why}};
 use download_fixture::{serving, serving_video, REFUSED};
 
 const ARTIST: &str = "10000000-0000-4000-8000-000000000001";
@@ -1693,36 +1694,106 @@ async fn exercise_plays(pool: &PgPool) -> Result<()> {
         sqlx::query("UPDATE spotify_imports SET status='done'").execute(pool).await?;
         let import: String = sqlx::query_scalar("INSERT INTO spotify_imports(user_id,status) VALUES($1::uuid,$2) RETURNING id::text")
             .bind(&gone).bind(status).fetch_one(pool).await?;
-        mint_pipeline_index::spotify_import::read_once(pool, "unused", mint_pipeline_index::spotify_import::SpotifyApiMode::Development, &stop).await?;
+        mint_pipeline_index::spotify_import::read_once(pool, "unused", &Library, &stop).await?;
         let now: String = sqlx::query_scalar("SELECT status FROM spotify_imports WHERE id=$1::uuid").bind(&import).fetch_one(pool).await?;
         ensure!(now == "cancelled", "{status} import of a closed account is {now}");
     }
-    // Imports that signed in with Google end. Songs one of them already found go on.
-    sqlx::query("UPDATE spotify_imports SET status='done'").execute(pool).await?;
-    let google = |status: &'static str| {
-        sqlx::query_scalar::<_, String>(
-            "INSERT INTO spotify_imports(user_id,status,provider,access_token_enc) VALUES($1::uuid,$2,'youtube','sealed') RETURNING id::text",
-        )
-        .bind(&member)
-        .bind(status)
-        .fetch_one(pool)
-    };
-    let (scanning, running) = (google("scanning").await?, google("running").await?);
-    let source: String = sqlx::query_scalar(
-        "INSERT INTO spotify_import_sources(import_id,kind,provider_id,title,selected,state) VALUES($1::uuid,'playlist','list','A list',true,'pending') RETURNING id::text",
-    ).bind(&running).fetch_one(pool).await?;
-    sqlx::query("INSERT INTO spotify_import_items(import_id,source_id,position,kind,title,artists) VALUES($1::uuid,$2::uuid,0,'song','Found','[\"Fixture Artist\"]')")
-        .bind(&running).bind(&source).execute(pool).await?;
-    mint_pipeline_index::spotify_import::read_once(pool, "unused", mint_pipeline_index::spotify_import::SpotifyApiMode::Development, &stop).await?;
-    let gone = "This kind of import is no longer offered. Paste a link to the playlist instead.";
-    let ended: Vec<(String, Option<String>, bool)> = sqlx::query_as(
-        "SELECT status,error,access_token_enc IS NULL FROM spotify_imports WHERE id=ANY($1::uuid[]) ORDER BY id=$2::uuid",
-    ).bind([&scanning, &running]).bind(&scanning).fetch_all(pool).await?;
-    ensure!(ended == [("running".into(), None, true), ("failed".into(), Some(gone.into()), true)], "{ended:?}");
-    let left: (String, Option<String>) = sqlx::query_as("SELECT state,error FROM spotify_import_sources WHERE id=$1::uuid")
-        .bind(&source).fetch_one(pool).await?;
-    ensure!(left == ("failed".into(), Some(gone.into())), "{left:?}");
     Ok(())
+}
+
+/// A service with one library: the token says who asks, and how it goes.
+struct Library;
+
+impl Services for Library {
+    fn lists<'a>(&'a self, service: &'a str, token: &'a str, after: Option<&'a str>) -> BoxFuture<'a, Result<Part<List>, Refused>> {
+        Box::pin(async move {
+            assert_eq!(service, "demo");
+            if token == "gone" {
+                return Err(Refused { why: Why::Expired, message: "Sign in again.".into() });
+            }
+            let list = |kind, id: &str, title: &str, total| List { kind, id: id.into(), title: title.into(), owner: Some("Ada".into()), artists: vec!["Fixture Artist".into()], total };
+            Ok(match after {
+                None => Part { entries: vec![list(Kind::Liked, "liked", "Liked Songs", 2), list(Kind::Playlist, "none", "Nothing", 0)], next: Some("more".into()), warning: Some("One is missing.".into()) },
+                Some("more") => Part { entries: ["road", "secret", "tired", "late"].map(|id| list(Kind::Playlist, id, id, 3)).into_iter().chain([list(Kind::Album, "album", "An Album", 2)]).collect(), next: None, warning: None },
+                Some(other) => panic!("{other}"),
+            })
+        })
+    }
+
+    fn songs<'a>(&'a self, _: &'a str, token: &'a str, kind: Kind, id: &'a str, after: Option<&'a str>) -> BoxFuture<'a, Result<Part<Imported>, Refused>> {
+        Box::pin(async move {
+            assert_eq!(token, "good");
+            let song = |title: &str| Imported { title: title.into(), artists: vec!["Fixture Artist".into()], album: Some("An Album".into()), duration_ms: Some(200_000), ..Imported::default() };
+            let refused = |why, message: &str| Err(Refused { why, message: message.into() });
+            Ok(match (kind, id, after) {
+                (Kind::Liked, _, None) => Part { entries: vec![song("One")], next: Some("1".into()), warning: None },
+                (Kind::Liked, _, Some("1")) => Part { entries: vec![Imported { unavailable: Some("Not a music track.".into()), ..song("Two") }], next: None, warning: None },
+                (Kind::Album, ..) => Part { entries: vec![song("One"), song("Two")], next: None, warning: None },
+                (_, "road", _) => Part { entries: vec![song("Three"), Imported { artists: Vec::new(), ..song("Four") }], next: None, warning: None },
+                (_, "secret", _) => return refused(Why::Denied, "Not yours."),
+                (_, "tired", _) => return refused(Why::RateLimited, "Come back later."),
+                (_, other, _) => panic!("{other} must not be asked for after the service wanted a pause"),
+            })
+        })
+    }
+}
+
+/// Somebody signed in, chose from what is there, and what could be read waits to be matched.
+async fn exercise_service(pool: &PgPool) -> Result<()> {
+    // `good` and `gone`, sealed with a key of 42s.
+    use base64::{engine::general_purpose::{STANDARD, URL_SAFE_NO_PAD}, Engine};
+    let key = STANDARD.encode([42; 32]);
+    let sealed = |text: &str| {
+        use ring::aead::{Aad, LessSafeKey, Nonce, UnboundKey, AES_256_GCM};
+        let mut body = text.as_bytes().to_vec();
+        let tag = LessSafeKey::new(UnboundKey::new(&AES_256_GCM, &[42; 32]).unwrap()).seal_in_place_separate_tag(Nonce::assume_unique_for_key([1; 12]), Aad::empty(), &mut body).unwrap();
+        format!("{}.{}.{}", URL_SAFE_NO_PAD.encode([1; 12]), URL_SAFE_NO_PAD.encode(tag.as_ref()), URL_SAFE_NO_PAD.encode(body))
+    };
+    let (_send, stop) = watch::channel(false);
+    let member = user(pool, "service@example.invalid", "active").await?;
+    let begin = |token: &str| {
+        sqlx::query_scalar::<_, String>("INSERT INTO spotify_imports(user_id,status,provider,service_name,access_token_enc) VALUES($1::uuid,'scanning','demo','Demo',$2) RETURNING id::text")
+            .bind(member.clone()).bind(sealed(token)).fetch_one(pool)
+    };
+    let read = || async { read_once(pool, &key, &Library, &stop).await };
+    let state = |id: String| async move {
+        anyhow::Ok(sqlx::query_as::<_, (String, Option<String>, Option<String>, bool)>("SELECT status,error,error_kind,access_token_enc IS NULL FROM spotify_imports WHERE id=$1::uuid").bind(id).fetch_one(pool).await?)
+    };
+    let (gone, import) = (begin("gone").await?, begin("good").await?);
+    read().await?;
+    ensure!(state(gone).await? == ("failed".into(), Some("Sign in again.".into()), Some("expired".into()), true));
+    ensure!(state(import.clone()).await? == ("ready".into(), Some("One is missing.".into()), None, false), "{:?}", state(import.clone()).await?);
+    let sources = || async { anyhow::Ok(sqlx::query_as::<_, (String, String, Option<String>, i32)>("SELECT provider_id,state,error,total FROM spotify_import_sources WHERE import_id=$1::uuid ORDER BY provider_id").bind(&import).fetch_all(pool).await?) };
+    let found: Vec<(String, String)> = sources().await?.into_iter().map(|(id, state, ..)| (id, state)).collect();
+    ensure!(found == ["album", "late", "liked", "none", "road", "secret", "tired"].map(|id| (id.to_owned(), if id == "none" { "empty" } else { "ready" }.to_owned())), "{found:?}");
+
+    // As confirming does it. They are read by title: An Album, late, Liked Songs, road, secret, tired.
+    sqlx::query("DELETE FROM spotify_import_sources WHERE import_id=$1::uuid AND provider_id='none'").bind(&import).execute(pool).await?;
+    sqlx::query("UPDATE spotify_import_sources SET state='pending',selected=true,title=CASE provider_id WHEN 'late' THEN 'zzz' ELSE title END WHERE import_id=$1::uuid").bind(&import).execute(pool).await?;
+    sqlx::query("UPDATE spotify_imports SET status='running' WHERE id=$1::uuid").bind(&import).execute(pool).await?;
+    read().await?;
+    ensure!(state(import.clone()).await? == ("running".into(), Some("One is missing.".into()), None, true), "the sign-in is forgotten");
+    let read_now = sources().await?;
+    let expected = [("album", "fetched", None, 2), ("late", "rate_limited", Some("Come back later."), 3), ("liked", "fetched", None, 2), ("road", "fetched", None, 2), ("secret", "unavailable", Some("Not yours."), 3), ("tired", "rate_limited", Some("Come back later."), 3)]
+        .map(|(id, state, error, total)| (id.to_owned(), state.to_owned(), error.map(str::to_owned), total));
+    ensure!(read_now == expected, "{read_now:?}");
+    let items: Vec<(String, String, Option<String>, Option<i32>)> = sqlx::query_as("SELECT title,status,reason,jsonb_array_length(album_tracks) FROM spotify_import_items WHERE import_id=$1::uuid ORDER BY title").bind(&import).fetch_all(pool).await?;
+    let expected = [("An Album", "pending", None, Some(2)), ("Four", "failed", Some("No artist was given for this song."), None), ("One", "pending", None, None), ("Three", "pending", None, None), ("Two", "failed", Some("Not a music track."), None)]
+        .map(|(title, status, reason, tracks)| (title.to_owned(), status.to_owned(), reason.map(str::to_owned), tracks));
+    ensure!(items == expected, "{items:?}");
+    Ok(())
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+#[ignore = "requires task-owned local PostgreSQL"]
+async fn isolated_service() -> Result<()> {
+    let (admin, pool, db) = isolated_database().await?;
+    let result = exercise_service(&pool).await;
+    pool.close().await;
+    let drop_result = sqlx::query(&format!("DROP DATABASE \"{db}\" WITH (FORCE)")).execute(&admin).await;
+    admin.close().await;
+    drop_result?;
+    result
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

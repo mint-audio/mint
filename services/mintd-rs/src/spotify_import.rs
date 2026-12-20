@@ -1,11 +1,11 @@
-//! Exclusive supervisor for the PostgreSQL-backed Spotify import.
+//! Exclusive supervisor for what people bring over from other services.
 
 use std::{str::FromStr, sync::Arc, time::Duration};
 
 use anyhow::{anyhow, Result};
 use mint_pipeline_index::{
     acquisition::{import_resolution::Sources, suppliers::Suppliers},
-    spotify_import::SpotifyApiMode,
+    spotify_import::Services,
 };
 use sqlx::{ConnectOptions, Connection};
 use tokio::sync::watch;
@@ -17,7 +17,8 @@ pub struct Options {
     pub authorized: bool,
     /// Songs from plugins with music of their own, where the API runs too.
     pub plugins: Option<Arc<dyn Suppliers>>,
-    pub api_mode: SpotifyApiMode,
+    /// The plugins that read other services, where the API runs too.
+    pub services: Option<Arc<dyn Services>>,
 }
 
 async fn stopped(stop: &mut watch::Receiver<bool>) {
@@ -29,19 +30,23 @@ async fn stopped(stop: &mut watch::Receiver<bool>) {
 async fn readers(
     pool: &sqlx::PgPool,
     key: &str,
-    api_mode: SpotifyApiMode,
+    services: Option<&dyn Services>,
     mut stop: watch::Receiver<bool>,
 ) -> Result<()> {
+    let Some(services) = services else {
+        stopped(&mut stop).await;
+        return Ok(());
+    };
     loop {
         if *stop.borrow() {
             return Ok(());
         }
-        if mint_pipeline_index::spotify_import::read_once(pool, key, api_mode, &stop)
+        if mint_pipeline_index::spotify_import::read_once(pool, key, services, &stop)
             .await
             .is_err()
         {
-            mint_native_api::telemetry::record("server", "error", "Spotify import reader failed", "mintd spotify_import readers");
-            eprintln!("Spotify import reader failed; it will retry.");
+            mint_native_api::telemetry::record("server", "error", "Import reader failed", "mintd spotify_import readers");
+            eprintln!("Import reader failed; it will retry.");
         }
         tokio::select! {
             _ = stopped(&mut stop) => return Ok(()),
@@ -68,8 +73,8 @@ async fn items(
             .await
             .is_err()
         {
-            mint_native_api::telemetry::record("server", "error", "Spotify import processing failed", "mintd spotify_import items");
-            eprintln!("Spotify import processing failed; it will retry.");
+            mint_native_api::telemetry::record("server", "error", "Import processing failed", "mintd spotify_import items");
+            eprintln!("Import processing failed; it will retry.");
         }
         tokio::select! {
             _ = stopped(&mut stop) => return Ok(()),
@@ -85,23 +90,23 @@ pub async fn run(options: Options, stop: watch::Receiver<bool>) -> Result<()> {
         return Ok(());
     }
     let db = sqlx::postgres::PgConnectOptions::from_str(&options.database)
-        .map_err(|_| anyhow!("Invalid Spotify import database configuration"))?
+        .map_err(|_| anyhow!("Invalid import database configuration"))?
         .disable_statement_logging();
     let mut lock = sqlx::PgConnection::connect_with(&db)
         .await
-        .map_err(|_| anyhow!("Spotify import lock unavailable"))?;
+        .map_err(|_| anyhow!("Import lock unavailable"))?;
     let acquired: bool = sqlx::query_scalar(
         "select pg_try_advisory_lock(hashtextextended('mint-spotify-import',784))",
     )
     .fetch_one(&mut lock)
     .await
-    .map_err(|_| anyhow!("Spotify import lock unavailable"))?;
+    .map_err(|_| anyhow!("Import lock unavailable"))?;
     if !acquired {
-        return Err(anyhow!("Another Spotify import worker is running"));
+        return Err(anyhow!("Another import worker is running"));
     }
     let pool = super::connect_mint_database(&options.database).await?;
     let result = tokio::try_join!(
-        readers(&pool, &options.key, options.api_mode, stop.clone()),
+        readers(&pool, &options.key, options.services.as_deref(), stop.clone()),
         items(&pool, &options, stop)
     );
     pool.close().await;

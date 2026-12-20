@@ -4,8 +4,11 @@ import { currentSources } from "@mint/client/plugins";
 type Counts = SpotifyImportSummary["counts"];
 type Status = SpotifyImportSummary["status"];
 
+/** `service` is the name of the plugin it came through; servers from before plugins leave it out. */
+type From = { provider: SpotifyImportProvider; service?: string | null };
+
 /** The name members know each source by. Past imports that signed in elsewhere are named after the catalog. */
-export const providerName = (provider: SpotifyImportProvider) => provider === "list" ? "Your songs" : provider === "spotify" ? "Spotify" : currentSources().catalog ?? "Another service";
+export const providerName = ({ provider, service }: From) => service ? service : provider === "list" ? "Your songs" : provider === "spotify" ? "Spotify" : currentSources().catalog ?? "Another service";
 
 export const FAILED_PAGE_SIZE = 300;
 
@@ -22,8 +25,8 @@ export function importProgress({ counts }: { counts: Counts }) {
   return parts.join(" · ");
 }
 
-export function importHeadline(item: { status: Status; counts: Counts; provider: SpotifyImportProvider }) {
-  const name = providerName(item.provider);
+export function importHeadline(item: From & { status: Status; counts: Counts }) {
+  const name = providerName(item);
   switch (item.status) {
     case "authorizing": return `Waiting for ${name}`;
     case "scanning": return `Reading your ${name} library`;

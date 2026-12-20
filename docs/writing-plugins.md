@@ -238,14 +238,47 @@ openssl pkeyutl -sign -rawin -inkey key.pem -in mint-source.json | base64 > mint
 | `version` | numbers and dots, such as `1.2.0` |
 | `maker`, `description` | people see them before they install the plugin |
 | `icon` | optional: a png, jpg, svg or webp next to `plugin.json` |
-| `does` | what Mint asks it for: `catalog` for music from any source, as described [above](#writing-a-plugin), `feature` for [pages and more](#a-plugin-that-is-a-feature); a plugin can do both. Of `music`, `download` and `video` only the first plugin that does it is used, by `id` |
+| `does` | what Mint asks it for: `catalog` for music from any source, as described [above](#writing-a-plugin), `feature` for [pages and more](#a-plugin-that-is-a-feature), `import` for [bringing music over](#bringing-music-over); a plugin can do several. Of `music`, `download` and `video` only the first plugin that does it is used, by `id` |
 | `runs_for` | it runs while any of these is on: `plugins` for a `catalog` or a `feature`, `imports`, or `music_search` in the catalog |
 | `build` | the Cargo manifest, from the plugin's folder, and the program it makes |
 | `program` | without `build`: the name of the program in `bin/` |
 | `feature` | for a `feature`: [what it adds to Mint](#feature-in-pluginjson) |
+| `import` | for an `import`: [the links it reads and where people sign in](#bringing-music-over) |
 | `account` | optional: somebody can sign in with the program. `file` is there while they are, from the folder in `MINT_HOME`. `label` is the account's name, and `about` says in a sentence or two why to sign in and who then sees what. With `"optional": true` the plugin works without it too |
 
 The launcher starts the program with `serve`, the address and secret in its environment, `MINT_COMMERCIAL=true` while the server sells memberships, for a `catalog` also `MINT_HOME` and a folder for what it can fetch again (`MINT_PLUGIN_CACHE`, deleted with the plugin), for a `feature` [a folder for its data](#its-data), and Mint's settings for downloads, but none of Mint's keys or passwords (`SETTINGS` in `services/mint-launcher/src/plugins.rs`). For an account it runs `account login`, `logout`, `status` or `expired`; the last one has five seconds and ends with 3 when somebody has to sign in again. These have `MINT_HOME` and `MINT_PLUGIN_CACHE` too. On a volunteer's computer `MINT_HOME` is a folder of the plugin's own.
+
+## Bringing music over
+
+A plugin with `"does": ["import"]` and `"runs_for": ["imports"]` reads playlists from another service for **Settings → Music imports**. Mint does the rest: it finds the songs, makes the playlists and lists what is missing. `plugin.json` says what it reads:
+
+```json
+"import": {
+  "hosts": ["music.example.com"],
+  "schemes": ["example"],
+  "example": "https://music.example.com/playlist/…",
+  "account": { "host": "accounts.example.com", "needs": ["client_id", "client_secret"] }
+}
+```
+
+`hosts` are exact names of websites, and `schemes` are for addresses such as `example:playlist:1`. Mint only hands the plugin links to these. `account` is for services where people sign in: `host` is the only website Mint sends them to, and `needs` names [server settings](#fields) that have to be filled in first, so such a plugin is also a [feature](#a-plugin-that-is-a-feature). The `help` of a setting can have `{callback}`, which Mint replaces with the address the service has to send people back to.
+
+Mint asks with `POST` and JSON. `server` in every question has the plugin's server settings.
+
+| Address | Question | Answer |
+| --- | --- | --- |
+| `/v2/import/link` | `link` | `key`, `title`, `songs`, `note` |
+| `/v2/import/sign-in` | `callback`, `state` | `url`, `keep` |
+| `/v2/import/signed-in` | `callback`, `code`, `keep` | `token` |
+| `/v2/import/lists` | `token`, `after` | `lists` of `{kind, id, title, owner, artists, total}`, `next`, `warning` |
+| `/v2/import/songs` | `token`, `kind`, `id`, `after` | `songs`, `next` |
+
+- A song is `{title, artists, album, durationMs, isrc, unavailable}`. Only `title` is required. `unavailable` says why this one can't come over.
+- `key` names the list for good, so bringing it over again adds to the same playlist. `kind` is `liked`, `album` or `playlist`.
+- The plugin keeps nothing about people. Mint stores `keep` and `token` encrypted, hands them back, and forgets the token when the lists are read. `next` comes back as `after`.
+- When something can't be read, answer with status 422 and `{"error": "a sentence for people", "why": "missing"}`. `why` is `missing`, `denied`, `expired`, `rate_limited` or `unavailable`.
+
+In Rust, `Server::imports` in [`services/plugin-rs`](../services/plugin-rs/README.md) takes the answers.
 
 ## A plugin that is a feature
 

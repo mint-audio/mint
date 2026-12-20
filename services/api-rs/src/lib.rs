@@ -62,6 +62,7 @@ mod catalog_pages;
 mod cast;
 mod catalog;
 mod clean_songs;
+mod secrets;
 mod song_requests;
 mod collection_actions;
 pub mod collection_store;
@@ -104,7 +105,6 @@ pub mod song_admin;
 mod song_credits;
 pub mod song_sort;
 mod sources;
-mod spotify_admin;
 mod station_spec;
 mod stations;
 pub mod telemetry;
@@ -330,6 +330,11 @@ impl State {
         self
     }
 
+    /// The plugins that read other services, for people who sign in there to bring their library over.
+    pub fn import_services(&self) -> Arc<dyn mint_pipeline_index::spotify_import::Services> {
+        Arc::new(plugins::imports::Readers::new(self.clone()))
+    }
+
     /// Songs from plugins with music of their own, for lists that people bring over.
     pub fn suppliers(&self) -> Arc<dyn mint_pipeline_index::acquisition::suppliers::Suppliers> {
         Arc::new(plugins::songs::Supply::new(self.clone()))
@@ -368,7 +373,7 @@ pub fn router(state: State) -> Router {
             any(spotify_import_upload::handle),
         )
         .route(
-            "/api/oauth/spotify/import/callback",
+            "/api/oauth/{service}/import/callback",
             get(spotify_import::callback),
         )
         .fallback(static_web::fallback)
@@ -557,12 +562,6 @@ pub fn router(state: State) -> Router {
             .route("/api/admin/acquisition-jobs", get(acquisition_admin::list))
             .route("/api/spotify-import", any(spotify_import::handle))
             .route("/api/spotify-import/{*path}", any(spotify_import::handle))
-            .route(
-                "/api/admin/spotify",
-                get(spotify_admin::get)
-                    .post(spotify_admin::post)
-                    .delete(spotify_admin::delete),
-            )
             .route(
                 "/api/admin/acquisition-jobs/retry-failed",
                 axum::routing::post(acquisition_admin::retry_failed),

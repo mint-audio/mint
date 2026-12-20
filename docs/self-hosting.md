@@ -176,7 +176,7 @@ More in [When something goes wrong](troubleshooting.md).
 - **Someone asked to join:** admins see a message and a badge while Mint is open in a browser, or a system alert for a background tab after choosing **Alert me about requests** in **Members**. The phone app only says to open a browser. The person waiting can leave their page open; it signs in by itself once approved. Turned someone down by mistake? Find them under **Declined** in **Members**.
 - **Forgot a password:** an admin can open **Members** in the browser and choose **Reset password**, which shows a temporary password once. If no admin can sign in, run `mint reset-password` on the server; add an email for an account other than the configured admin. Both sign that person out everywhere. `config/admin-password` only holds the first password and is not updated.
 - **Library is empty:** verify that the media service can read the original folder, then check indexing progress.
-- **Spotify upload unavailable:** it needs a reachable HTTPS origin and compatible FFmpeg and ffprobe. `mint doctor` checks the local tools.
+- **Uploads for missed songs unavailable:** it needs a reachable HTTPS origin and compatible FFmpeg and ffprobe. `mint doctor` checks the local tools.
 
 ## Speed and server size
 

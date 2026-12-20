@@ -4,6 +4,7 @@
 pub mod catalog;
 pub mod download;
 pub mod feature;
+pub mod import;
 #[cfg(feature = "fake")]
 pub mod fake;
 mod files;
@@ -13,6 +14,7 @@ pub mod music;
 pub mod server;
 mod wire;
 
+pub use import::IMPORT;
 pub use local::{Audio, Local, Places, Plugin, Reply, Unreachable, LOCAL_PLUGINS};
 pub use wire::{About, Trouble, PROTOCOL};
 

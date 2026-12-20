@@ -95,7 +95,7 @@ async fn counted_plays_arrive_once_and_wait_out_an_outage() -> anyhow::Result<()
 
     assert!(play(1, 90_000).await?);
     assert_eq!(waiting().await?, 0, "nothing is listed before connecting");
-    connect(&db, user, "ada", &spotify_admin::encrypt_secret(&key, "good").unwrap()).await?;
+    connect(&db, user, "ada", &secrets::encrypt_secret(&key, "good").unwrap()).await?;
 
     play(1, 50_000).await?;
     play(1, 49_000).await?;
@@ -130,12 +130,12 @@ async fn counted_plays_arrive_once_and_wait_out_an_outage() -> anyhow::Result<()
     fake.fail(None);
     round(&db, &key, &address).await?;
     assert_eq!((fake.heard().len(), waiting().await?), (0, 1), "a refused token stops sending");
-    connect(&db, user, "ada", &spotify_admin::encrypt_secret(&key, "good").unwrap()).await?;
+    connect(&db, user, "ada", &secrets::encrypt_secret(&key, "good").unwrap()).await?;
     round(&db, &key, &address).await?;
     assert_eq!(fake.heard(), ["Two"], "connecting again sends what was waiting");
 
     play(1, 90_000).await?;
-    connect(&db, user, "someone else", &spotify_admin::encrypt_secret(&key, "good").unwrap()).await?;
+    connect(&db, user, "someone else", &secrets::encrypt_secret(&key, "good").unwrap()).await?;
     assert_eq!(waiting().await?, 0, "another profile starts empty");
     db.close().await;
     Ok(())

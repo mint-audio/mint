@@ -95,6 +95,8 @@ pub struct Feature {
     pub may_fetch: bool,
     /// The settings of the DJ from when it was a part of Mint.
     pub may_dj: bool,
+    /// The Spotify app that was set up in Mint when that was a part of it.
+    pub may_spotify: bool,
     /// It chooses the music and talks between songs; Mint's players do the rest.
     pub host: Option<Host>,
     /// Plugins it makes use of when they are there, and works without.
@@ -664,7 +666,7 @@ impl Feature {
         }
         let (hears, hears_more) = reader.words("hears", &["played", "liked", "unliked"]);
         let (knows, knows_more) = reader.words("knows", &["names"]);
-        let (may, may_more) = reader.words("may", &["notices", "playlists", "songs", "server", "library", "save-playlists", "mixes", "new-songs", "dj"]);
+        let (may, may_more) = reader.words("may", &["notices", "playlists", "songs", "server", "library", "save-playlists", "mixes", "new-songs", "dj", "spotify"]);
         let unknown = [("hears", hears_more), ("knows", knows_more), ("may", may_more)];
         let unknown = unknown.into_iter().flat_map(|(what, words)| words.into_iter().map(move |word| format!("{what}:{word}")));
         let both = colors(&given["colors"]);
@@ -695,6 +697,7 @@ impl Feature {
             may_mixes: may.contains("mixes"),
             may_fetch: may.contains("new-songs"),
             may_dj: may.contains("dj"),
+            may_spotify: may.contains("spotify"),
             host,
             uses,
             schedule,
@@ -748,6 +751,7 @@ impl Feature {
         ask(self.may_mixes, "may:mixes");
         ask(self.may_fetch, "may:new-songs");
         ask(self.may_dj, "may:dj");
+        ask(self.may_spotify, "may:spotify");
         ask(self.host.is_some(), "hosts");
         if let Some(from) = self.host.as_ref().and_then(|host| host.voices.as_ref()).and_then(|voices| voices.from.split('/').nth(2)) {
             ask(true, &format!("voices:{from}"));
@@ -771,7 +775,7 @@ impl Feature {
     }
 }
 
-const SAYS: [(&str, &str); 21] = [
+const SAYS: [(&str, &str); 22] = [
     ("shows:artist", "Adds a part to the pages of artists. It learns whose page a member opens."),
     ("shows:app", "Has pages with code of its own, which can play sound. They run sealed off from the rest of Mint."),
     ("hosts", "Hosts the music: it chooses songs for members and talks between them, on every device. It learns how each song went down."),
@@ -788,6 +792,7 @@ const SAYS: [(&str, &str); 21] = [
     ("may:mixes", "Takes over the mixes that Mint itself kept until now."),
     ("may:new-songs", "Can ask for new songs in a member’s name, as if they had pressed the button."),
     ("may:dj", "Takes over the settings of the DJ that was a part of Mint, with the keys of its voice and its writer."),
+    ("may:spotify", "Takes over the Spotify app that was set up in Mint, with its keys."),
     ("may:songs", "Can read the files of songs that members play."),
     ("may:server", "Sees how much room is left on this server."),
     ("packs", "Can download large files for itself, such as models. Mint says first how large they are."),
@@ -822,6 +827,10 @@ pub fn sentences(asks: &[String]) -> Vec<String> {
             said.push(format!("Works together with another plugin: {}.", spelled(id)));
         } else if let Some(id) = ask.strip_prefix("uses:") {
             said.push(format!("Makes use of another plugin if it is there: {}.", spelled(id)));
+        } else if let Some(host) = ask.strip_prefix("links:") {
+            said.push(format!("Reads links to {host} that members paste."));
+        } else if let Some(host) = ask.strip_prefix("signs-in:") {
+            said.push(format!("Members can sign in at {host} and pick from their own library there."));
         } else if let Some(host) = ask.strip_prefix("voices:") {
             said.push(format!("Browsers can download a voice for it from {host}. It speaks there and nothing is sent away."));
         } else if !ask.starts_with("shows:") && !SAYS.iter().any(|(word, _)| word == ask) {

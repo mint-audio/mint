@@ -70,7 +70,7 @@ struct Connect {
 }
 
 pub(super) async fn member(AxumState(state): AxumState<State>, request: Request) -> Response {
-    private(match respond(&state, request, SERVICE, spotify_admin::encryption_key()).await {
+    private(match respond(&state, request, SERVICE, secrets::encryption_key()).await {
         Ok(account) => Json(account).into_response(),
         Err(response) => response,
     })
@@ -102,7 +102,7 @@ async fn respond(state: &State, request: Request, service: &str, key: Result<[u8
                     Failure::Token => wrong(),
                     _ => error(StatusCode::BAD_GATEWAY, "ListenBrainz isn’t answering. Try again later."),
                 })?;
-                let secret = spotify_admin::encrypt_secret(&key, token).map_err(|_| unavailable())?;
+                let secret = secrets::encrypt_secret(&key, token).map_err(|_| unavailable())?;
                 connect(&state.db, user, &name, &secret).await.map_err(|_| unavailable())
             }).await?;
         }
@@ -129,7 +129,7 @@ pub(super) fn spawn(state: State) {
     tokio::spawn(async move {
         loop {
             tokio::time::sleep(TICK).await;
-            if let Ok(key) = spotify_admin::encryption_key() {
+            if let Ok(key) = secrets::encryption_key() {
                 let _ = round(&state.db, &key, SERVICE).await;
             }
         }
@@ -141,7 +141,7 @@ async fn round(db: &PgPool, key: &[u8; 32], service: &str) -> Result<(), sqlx::E
     let due: Vec<(Uuid, String)> = sqlx::query_as("SELECT user_id,token_enc FROM listenbrainz_accounts a WHERE NOT refused AND (retry_at IS NULL OR retry_at<=now()) AND EXISTS(SELECT 1 FROM listenbrainz_plays p WHERE p.user_id=a.user_id) ORDER BY retry_at NULLS FIRST LIMIT 200")
         .fetch_all(db).await?;
     for (user, token_enc) in due {
-        let sent = match spotify_admin::decrypt_secret(key, &token_enc) {
+        let sent = match secrets::decrypt_secret(key, &token_enc) {
             Ok(token) => send(db, user, &token, service).await?,
             // The server's key changed, so only a new token helps.
             Err(()) => Err(Failure::Token),

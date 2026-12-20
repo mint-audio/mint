@@ -47,15 +47,16 @@ test("Spotify import return opens music imports without overriding an explicit s
 });
 
 test("Import availability is verified before offering connection", async () => {
-  const none = { spotify: false };
-  const mock = transport([json({ configured: false, providers: { spotify: false, youtube: false }, offer: false, imports: [] }),
-    json({ configured: true, providers: { spotify: true, youtube: true }, offer: false, imports: [] }),
+  const none = { services: [], lists: false };
+  const spotify = { id: "spotify", name: "Spotify", links: true, example: "https://open.spotify.com/playlist/…", account: true };
+  const videos = { id: "videos", name: "Videos", links: true, example: null, account: false };
+  const mock = transport([json({ configured: false, services: [], offer: false, imports: [] }),
+    json({ configured: true, services: [spotify, videos], lists: true, offer: false, imports: [] }),
     json({ offer: false, imports: [] }), json({ error: "Settings unavailable." }, 503)]);
   assert.deepEqual(await loadImportAvailability(undefined, mock.fetcher), none);
-  assert.deepEqual(await loadImportAvailability(undefined, mock.fetcher), { spotify: true });
+  assert.deepEqual(await loadImportAvailability(undefined, mock.fetcher), { services: [spotify, videos], lists: true });
   await assert.rejects(loadImportAvailability(undefined, mock.fetcher), /could not be verified/);
   await assert.rejects(loadImportAvailability(undefined, mock.fetcher), /Settings unavailable/);
-  assert.deepEqual(await loadImportAvailability(undefined, transport([json({ providers: none, lists: true, offer: false, imports: [] })]).fetcher), { ...none, lists: true });
   assert.equal(mock.calls[0]?.url, "/api/spotify-import");
   assert.equal(mock.calls[0]?.init?.credentials, "same-origin");
   assert.equal(mock.calls[0]?.init?.cache, "no-store");
@@ -67,17 +68,24 @@ test("Import availability is verified before offering connection", async () => {
   try {
     assert.match(render({ status: "loading" }), /Checking import availability/);
     assert.match(render({ status: "error", message: "Try again." }), /role="alert"/);
-    const unconfigured = render({ status: "ready", providers: none });
+    const unconfigured = render({ status: "ready", choices: none });
     assert.match(unconfigured, /Signing in to another service isn’t set up here yet\. Ask your administrator\./);
-    assert.doesNotMatch(unconfigured, /Sign in with|Import from Spotify|YouTube|Google/);
-    const spotifyOnly = render({ status: "ready", providers: { spotify: true } });
-    assert.match(spotifyOnly, /Sign in with Spotify to import/);
-    assert.doesNotMatch(spotifyOnly, /YouTube|Google/);
-    const listed = render({ status: "ready", providers: { ...none, lists: true } });
-    assert.match(listed, /Playlist link or songs/);
+    assert.doesNotMatch(unconfigured, /Sign in with|Spotify|Videos/);
+    const account = render({ status: "ready", choices: { services: [{ ...spotify, links: false }], lists: false } });
+    assert.match(account, /Sign in with Spotify to import/);
+    assert.doesNotMatch(account, /Videos/);
+    // Without a plugin for it, no link is asked for.
+    const listed = render({ status: "ready", choices: { services: [], lists: true } });
+    assert.match(listed, /Your songs/);
     assert.match(listed, /Choose files/);
-    assert.doesNotMatch(listed, /administrator|Sign in|Or bring your whole library/);
-    assert.match(render({ status: "ready", providers: { spotify: true, lists: true } }), /Or bring your whole library/);
+    assert.doesNotMatch(listed, /administrator|Sign in|Or bring your whole library|link to/);
+    const linked = render({ status: "ready", choices: { services: [videos], lists: true } });
+    assert.match(linked, /Playlist link or songs/);
+    assert.match(linked, /link to a public Videos playlist/);
+    assert.doesNotMatch(linked, /Sign in|Or bring your whole library/);
+    const both = render({ status: "ready", choices: { services: [spotify, videos], lists: true } });
+    assert.match(both, /public Spotify or Videos playlist/);
+    assert.match(both, /Or bring your whole library/);
   } finally {
     if (previous) Object.defineProperty(globalThis, "React", previous);
     else Reflect.deleteProperty(globalThis, "React");
@@ -94,13 +102,14 @@ test("Spotify import browser uses cookie API for selection and surfaces server e
   try {
     assert.deepEqual((await spotifyImportClient.overview()).imports, []);
     assert.equal((await spotifyImportClient.select(user.id, [user.id], true)).status, "ready");
-    await assert.rejects(spotifyImportClient.start(), /Spotify is not configured/);
+    await assert.rejects(spotifyImportClient.start("spotify"), /Spotify is not configured/);
     assert.deepEqual(mock.calls.map(({ url, init }) => [url, init?.method ?? "GET", init?.credentials]), [
       ["/api/spotify-import", "GET", "same-origin"],
       [`/api/spotify-import/${user.id}`, "PATCH", "same-origin"],
       ["/api/spotify-import/start", "POST", "same-origin"],
     ]);
     assert.deepEqual(JSON.parse(String(mock.calls[1]?.init?.body)), { sourceIds: [user.id], selected: true });
+    assert.deepEqual(JSON.parse(String(mock.calls[2]?.init?.body)), { service: "spotify" });
   } finally {
     globalThis.fetch = original;
   }
@@ -214,8 +223,8 @@ test("legacy URLs retain their destinations and unsupported routes are explicit"
   assert.deepEqual(browserRoute("/app/manage", new URLSearchParams()), { kind: "admin-accounts" });
   assert.deepEqual(browserRoute("/app/manage", new URLSearchParams("tab=requests")), { kind: "admin-accounts" });
   assert.deepEqual(browserRoute("/app/manage", new URLSearchParams("tab=analysis")), { kind: "admin-analysis" });
-  assert.deepEqual(browserRoute("/app/manage", new URLSearchParams("tab=spotify")), { kind: "admin-spotify" });
-  assert.deepEqual(browserRoute("/app/manage", new URLSearchParams("tab=youtube")), { kind: "admin-youtube" });
+  assert.deepEqual(browserRoute("/app/manage", new URLSearchParams("tab=spotify")), { kind: "admin-plugins" });
+  assert.deepEqual(browserRoute("/app/manage", new URLSearchParams("tab=youtube")), { kind: "admin-plugins" });
   assert.deepEqual(browserRoute("/app/manage", new URLSearchParams("tab=wrapped")), { kind: "admin-wrapped" });
   assert.deepEqual(browserRoute("/app/wrapped", new URLSearchParams()), { kind: "wrapped" });
   for (const query of ["tab=downloads", "kind=album", "tab=playlists&source=spotify"]) {

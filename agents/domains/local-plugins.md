@@ -20,13 +20,13 @@ The launcher starts plugins before mintd and writes `run/plugins.json` (`service
 - **Imported by:** none
 - **Live detail:** `npm run agents -- map local-plugins` (exports, line counts, cross-domain import edges).
 
-### Owned files (30)
+### Owned files (32)
 
 - `services/plugin-rs/` `.gitignore`, `Cargo.lock`, `Cargo.toml`, `README.md`
-- `services/plugin-rs/src/` `catalog.rs`, `download.rs`, `fake.rs`, `feature.rs`, `files.rs`, `frames.rs`, `lib.rs`, `local.rs`, `music.rs`, `server.rs`, `wire.rs`
+- `services/plugin-rs/src/` `catalog.rs`, `download.rs`, `fake.rs`, `feature.rs`, `files.rs`, `frames.rs`, `import.rs`, `lib.rs`, `local.rs`, `music.rs`, `server.rs`, `wire.rs`
 - `services/plugin-rs/tests/` `contract.rs`, `feature-screen.json`
 - `services/source-rs/` `.gitignore`, `Cargo.lock`, `Cargo.toml`, `README.md`
-- `services/source-rs/src/` `address.rs`, `feature.rs`, `lib.rs`, `list.rs`, `manifest.rs`, `package.rs`, `packs.rs`, `store.rs`
+- `services/source-rs/src/` `address.rs`, `feature.rs`, `import.rs`, `lib.rs`, `list.rs`, `manifest.rs`, `package.rs`, `packs.rs`, `store.rs`
 - `services/source-rs/tests/` `feature-manifest.json`
 
 ### Validate

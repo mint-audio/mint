@@ -1,6 +1,7 @@
 import React from "react";
 import { fireEvent, fireEventAsync, render, screen, waitFor } from "@testing-library/react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
+import { openBrowserAsync } from "expo-web-browser";
 import * as Picker from "expo-document-picker";
 import { Imports } from "../src/screens/ImportsScreen";
 import { ImportProvider } from "../src/features/catalog/imports";
@@ -49,6 +50,23 @@ test("a pasted link starts an import without any sign-in", async () => {
   await fireEventAsync.press(screen.getByText("Bring it over"));
   expect(request).toHaveBeenCalledWith("/api/spotify-import/list", "POST", { link: "https://open.spotify.com/playlist/abc" });
   expect(await screen.findByText(/1 of 2 imported/)).toBeTruthy();
+});
+
+test("each service that a plugin brings can be signed in to", async () => {
+  const services = [{ id: "videos", name: "Videos", links: true, example: null, account: false }, { id: "notes", name: "Notes", links: false, example: null, account: true }];
+  const { request } = open({ ...overview, services });
+  expect(await screen.findByText(/link to a public Videos playlist/)).toBeTruthy();
+  expect(screen.queryByText("Connect Videos")).toBeNull();
+  request.mockImplementation(async (path: string) => path.endsWith("/start") ? { url: "https://notes.example/authorize?state=1", importId: id } : path === "/api/spotify-import" ? overview : detail);
+  await fireEventAsync.press(screen.getByText("Connect Notes"));
+  expect(request).toHaveBeenCalledWith("/api/spotify-import/start", "POST", { service: "notes" });
+  expect(openBrowserAsync).toHaveBeenCalledWith("https://notes.example/authorize?state=1");
+});
+
+test("without a plugin for links only songs and files are asked for", async () => {
+  open({ ...overview, services: [] });
+  expect(await screen.findByLabelText("Your songs")).toBeTruthy();
+  expect(screen.queryByText(/Paste a link/)).toBeNull();
 });
 
 test("exported files become playlists named after them", async () => {

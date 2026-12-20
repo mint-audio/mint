@@ -33,7 +33,7 @@ pub(super) async fn for_plugin(db: &PgPool, kit: &Kit) -> Result<Value, sqlx::Er
     let stored = stored(db, kit).await?;
     let mut all = complete(&kit.feature.server, &stored.settings);
     for field in kit.feature.server.iter().filter(|field| field.is_secret()) {
-        let open = |sealed: &Value| spotify_admin::decrypt_secret(&spotify_admin::encryption_key().ok()?, sealed.as_str()?).ok();
+        let open = |sealed: &Value| secrets::decrypt_secret(&secrets::encryption_key().ok()?, sealed.as_str()?).ok();
         all.insert(field.id.clone(), json!(stored.secrets.get(&field.id).and_then(open)));
     }
     Ok(Value::Object(all))
@@ -154,7 +154,14 @@ pub(super) async fn server_view(state: &State, kit: &Kit) -> Result<Value, Respo
             "note": note, "text": note.map_or_else(|| word.to_owned(), |note| format!("{word}. {note}"))})
     }).collect();
     let pages: Vec<Value> = feature.pages.iter().filter(|page| page.admin).map(|page| json!({"id": page.id, "name": page.name, "icon": page.icon})).collect();
-    Ok(json!({"on": kit.enabled, "fields": feature.server.iter().map(|field| field.show(&values[&field.id])).collect::<Vec<_>>(), "asks": sentences(&feature.asks()),
+    // Where a service sends people back to has to be typed in there, and only Mint knows it.
+    let back = spotify_import::callback_url(state, &kit.program.id);
+    let show = |field: &Field| {
+        let mut shown = field.show(&values[&field.id]);
+        if let Some(help) = field.help.as_ref().filter(|help| help.contains("{callback}")) { shown["help"] = json!(help.replace("{callback}", &back)); }
+        shown
+    };
+    Ok(json!({"on": kit.enabled, "fields": feature.server.iter().map(show).collect::<Vec<_>>(), "asks": sentences(&asks(kit)),
         "services": services, "schedule": ticks::view(feature, &stored.ticks), "waiting": waiting, "trouble": trouble.or_else(|| kit.unfit()), "troubleAt": trouble_at, "pages": pages,
         "packs": packs::view(kit, &values).await, "needs": needed(state, kit).await}))
 }
@@ -184,7 +191,7 @@ pub(super) async fn change_server(AxumState(state): AxumState<State>, Path(id): 
         })?;
         for (field, secret) in typed {
             let Some(secret) = secret.as_str() else { secrets.remove(&field); continue };
-            let sealed = spotify_admin::encryption_key().and_then(|key| spotify_admin::encrypt_secret(&key, secret));
+            let sealed = secrets::encryption_key().and_then(|key| secrets::encrypt_secret(&key, secret));
             let Ok(sealed) = sealed else { return Err(ask::wrong("This server has no ENCRYPTION_KEY, so it can’t keep secrets.", Some(&field))) };
             secrets.insert(field, json!(sealed));
         }

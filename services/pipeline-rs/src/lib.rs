@@ -11,7 +11,6 @@ mod search_unicode_data;
 pub mod spotify_album;
 pub mod spotify_import;
 pub mod spotify_import_items;
-pub mod video_credit;
 mod status;
 pub mod storage;
 #[allow(clippy::result_large_err)]

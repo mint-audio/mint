@@ -8,7 +8,7 @@ use crate::{
     local::{Local, Places, Plugin},
     music::{self, *},
     server::{DownloadProvider, MusicProvider, Server, Troubles},
-    valid_video_id, CATALOG, DOWNLOAD, FEATURE, MUSIC, VIDEO,
+    valid_video_id, CATALOG, DOWNLOAD, FEATURE, IMPORT, MUSIC, VIDEO,
 };
 use axum::{
     body::Body,
@@ -183,6 +183,14 @@ impl Fake {
         fake
     }
 
+    /// One that brings music over and whose `plugin.json` is at `manifest`. [`Fake::on_feature`] answers, with
+    /// `import/link` and the like as the word.
+    pub async fn importer(id: &str, name: &str, also: &[&str], manifest: &Path) -> Self {
+        let mut fake = Self::start_with(id, name, &[also, &[IMPORT]].concat()).await;
+        fake.manifest = Some(manifest.into());
+        fake
+    }
+
     /// Where its folders and its socket are.
     pub fn at(mut self, places: Places) -> Self {
         self.places = places;
@@ -234,6 +242,13 @@ impl Fake {
             server = server.art(move |path| {
                 let script = script.clone();
                 async move { script.told(path).await.into_response() }
+            });
+        }
+        if does.contains(&IMPORT) {
+            let script = script.clone();
+            server = server.imports(move |what, question| {
+                let script = script.clone();
+                async move { script.imported(&what, question).await.into_response() }
             });
         }
         if does.contains(&MUSIC) {
@@ -478,6 +493,15 @@ impl Provider {
         }
         let feature = self.script().feature.clone();
         feature(what, &call.question)
+    }
+
+    async fn imported(&self, what: &str, question: Value) -> Told {
+        let Some(what) = ["import/link", "import/sign-in", "import/signed-in", "import/lists", "import/songs"].into_iter().find(|known| known.strip_prefix("import/") == Some(what)) else {
+            return Told::Missing;
+        };
+        let call = self.called(what, question).await;
+        let answer = self.script().feature.clone();
+        answer(what, &call.question)
     }
 
     async fn answer<T: DeserializeOwned>(&self, what: &'static str, question: Value) -> Result<T, music::Error> {

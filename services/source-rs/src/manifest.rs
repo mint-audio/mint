@@ -3,7 +3,7 @@ use std::path::{Component, Path, PathBuf};
 use anyhow::{ensure, Context, Result};
 use serde::{Deserialize, Serialize};
 
-use crate::feature::Feature;
+use crate::{feature::Feature, Import, IMPORT};
 
 /// What this Mint and its plugins speak; see `services/plugin-rs/README.md`.
 pub const PROTOCOL: u32 = 2;
@@ -39,6 +39,9 @@ pub struct Manifest {
     /// What it adds to Mint as a whole feature, as written; see [`Manifest::feature`].
     #[serde(default)]
     feature: Option<serde_json::Value>,
+    /// What it brings over from other services, as written; see [`Manifest::import`].
+    #[serde(default)]
+    import: Option<serde_json::Value>,
     /// Where it was read from.
     #[serde(skip)]
     dir: PathBuf,
@@ -110,9 +113,23 @@ impl Manifest {
         Some(Feature::read(self.feature.as_ref().unwrap_or(&serde_json::Value::Null)))
     }
 
+    /// What it can bring over, for a plugin that says it does `import`.
+    pub fn import(&self) -> Option<Import> {
+        self.does.iter().any(|does| does == IMPORT).then(|| Import::read(self.import.as_ref().unwrap_or(&serde_json::Value::Null)))
+    }
+
     /// The same for its maker, who can still put right what Mint would leave out.
     pub fn feature_strictly(&self) -> Result<Option<Feature>> {
         let feature = self.feature();
+        let import = self.import();
+        ensure!(import.is_some() || self.import.is_none(), "\"import\" is there, but \"does\" doesn't name it");
+        if let Some(import) = &import {
+            ensure!(self.runs_for.iter().any(|used| matches!(used, Use::Imports | Use::Plugins)), "\"import\" needs \"imports\" or \"plugins\" in \"runs_for\"");
+            ensure!(import.troubles.is_empty(), "\"import\" can't stay like this: {}", import.troubles.join("; "));
+            let fields = feature.as_ref().map(|feature| feature.server.as_slice()).unwrap_or_default();
+            let missing = import.account.iter().flat_map(|account| &account.needs).find(|id| !fields.iter().any(|field| field.id == **id));
+            ensure!(missing.is_none(), "\"import\" needs the setting {}, which \"feature\" doesn't have", missing.map_or("", |id| id));
+        }
         ensure!(feature.is_some() || self.feature.is_none(), "\"feature\" is there, but \"does\" doesn't name it");
         if let Some(feature) = &feature {
             ensure!(self.runs_for.contains(&Use::Plugins), "a feature needs \"plugins\" in \"runs_for\"");
@@ -124,7 +141,8 @@ impl Manifest {
 
     /// What people agree to before they install it; nothing for a plugin that is no feature.
     pub fn asks(&self) -> Vec<String> {
-        self.feature().map(|feature| feature.asks()).unwrap_or_default()
+        let Some(feature) = self.feature() else { return Vec::new() };
+        feature.asks().into_iter().chain(self.import().into_iter().flat_map(|import| import.asks())).collect()
     }
 
     /// The name of its program, without Windows' `.exe`.

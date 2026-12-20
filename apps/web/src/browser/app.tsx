@@ -410,9 +410,6 @@ function MemberPage({ user, route, onSignOut }: { user: BrowserUser; route: Brow
   if (route.kind === "collection") return <BrowserCollectionDetail key={route.id} id={route.id} />;
   if (route.kind === "wrapped") return <BrowserWrapped />;
   if (route.kind === "plan") return <PlanPage />;
-  if ((route.kind === "admin-spotify" || route.kind === "admin-youtube") && user.role !== "admin") {
-    return <Unavailable title="Import settings" message="An administrator account is required for this page." />;
-  }
   if (isAdminRoute(route)) return <AdminPage kind={route.kind} user={user} />;
   if (route.kind === "now-playing") return null;
   if (route.kind === "settings") return <BrowserSettings user={user} onSignOut={onSignOut} />;

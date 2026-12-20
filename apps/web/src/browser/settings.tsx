@@ -3,6 +3,7 @@ import { FeatureSettings } from "./features/settings";
 import { useActionState, useEffect, useRef, useState, type ReactNode } from "react";
 import { ArrowLeft, ChevronRight, CreditCard, Download, Flag, History, Info, LifeBuoy, KeyRound, Link2, Blocks, LogOut, MonitorSpeaker, Palette, ShieldCheck, SlidersHorizontal, Trash2, User, Waypoints, Puzzle, type LucideIcon } from "lucide-react";
 import * as z from "zod";
+import { importServiceSchema } from "@mint/client";
 import { hasChoice } from "@mint/client/choosing";
 import { LOOK } from "@mint/client/look";
 import { Field, SubmitButton } from "@/components/form";
@@ -11,7 +12,7 @@ import { MintMark } from "@/components/logo";
 import { openReportIssue } from "@/components/app/report-issue";
 import { usePlayer } from "@/components/app/player";
 import { PlaybackSettingsPanel } from "@/components/app/playback-settings";
-import { SpotifyImportPanel, type ImportProviders } from "@/components/app/spotify-import-panel";
+import { SpotifyImportPanel, type ImportChoices } from "@/components/app/spotify-import-panel";
 import { browserSettingsSections, type BrowserSettingsSectionId } from "@/lib/app-routes";
 import { changeLook, useLook } from "@/lib/look";
 import { shortcuts } from "@/lib/shortcuts";
@@ -127,9 +128,9 @@ export function BrowserSettings({ user, onSignOut }: { user: BrowserUser; onSign
   </div>;
 }
 
-type ImportAvailability = { status: "loading" } | { status: "error"; message: string } | { status: "ready"; providers: ImportProviders };
+type ImportAvailability = { status: "loading" } | { status: "error"; message: string } | { status: "ready"; choices: ImportChoices };
 
-export async function loadImportAvailability(signal?: AbortSignal, fetcher: typeof fetch = fetch): Promise<ImportProviders> {
+export async function loadImportAvailability(signal?: AbortSignal, fetcher: typeof fetch = fetch): Promise<ImportChoices> {
   let response: Response;
   try {
     response = await fetcher("/api/spotify-import", {
@@ -145,9 +146,9 @@ export async function loadImportAvailability(signal?: AbortSignal, fetcher: type
     const error = z.object({ error: z.string().min(1).max(500) }).safeParse(body);
     throw new Error(error.success ? error.data.error : "Import availability could not be checked. Try again.");
   }
-  const result = z.object({ providers: z.object({ spotify: z.boolean() }), lists: z.boolean().optional() }).safeParse(body);
+  const result = z.object({ services: z.array(importServiceSchema), lists: z.boolean().default(false) }).safeParse(body);
   if (!result.success) throw new Error("Import availability could not be verified. Try again.");
-  return { ...result.data.providers, ...(result.data.lists ? { lists: true } : {}) };
+  return result.data;
 }
 
 export function ImportAvailabilityView({ availability, importId, error }: {
@@ -155,7 +156,7 @@ export function ImportAvailabilityView({ availability, importId, error }: {
 }) {
   if (availability.status === "loading") return <p role="status" className="text-sm text-muted">Checking import availability…</p>;
   if (availability.status === "error") return <p role="alert" className="text-sm text-danger">{availability.message}</p>;
-  return <SpotifyImportPanel providers={availability.providers} initialImportId={importId} initialError={error} />;
+  return <SpotifyImportPanel choices={availability.choices} initialImportId={importId} initialError={error} />;
 }
 
 function BrowserImports({ importId, error }: { importId: string | null; error: string | null }) {
@@ -164,7 +165,7 @@ function BrowserImports({ importId, error }: { importId: string | null; error: s
   useEffect(() => {
     const controller = new AbortController();
     void loadImportAvailability(controller.signal).then(
-      (providers) => { if (!controller.signal.aborted) setAvailability({ status: "ready", providers }); },
+      (choices) => { if (!controller.signal.aborted) setAvailability({ status: "ready", choices }); },
       (reason: unknown) => { if (!controller.signal.aborted) setAvailability({
         status: "error", message: reason instanceof Error ? reason.message : "Import availability could not be checked. Try again.",
       }); },

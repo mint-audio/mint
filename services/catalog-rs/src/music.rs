@@ -8,7 +8,7 @@ use axum::{
     Extension, Json,
 };
 use mint_plugin::music::{
-    in_background, is_background, playlist_browse_id, valid_video_id, Error, Music, MusicItem,
+    in_background, is_background, valid_video_id, Error, Music, MusicItem,
     MusicKind, MAX_PLAYLIST_SONGS,
 };
 use serde::{Deserialize, Serialize};
@@ -562,41 +562,6 @@ pub(crate) async fn chart(
         },
     )
     .await
-}
-
-/// A member's public playlist, for a one-time import. Not cached: it is read once, as it is now.
-pub(crate) async fn playlist(
-    State(state): State<AppState>,
-    access: Option<Extension<SearchAccess>>,
-    Path(id): Path<String>,
-) -> Response {
-    let Some(client) = access
-        .as_ref()
-        .and_then(|Extension(access)| access.client())
-    else {
-        return disabled();
-    };
-    let list = format!("VL{id}");
-    if !playlist_browse_id(&list) {
-        return invalid("Invalid playlist");
-    }
-    let Some(_permit) = acquire_slot(state.search_slots.clone()).await else {
-        return unavailable("Search capacity reached");
-    };
-    match tokio::time::timeout(
-        SONGS_TIMEOUT,
-        client.get_playlist_songs(&list, MAX_PLAYLIST_SONGS),
-    )
-    .await
-    {
-        Ok(Ok(songs)) => Json(json!({ "source":"ytmusic", "browse_id":id,
-            "name":songs.title.as_deref().unwrap_or("Playlist"), "songs_browse_id":songs.browse_id,
-            "items":songs.items.into_iter().map(render_item).collect::<Vec<_>>(),
-            "complete":songs.complete }))
-        .into_response(),
-        Ok(Err(reason)) => provider_error(reason),
-        Err(_) => unavailable("Music search timed out"),
-    }
 }
 
 pub(crate) async fn album(

@@ -1,4 +1,5 @@
-//! Parts of Mint that became plugins: singing along (`karaoke`), mixes (`mix`), which needs the former, and the DJ (`dj`). A server that used one before gets the plugin with the
+//! Parts of Mint that became plugins: singing along (`karaoke`), mixes (`mix`), which needs the former, the DJ (`dj`), and bringing music
+//! over from Spotify (`spotify`). A server that used one before gets the plugin with the
 //! update, before the new release starts, and the plugin carries on with what was there: the chosen way, its large files
 //! and everything it made. A server that didn't use it just no longer has it. Whether the DJ was used was never written down,
 //! so every server that updates gets that one.
@@ -22,6 +23,7 @@ use crate::{installs, sources};
 pub const KARAOKE: &str = "karaoke";
 pub const MIX: &str = "mix";
 pub const DJ: &str = "dj";
+pub const SPOTIFY: &str = "spotify";
 
 /// What an update does for one of them.
 struct Part {
@@ -40,6 +42,19 @@ fn sang(ctx: &Ctx) -> bool { ctx.settings.features.sing != Sing::Basic }
 /// Whether there can be mixes: a server that runs its first release has none.
 fn has_a_past(ctx: &Ctx) -> bool { ctx.home.previous_release().is_some() && ctx.home.postgres_data().is_dir() }
 
+/// Whether somebody brought music over from Spotify, or an administrator set it up for signing in.
+fn imported(ctx: &Ctx, reporter: &Reporter) -> Result<bool> {
+    if !has_a_past(ctx) {
+        return Ok(false);
+    }
+    if ["SPOTIFY_CLIENT_ID", "SPOTIFY_CLIENT_SECRET"].iter().all(|key| !ctx.secrets.get(key).is_empty()) {
+        return Ok(true);
+    }
+    ctx.start(Svc::Postgres, reporter)?;
+    let one = |sql: &str| ctx.psql("mint", sql).map(|said| said.trim() == "t").context("cannot see whether there are imports");
+    Ok(one("SELECT to_regclass('public.spotify_settings') IS NOT NULL")? && one("SELECT EXISTS(SELECT FROM spotify_settings) OR EXISTS(SELECT FROM spotify_imports WHERE provider='spotify' AND status<>'cancelled')")?)
+}
+
 /// Whether somebody has a mix. They are in the database, which has to run for that.
 fn mixed(ctx: &Ctx, reporter: &Reporter) -> Result<bool> {
     if !has_a_past(ctx) {
@@ -51,7 +66,7 @@ fn mixed(ctx: &Ctx, reporter: &Reporter) -> Result<bool> {
 }
 
 /// Mix comes first, as its folder holds one that goes to the other.
-const PARTS: [Part; 3] = [
+const PARTS: [Part; 4] = [
     Part {
         plugin: MIX,
         name: "Mix",
@@ -74,6 +89,8 @@ const PARTS: [Part; 3] = [
     },
     // It asks Mint for its settings, and the apps for what they remember, when it first runs.
     Part { plugin: DJ, name: "The DJ", maybe: has_a_past, used: |ctx, _| Ok(has_a_past(ctx)), folders: &[] },
+    // It gets what was set up for it from Mint when it first runs.
+    Part { plugin: SPOTIFY, name: "Bringing music over from Spotify", maybe: has_a_past, used: imported, folders: &[] },
 ];
 
 /// What is done, by plugin.
@@ -254,7 +271,7 @@ mod tests {
 
     /// A folder that passes for this project's source, with plugins that run or not.
     fn offer(at: &Path, version: &str, program: &[u8]) {
-        let dirs = [(KARAOKE, "Karaoke"), (MIX, "Mix"), (DJ, "DJ")].map(|(id, name)| {
+        let dirs = [(KARAOKE, "Karaoke"), (MIX, "Mix"), (DJ, "DJ"), (SPOTIFY, "Spotify")].map(|(id, name)| {
             let dir = at.join(id);
             std::fs::create_dir_all(dir.join("bin")).unwrap();
             let json = json!({"id": id, "name": name, "version": version, "protocol": 2, "maker": "Mint", "description": "Sing along.",
@@ -351,7 +368,7 @@ mod tests {
         let mint = running("moved-dj");
         let home = &mint.0.home;
         std::fs::create_dir_all(home.postgres_data()).unwrap();
-        write(home, &Moved([KARAOKE, MIX].map(|id| (id.to_owned(), Done::default())).into())).unwrap();
+        write(home, &Moved([KARAOKE, MIX, SPOTIFY].map(|id| (id.to_owned(), Done::default())).into())).unwrap();
         assert!(!due(&mint.0), "its first release");
         paths::switch_symlink(&home.previous(), Path::new("releases/one")).unwrap();
         assert!(due(&mint.0));
@@ -369,7 +386,7 @@ mod tests {
     fn a_server_with_mixes_keeps_them_also_without_a_model() {
         let server = crate::backup::tests::Server::start("moved-mixes");
         let (ctx, home) = (&server.0, &server.0.home);
-        ctx.psql("mint", "CREATE TABLE music_mixes(id int)").unwrap();
+        ctx.psql("mint", "CREATE TABLE music_mixes(id int); CREATE TABLE spotify_settings(id text); CREATE TABLE spotify_imports(provider text, status text)").unwrap();
         for (file, text) in [("cache/mix/parts/two.ogg", "two"), ("cache/mix/three.m4a", "three")] {
             std::fs::create_dir_all(home.join(file).parent().unwrap()).unwrap();
             std::fs::write(home.join(file), text).unwrap();
@@ -379,13 +396,16 @@ mod tests {
         release(home, "new");
         assert!(due(ctx) && !mixed(ctx, &Reporter::Quiet).unwrap(), "nobody has one");
         ctx.psql("mint", "INSERT INTO music_mixes VALUES (1)").unwrap();
+        ctx.psql("mint", "INSERT INTO spotify_imports VALUES ('list', 'done'), ('spotify', 'cancelled')").unwrap();
+        assert!(!imported(ctx, &Reporter::Quiet).unwrap(), "nobody brought anything over from there");
+        ctx.psql("mint", "INSERT INTO spotify_imports VALUES ('spotify', 'done')").unwrap();
         ctx.stop(Svc::Postgres, &Reporter::Quiet).unwrap();
 
         OFFICIAL_ONE.set(None);
         assert!(bring(ctx, &Reporter::Quiet).is_err() && !home.moved().exists(), "the release before goes on");
         offer(&home.join("maker"), "1.0.0", &good("1.0.0"));
         let said = during(|reporter| bring(ctx, reporter).unwrap());
-        assert!(said.contains("goes on as the plugin dj") && said.contains("goes on as the plugin mix") && said.contains("goes on as the plugin karaoke"), "{said}");
+        assert!(said.contains("goes on as the plugin dj") && said.contains("goes on as the plugin spotify") && said.contains("goes on as the plugin mix") && said.contains("goes on as the plugin karaoke"), "{said}");
         for (file, text) in [("cache/plugins/mix/mixes/three.m4a", "three"), ("cache/plugins/karaoke/parts/two.ogg", "two"),
             // The release before still finds them.
             ("cache/mix/three.m4a", "three"), ("cache/mix/parts/two.ogg", "two")] {

@@ -111,6 +111,7 @@ The program still runs with the rights of Mint's user, as the install question s
 | `knows:names` | "Sees members’ names." |
 | `may:notices` | "Can send members messages in the app." |
 | `may:playlists` | "Can offer members a playlist to save." |
+| `may:spotify` | "Takes over the Spotify app that was set up in Mint, with its keys." Only for the plugin that Spotify import moved to |
 | `schedule` | "Does some work by itself at set times." |
 | `service:<id>` | "Runs another program: Painter." |
 | any feature | "Keeps its own data on this server." |
@@ -318,7 +319,7 @@ Pages for administrators are sent only to them. A feature the member turned off 
 CREATE TABLE plugin_features (
   plugin_id uuid PRIMARY KEY REFERENCES plugins(id) ON DELETE CASCADE,
   settings jsonb NOT NULL DEFAULT '{}',
-  secrets jsonb NOT NULL DEFAULT '{}',      -- each through spotify_admin::encrypt_secret
+  secrets jsonb NOT NULL DEFAULT '{}',      -- each through secrets::encrypt_secret
   ticks jsonb NOT NULL DEFAULT '{}',        -- {"night": {"last": ms, "trouble": null}}
   epoch text, after bigint NOT NULL DEFAULT 0,
   maker text                                -- the key of its source, see 4.4

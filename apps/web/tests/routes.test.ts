@@ -86,7 +86,7 @@ test("Settings and Management section resolvers normalize query values", () => {
   assert.equal(resolveManageTab("workers"), "workers");
   assert.equal(resolveManageTab("analysis"), "analysis");
   assert.equal(resolveManageTab("matching"), "matching");
-  assert.equal(resolveManageTab("spotify"), "spotify");
+  assert.equal(resolveManageTab("spotify"), "plugins");
   assert.equal(resolveManageTab("unknown"), "requests");
 });
 

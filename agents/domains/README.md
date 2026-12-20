@@ -9,9 +9,9 @@ Each domain is a bounded context an agent session can hold at once. Cards list o
 | [`desktop`](desktop.md) | The Electron program around the web build of the Expo listener: window, tray, media buttons, kept files, Discord, signed updates and the installer | 25 | — |
 | [`mobile`](mobile.md) | iOS and Android listening, mobile navigation, authenticated playback and offline storage | 256 | `api-contracts` `collections` `devices` `library` `mix` `playback` `providers` `realtime` `web-shell` `wrapped` |
 | [`api-contracts`](api-contracts.md) | Rust API routes, authorization, and browser request and response contracts | 210 | `collections` `mix` `playback` `providers` `wrapped` |
-| [`platform`](platform.md) | Mint server composition, fresh database bootstrap, and application statistics | 81 | — |
+| [`platform`](platform.md) | Mint server composition, fresh database bootstrap, and application statistics | 82 | — |
 | [`playback`](playback.md) | Browser transport, queues, audio delivery, DSP, DJ timing, and lyrics | 65 | `acquisition` `analysis` `api-contracts` `collections` `devices` `library` `mix` `providers` `realtime` `web-shell` |
-| [`library`](library.md) | Read-only media indexing, library browsing, and artwork | 88 | `api-contracts` `collections` `platform` `playback` `providers` `realtime` `web-shell` `wrapped` |
+| [`library`](library.md) | Read-only media indexing, library browsing, and artwork | 87 | `api-contracts` `collections` `platform` `playback` `providers` `realtime` `web-shell` `wrapped` |
 | [`collections`](collections.md) | Likes, playlists, shared collections, and discovery shelves | 44 | `acquisition` `analysis` `api-contracts` `library` `mix` `playback` `providers` `realtime` `web-shell` |
 | [`providers`](providers.md) | Spotify imports, external metadata, and chart browse | 45 | `api-contracts` `collections` `library` `playback` `realtime` `web-shell` |
 | [`acquisition`](acquisition.md) | Explicit member requests, matching, and Rust acquisition jobs | 10 | `api-contracts` `collections` `playback` `realtime` `web-shell` |
@@ -21,7 +21,7 @@ Each domain is a bounded context an agent session can hold at once. Cards list o
 | [`realtime`](realtime.md) | WebSocket gateway, Redis events, and browser subscriptions | 14 | `acquisition` |
 | [`web-shell`](web-shell.md) | Static React shell, routes, account screens, and shared UI | 164 | `acquisition` `analysis` `api-contracts` `collections` `devices` `library` `mcp` `mix` `playback` `providers` `realtime` `workers` `wrapped` |
 | [`deploy`](deploy.md) | Launcher, Linux installer, standalone releases, and CI | 45 | — |
-| [`local-plugins`](local-plugins.md) | The contract Mint shares with its plugins, on the web and as programs on the server | 30 | — |
+| [`local-plugins`](local-plugins.md) | The contract Mint shares with its plugins, on the web and as programs on the server | 32 | — |
 | [`catalog`](catalog.md) | Catalog storage, search, MusicBrainz ingestion, and music search through plugins | 36 | — |
 | [`agent-tooling`](agent-tooling.md) | Ownership map, repository skills, bounded context, and task coordination | 57 | — |
 | [`handbook`](handbook.md) | Public setup, product and design guidance, and operator documentation | 81 | — |

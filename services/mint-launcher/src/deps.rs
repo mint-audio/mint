@@ -232,8 +232,8 @@ impl Dep {
             Dep::Postgres => "PostgreSQL ≥15",
             Dep::Redis => "Redis ≥6",
             Dep::Ffmpeg => "ffmpeg + ffprobe",
-            Dep::SpotifyUpload => "Spotify upload media tools",
-            Dep::SpotifyUploadHttps => "Spotify upload HTTPS",
+            Dep::SpotifyUpload => "Import upload media tools",
+            Dep::SpotifyUploadHttps => "Import upload HTTPS",
             Dep::Caddy => "Caddy",
             Dep::Cloudflared => "cloudflared ≥2025.4",
             Dep::AndroidJava => "Android app: Java ≥17",
@@ -386,7 +386,7 @@ pub fn check(tools: &Toolset, settings: &Settings) -> Vec<DepStatus> {
             ok,
             version: "fd input and pipe output available".into(),
             location: String::new(),
-            note: "Spotify uploads need fd input in both tools and pipe output in ffmpeg; upgrade or set tools.ffmpeg and tools.ffprobe".into(),
+            note: "Uploads for songs an import misses need fd input in both tools and pipe output in ffmpeg; upgrade or set tools.ffmpeg and tools.ffprobe".into(),
         });
         statuses.push(DepStatus {
             dep: Dep::SpotifyUploadHttps,
@@ -394,7 +394,7 @@ pub fn check(tools: &Toolset, settings: &Settings) -> Vec<DepStatus> {
             ok: settings.public_origin().starts_with("https://"),
             version: "HTTPS origin configured (verify reachability)".into(),
             location: settings.public_origin(),
-            note: "LAN HTTP does not support Spotify uploads; configure server.domain or a Cloudflare Tunnel, then restart Mint".into(),
+            note: "LAN HTTP does not support uploads for songs an import misses; configure server.domain or a Cloudflare Tunnel, then restart Mint".into(),
         });
     }
     if settings.updates.android_app {

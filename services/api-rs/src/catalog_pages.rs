@@ -297,19 +297,6 @@ pub(super) async fn query_chart(origin: &url::Url, slug: &str) -> Result<ArtistS
     parse_songs(&bytes, slug)
 }
 
-/// A public playlist's name, its songs in order and whether that is all of them.
-pub(super) async fn query_playlist(
-    origin: &url::Url,
-    id: &str,
-) -> Result<(String, Vec<YtItem>, bool), ()> {
-    if !valid_playlist_browse_id(&format!("VL{id}")) {
-        return Err(());
-    }
-    let bytes = get_json(origin, &format!("/v1/ytmusic/playlists/{id}"), MAX_SONGS_BODY).await?;
-    let list = parse_songs(&bytes, id)?;
-    Ok((list.artist.name, list.artist.items, list.complete))
-}
-
 fn parse_songs(bytes: &[u8], id: &str) -> Result<ArtistSongs, ()> {
     let body: YtArtistSongsBody = serde_json::from_slice(bytes).map_err(|_| ())?;
     if body.source != "ytmusic"

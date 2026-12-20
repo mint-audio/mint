@@ -35,7 +35,8 @@ export const spotifyImportClient = {
   overview: (signal?: AbortSignal): Promise<SpotifyImportOverview> => call("", spotifyImportOverviewSchema, { signal }),
   detail: (importId: string, failedLimit?: number, signal?: AbortSignal): Promise<SpotifyImportDetail> =>
     call(`/${id(importId)}${failedLimit ? `?failedLimit=${Math.trunc(failedLimit)}` : ""}`, spotifyImportDetailSchema, { signal }),
-  start: () => call("/start", spotifyImportStartSchema, send("POST")),
+  /** Signing in to a service, through its plugin. */
+  start: (service: string) => call("/start", spotifyImportStartSchema, send("POST", { service })),
   /** Starts importing a playlist link, song lists or old plays at once, with no account involved. */
   bring: (what: { link: string } | FileImport) => call("/list", spotifyImportDetailSchema, send("POST", what)),
   select: (importId: string, sourceIds: string[], selected: boolean) =>

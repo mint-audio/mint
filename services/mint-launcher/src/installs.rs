@@ -1125,6 +1125,22 @@ pub mod tests {
     }
 
     #[test]
+    fn a_plugin_that_brings_music_over_says_which_links_and_accounts() {
+        let mint = running("brings");
+        let (ctx, home) = (&mint.0, &mint.0.home);
+        let maker = Maker::new(&mint, "ada");
+        let brings = serde_json::json!({"does": ["import", "feature"], "runs_for": ["plugins", "imports"], "feature": {"contract": 1},
+            "import": {"hosts": ["open.example.com"], "account": {"host": "accounts.example.com"}}});
+        let list = maker.offer_with("1.0", 2, brings, &good("1.0")).unwrap();
+        assert_eq!(list.plugins[0].versions[0].asks, ["data", "links:open.example.com", "signs-in:accounts.example.com"]);
+        add(home, &maker.folder().display().to_string()).unwrap();
+        let lines = find(&sources::ask_now(home).unwrap(), "demo", None, None).unwrap().lines(home);
+        assert!(lines.iter().any(|line| line.contains("sign in at accounts.example.com")), "{lines:?}");
+        get(ctx, &QUIET).unwrap();
+        assert_eq!(version(home, "demo").as_deref(), Some("1.0"), "what is installed is what was said");
+    }
+
+    #[test]
     fn a_feature_asks_before_it_gets_more_and_leaves_its_data() {
         let mint = running("wants");
         let (ctx, home) = (&mint.0, &mint.0.home);

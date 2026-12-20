@@ -18,7 +18,6 @@ pub fn tools() -> Vec<Tool> {
         read("library_growth_get", "Library growth settings", "Automatic library growth configuration and state.", object(vec![]), "/api/admin/library-growth", &[]).admin(),
         read("djx_admin_get", "DJX admin settings", "DJX voice, persona and model settings.", object(vec![]), "/api/admin/djx", &[]).admin(),
         read("djx_voices", "DJX voices", "Available DJX voices.", object(vec![]), "/api/admin/djx/voices", &[]).admin(),
-        read("import_credentials_status", "Import provider setup", "Whether the credentials for one-time imports are configured (secrets are never returned).", object(vec![("provider", choice(&["spotify"]), true)]), "/api/admin/{provider}", &[]).admin(),
         read("analysis_settings", "Audio analysis settings", "Audio analysis scheduling and progress.", object(vec![]), "/api/player/analysis", &[]).admin(),
     ]
 }

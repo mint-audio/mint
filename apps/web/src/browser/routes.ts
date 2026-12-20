@@ -12,7 +12,7 @@ export function browserSettingsSection(search: URLSearchParams) {
   return resolveBrowserSettingsSection(section);
 }
 
-export type AdminKind = "admin-plans" | "admin-accounts" | "admin-analysis" | "admin-jobs" | "admin-workers" | "admin-spotify" | "admin-reports" | "admin-stations" | "admin-health" | "admin-youtube" | "admin-wrapped" | "admin-help" | "admin-plugins" | "admin-sources";
+export type AdminKind = "admin-plans" | "admin-accounts" | "admin-analysis" | "admin-jobs" | "admin-workers" | "admin-reports" | "admin-stations" | "admin-health" | "admin-wrapped" | "admin-help" | "admin-plugins" | "admin-sources";
 export type BrowserRoute =
   | { kind: "home" | "search" | "now-playing" | "settings" | "public-home" | "plans" | "plans-done" | "plan" | "login" | "request-access" | "wrapped" | "support" }
   | { kind: AdminKind }
@@ -111,8 +111,8 @@ export function browserRoute(pathname: string, search: URLSearchParams, isAdmin 
       if (search.get("tab")?.toLowerCase() === "dj") return { kind: "admin-plugin", id: "dj" };
       if (search.get("tab")?.toLowerCase() === "jobs") return { kind: "admin-jobs" };
       if (search.get("tab")?.toLowerCase() === "workers") return { kind: "admin-workers" };
-      if (search.get("tab")?.toLowerCase() === "spotify") return { kind: "admin-spotify" };
-      if (search.get("tab")?.toLowerCase() === "youtube") return { kind: "admin-youtube" };
+      // Where imports were set up while they were a part of Mint.
+      if (["spotify", "youtube"].includes(search.get("tab")?.toLowerCase() ?? "")) return { kind: "admin-plugins" };
       return !search.has("tab") || search.get("tab")?.toLowerCase() === "requests"
         ? { kind: "admin-accounts" } : { kind: "unavailable", title: "Admin portal" };
   }

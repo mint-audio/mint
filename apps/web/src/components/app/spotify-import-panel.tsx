@@ -2,9 +2,10 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Disc3, FileUp, Heart, ListMusic, Loader2, Music2, Search, ShieldCheck } from "lucide-react";
-import { pastedImport, readMusicFiles, type FileImport, type SpotifyImportDetail, type SpotifyImportProvider, type SpotifyImportSummary } from "@mint/client";
+import { bringText, pastedImport, readMusicFiles, type FileImport, type ImportService, type SpotifyImportDetail, type SpotifyImportSummary } from "@mint/client";
 import { Badge, Button } from "@/components/ui/primitives";
 import { AddSongs } from "@/browser/playlist-detail";
+import { ImportPluginHint } from "@/browser/plugin-hint";
 import { Dialog } from "@/components/ui/interactive";
 import { spotifyImportClient as api } from "@/lib/spotify-import-client";
 import {
@@ -16,16 +17,18 @@ const focus = "focus-visible:outline-none focus-visible:ring-2 focus-visible:rin
 const message = (reason: unknown, fallback: string) => reason instanceof Error ? reason.message : fallback;
 type Source = SpotifyImportDetail["sources"][number];
 type Run = (action: () => Promise<unknown>) => Promise<void>;
-type SignIn = "spotify";
 /** `lists`: links, pasted songs and files, which need no sign-in. */
-export type ImportProviders = Record<SignIn, boolean> & { lists?: boolean };
-const PROVIDERS: SignIn[] = ["spotify"];
+export type ImportChoices = { services: ImportService[]; lists: boolean };
 
-const HERO: Record<SignIn | "none" | "lists", { title: string; text: string; privacy?: string }> = {
-  lists: { title: "Bring your music", text: "Paste a link to a public playlist, paste a list of songs, or add files another app exported. Spotify’s history files bring your old plays too. Mint finds each song for you." },
-  spotify: { title: "Import from Spotify", text: "Bring over your liked songs, playlists and saved albums. Mint finds and downloads each song for you.", privacy: "You sign in with Spotify every time. Mint never stays connected or keeps your Spotify login." },
-  none: { title: "Import your music", text: "Bring your liked songs and playlists over from another service. Mint finds and downloads each song for you." },
-};
+const FINDS = "Mint finds and downloads each song for you.";
+/** What the page is about, from what this server can do. */
+function heroOf({ services, lists }: ImportChoices): { title: string; text: string; privacy?: string } {
+  const [first] = services.filter((service) => service.account);
+  if (lists) return { title: "Bring your music", text: `${bringText(services).text} ${FINDS}` };
+  if (first) return { title: `Import from ${first.name}`, text: `Bring over your liked songs, playlists and saved albums. ${FINDS}`,
+    privacy: `You sign in with ${first.name} every time. Mint never stays connected or keeps your ${first.name} login.` };
+  return { title: "Import your music", text: `Bring your liked songs and playlists over from another service. ${FINDS}` };
+}
 
 function usePolling(active: boolean, reload: () => void) {
   useEffect(() => {
@@ -37,12 +40,11 @@ function usePolling(active: boolean, reload: () => void) {
 }
 
 /** One-time import from another service: sign in, choose what to bring over in a modal, then follow progress and fix anything that could not be imported. */
-export function SpotifyImportPanel({ providers, initialImportId, initialError }: { providers: ImportProviders; initialImportId: string | null; initialError: string | null }) {
+export function SpotifyImportPanel({ choices, initialImportId, initialError }: { choices: ImportChoices; initialImportId: string | null; initialError: string | null }) {
   const [openId, setOpenId] = useState(initialImportId);
   const [error, setError] = useState(initialError);
   const [busy, setBusy] = useState(false);
-  const available = PROVIDERS.filter((provider) => providers[provider]);
-  const hero = HERO[providers.lists ? "lists" : available[0] ?? "none"];
+  const hero = heroOf(choices);
   const run: Run = useCallback(async (action) => {
     setBusy(true); setError(null);
     try { await action(); } catch (reason) { setError(message(reason, "That didn't work. Try again.")); }
@@ -65,24 +67,25 @@ export function SpotifyImportPanel({ providers, initialImportId, initialError }:
       {error && <p role="alert" className="rounded-xl bg-danger/10 px-4 py-3 text-sm text-danger">{error}</p>}
       {openId
         ? <ImportDetail id={openId} onBack={() => setOpenId(null)} run={run} busy={busy} />
-        : <ImportOverview available={available} lists={!!providers.lists} onOpen={setOpenId} run={run} busy={busy} />}
+        : <ImportOverview {...choices} onOpen={setOpenId} run={run} busy={busy} />}
     </div>
   );
 }
 
 /** Links, pasted songs and files: everything goes in one box and starts right away. */
-function BringMusic({ onOpen, run, busy }: { onOpen: (id: string) => void; run: Run; busy: boolean }) {
+function BringMusic({ services, onOpen, run, busy }: { services: ImportService[]; onOpen: (id: string) => void; run: Run; busy: boolean }) {
   const [text, setText] = useState("");
   const files = useRef<HTMLInputElement>(null);
+  const { label, placeholder } = bringText(services);
   const bring = (what: { link: string } | FileImport) => {
     if ("playlists" in what && !what.playlists.length && !what.history) throw new Error("No songs were found. Put one on each line, like Artist - Title.");
     return api.bring(what).then((started) => onOpen(started.id));
   };
   return <form className="space-y-3" onSubmit={(event) => { event.preventDefault(); void run(async () => bring(pastedImport(text))); }}>
     <label className="block">
-      <span className="text-sm font-semibold">Playlist link or songs</span>
+      <span className="text-sm font-semibold">{label}</span>
       <textarea value={text} onChange={(event) => setText(event.target.value)} rows={5} autoComplete="off" spellCheck={false}
-        placeholder={"https://open.spotify.com/playlist/…\n\nor one song on each line:\nArtist - Title"}
+        placeholder={placeholder}
         className={`mt-2 block w-full rounded-2xl bg-elevated px-4 py-3 text-base ring-1 ring-line/60 placeholder:text-faint ${focus}`} />
     </label>
     <div className="flex flex-wrap gap-3">
@@ -98,7 +101,8 @@ function BringMusic({ onOpen, run, busy }: { onOpen: (id: string) => void; run: 
   </form>;
 }
 
-function ImportOverview({ available, lists, onOpen, run, busy }: { available: SignIn[]; lists: boolean; onOpen: (id: string) => void; run: Run; busy: boolean }) {
+function ImportOverview({ services, lists, onOpen, run, busy }: ImportChoices & { onOpen: (id: string) => void; run: Run; busy: boolean }) {
+  const available = services.filter((service) => service.account);
   const [past, setPast] = useState<SpotifyImportSummary[] | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const reload = useCallback(() => {
@@ -109,20 +113,21 @@ function ImportOverview({ available, lists, onOpen, run, busy }: { available: Si
 
   return (
     <div className="space-y-5">
-      {lists && <BringMusic onOpen={onOpen} run={run} busy={busy} />}
+      {lists && <BringMusic services={services} onOpen={onOpen} run={run} busy={busy} />}
       {available.length ? (
         <div className="flex flex-wrap items-center gap-3">
           {lists && <p className="w-full text-sm text-muted">Or bring your whole library at once:</p>}
-          {available.map((provider) => (
-            <Button key={provider} variant={provider === available[0] && !lists ? "primary" : "secondary"} disabled={busy} loading={busy}
-              onClick={() => void run(async () => { const { url } = await api.start(); window.location.assign(url); })}>
-              {available.length === 1 ? `Sign in with ${providerName(provider)} to import` : `Import from ${providerName(provider)}`}
+          {available.map((service) => (
+            <Button key={service.id} variant={service === available[0] && !lists ? "primary" : "secondary"} disabled={busy} loading={busy}
+              onClick={() => void run(async () => { const { url } = await api.start(service.id); window.location.assign(url); })}>
+              {available.length === 1 ? `Sign in with ${service.name} to import` : `Import from ${service.name}`}
             </Button>
           ))}
         </div>
       ) : !lists && (
         <p className="max-w-prose rounded-xl bg-elevated px-4 py-3 text-sm text-muted">Signing in to another service isn’t set up here yet. Ask your administrator.</p>
       )}
+      {!services.length && <ImportPluginHint />}
       <section aria-labelledby="spotify-past" className="rounded-2xl border border-line/50 bg-bg/50 p-5">
         <h4 id="spotify-past" className="font-semibold">Past imports</h4>
         {loadError ? <p role="alert" className="mt-2 text-sm text-danger">{loadError}</p>
@@ -132,7 +137,7 @@ function ImportOverview({ available, lists, onOpen, run, busy }: { available: Si
                 {past.map((item) => (
                   <li key={item.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
                     <div className="min-w-0">
-                      <p className="font-semibold">{new Date(item.createdAt).toLocaleDateString()} · {providerName(item.provider)}</p>
+                      <p className="font-semibold">{new Date(item.createdAt).toLocaleDateString()} · {providerName(item)}</p>
                       <p aria-live="polite" className="text-sm text-muted">{importHeadline(item)}</p>
                     </div>
                     <Button variant="secondary" onClick={() => onOpen(item.id)}>View</Button>
@@ -166,7 +171,7 @@ function ImportDetail({ id, onBack, run, busy }: { id: string; onBack: () => voi
   return (
     <div className="space-y-5">
       <Button variant="quiet" onClick={onBack}>All imports</Button>
-      {scanning && <ScanningDialog provider={data.provider} onClose={onBack} />}
+      {scanning && <ScanningDialog name={providerName(data)} onClose={onBack} />}
       {!scanning && <section aria-labelledby="spotify-import-progress" className="space-y-3 rounded-2xl border border-line/50 bg-bg/50 p-5">
         <div className="flex flex-wrap items-center gap-2">
           <h4 id="spotify-import-progress" className="font-semibold">{data.status === "ready" ? "Choose what to import" : "Import progress"}</h4>
@@ -183,7 +188,7 @@ function ImportDetail({ id, onBack, run, busy }: { id: string; onBack: () => voi
         {(data.status === "running" || data.status === "done") && <ProgressBar data={data} />}
       </section>}
       {data.status === "ready" && <PickerDialog open={choosing} onClose={() => setChoosing(false)} data={data} setData={setData} id={id} run={run} busy={busy} onCancel={onBack} />}
-      <SpotifyImportSourceStatuses provider={data.provider} status={data.status} sources={data.sources} />
+      <SpotifyImportSourceStatuses provider={data.provider} service={data.service} status={data.status} sources={data.sources} />
       {data.failed.length > 0 && (
         <section aria-labelledby="spotify-import-failed" className="space-y-3 rounded-2xl border border-line/50 bg-bg/50 p-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
@@ -217,9 +222,8 @@ const plural = (n: number, word: string) => `${n.toLocaleString()} ${word}${n ==
 
 type StepId = "liked" | "playlists" | "albums" | "review";
 const STEP_TITLE: Record<StepId, string> = { liked: "Liked Songs", playlists: "Playlists", albums: "Saved albums", review: "Review" };
-const likedHint = (provider: SpotifyImportProvider) => provider === "spotify" ? "Your hearted songs on Spotify, saved as likes in Mint." : "Music you liked there, saved as likes in Mint.";
 
-function ScanningDialog({ provider, onClose }: { provider: SpotifyImportProvider; onClose: () => void }) {
+function ScanningDialog({ name, onClose }: { name: string; onClose: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const element = dialog.current;
@@ -230,7 +234,7 @@ function ScanningDialog({ provider, onClose }: { provider: SpotifyImportProvider
       className="fixed inset-0 m-auto w-[min(calc(100%-1.5rem),30rem)] flex-col items-center gap-4 rounded-3xl border border-line bg-elevated p-8 text-center text-fg shadow-floating backdrop:bg-background/75 open:flex">
       <Loader2 className="size-9 animate-spin text-action" aria-hidden />
       <div role="status" aria-live="polite">
-        <h2 id="spotify-scan-title" className="text-2xl font-extrabold tracking-tight">Reading your {providerName(provider)} library</h2>
+        <h2 id="spotify-scan-title" className="text-2xl font-extrabold tracking-tight">Reading your {name} library</h2>
         <p className="mt-1 text-sm text-muted">Hang tight. Next you’ll choose what to bring into Mint.</p>
       </div>
       <Button variant="quiet" onClick={onClose}>Close</Button>
@@ -272,9 +276,9 @@ function PickerDialog({ open, onClose, data, setData, id, run, busy, onCancel }:
   const needle = query.trim().toLowerCase();
   const filter = (list: Source[]) => list.filter((source) => !needle || source.title.toLowerCase().includes(needle) || (source.owner ?? "").toLowerCase().includes(needle));
   const heading = last ? "Ready to import" : STEP_TITLE[step];
-  const sub = step === "liked" ? likedHint(data.provider)
+  const sub = step === "liked" ? `Music you liked on ${providerName(data)}, saved as likes in Mint.`
     : step === "playlists" ? "Each playlist becomes a playlist in Mint."
-      : step === "albums" ? "Albums you’ve saved on Spotify, added to your library."
+      : step === "albums" ? `Albums you’ve saved on ${providerName(data)}, added to your library.`
         : "Here’s what Mint will bring over. You can go back to change anything.";
 
   const list = step === "playlists" ? playlists : step === "albums" ? albums : [];
@@ -288,7 +292,7 @@ function PickerDialog({ open, onClose, data, setData, id, run, busy, onCancel }:
       <header className="shrink-0 border-b border-line/60 px-5 pb-4 pt-5 sm:px-7">
         <div className="flex items-start justify-between gap-4">
           <div className="min-w-0">
-            <p className="text-xs font-semibold text-faint">Import from {providerName(data.provider)} · Step {steps.indexOf(step) + 1} of {steps.length}</p>
+            <p className="text-xs font-semibold text-faint">Import from {providerName(data)} · Step {steps.indexOf(step) + 1} of {steps.length}</p>
             <h2 id="spotify-picker-title" className="mt-1 text-2xl font-extrabold tracking-tight">{heading}</h2>
             <p className="mt-1 text-sm text-muted">{sub}</p>
           </div>
@@ -366,8 +370,8 @@ function Row({ source, busy, onToggle, feature }: { source: Source; busy: boolea
   </label>;
 }
 
-export function SpotifyImportSourceStatuses({ provider, status, sources }: Pick<SpotifyImportDetail, "provider" | "status" | "sources">) {
-  const name = providerName(provider);
+export function SpotifyImportSourceStatuses({ provider, service, status, sources }: Pick<SpotifyImportDetail, "provider" | "status" | "sources"> & { service?: string | null }) {
+  const name = providerName({ provider, service });
   const affected = status === "ready" ? [] : sources.filter((source) => source.error || !["ready", "fetched"].includes(source.state));
   const hasFailure = affected.some((source) => source.error || ["failed", "unavailable", "rate_limited"].includes(source.state));
   const statusText = {

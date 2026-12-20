@@ -11,7 +11,7 @@ use tokio::{
     time::sleep,
 };
 
-struct Redis(Child);
+pub(crate) struct Redis(Child);
 
 impl Drop for Redis {
     fn drop(&mut self) {
@@ -20,7 +20,7 @@ impl Drop for Redis {
     }
 }
 
-async fn isolated_redis(directory: &FsPath) -> Result<(Redis, redis::Client)> {
+pub(crate) async fn isolated_redis(directory: &FsPath) -> Result<(Redis, redis::Client)> {
     let executable = std::env::var_os("MINT_TEST_REDIS_BIN")
         .map(PathBuf::from)
         .unwrap_or_else(|| PathBuf::from("redis-server"));
@@ -178,10 +178,6 @@ async fn spotify_import_http_enforces_ownership_and_starts_pkce() -> Result<()> 
         sqlx::query("INSERT INTO sessions(id,user_id,expires_at,user_agent) VALUES($1,$2,now()+interval '1 hour','browser fixture')")
             .bind(hash(token)).bind(id).execute(&pool).await?;
     }
-    let key = spotify_admin::encryption_key().unwrap();
-    let secret = spotify_admin::encrypt_secret(&key, "example-client-secret").unwrap();
-    sqlx::query("INSERT INTO spotify_settings(id,client_id,client_secret_enc) VALUES('global','example-client-id',$1)")
-        .bind(secret).execute(&pool).await?;
     let cookie = "mint_session=import-owner";
     assert_eq!(
         request(port, "GET", "/api/spotify-import", &[], "")
@@ -214,17 +210,7 @@ async fn spotify_import_http_enforces_ownership_and_starts_pkce() -> Result<()> 
         "",
     )
     .await?;
-    assert_eq!(overview["configured"], true);
-    assert_eq!(overview["offer"], true);
-    let (_, second, _) = request(
-        port,
-        "GET",
-        "/api/spotify-import",
-        &[("Cookie", cookie)],
-        "",
-    )
-    .await?;
-    assert_eq!(second["offer"], false);
+    assert_eq!((&overview["configured"], &overview["lists"], &overview["services"]), (&json!(false), &json!(true), &json!([])));
     assert_eq!(
         request(
             port,
@@ -237,27 +223,11 @@ async fn spotify_import_http_enforces_ownership_and_starts_pkce() -> Result<()> 
         .0,
         403
     );
-    let (status, started, _) = post(port, cookie, "/api/spotify-import/start", &json!({})).await?;
-    assert_eq!(status, 200);
-    let import = started["importId"].as_str().unwrap();
-    let url = url::Url::parse(started["url"].as_str().unwrap())?;
-    assert_eq!(
-        url.origin().ascii_serialization(),
-        "https://accounts.spotify.com"
-    );
-    let params: std::collections::HashMap<_, _> = url.query_pairs().into_owned().collect();
-    assert_eq!(params["code_challenge_method"], "S256");
-    let row = sqlx::query("SELECT verifier_enc,user_id FROM spotify_import_oauth WHERE hash=$1")
-        .bind(hash(&params["state"]))
-        .fetch_one(&pool)
-        .await?;
-    assert_eq!(row.get::<Uuid, _>("user_id"), owner);
-    let verifier =
-        spotify_admin::decrypt_secret(&key, &row.get::<String, _>("verifier_enc")).unwrap();
-    assert_eq!(
-        params["code_challenge"],
-        URL_SAFE_NO_PAD.encode(Sha256::digest(verifier.as_bytes()))
-    );
+    // Nothing here signs anybody in: that takes a plugin (`plugins/feature/imports_tests.rs`).
+    assert_eq!(post(port, cookie, "/api/spotify-import/start", &json!({})).await?.0, 503);
+    let import: Uuid = sqlx::query_scalar("INSERT INTO spotify_imports(user_id,status,provider) VALUES($1,'authorizing','spotify') RETURNING id").bind(owner).fetch_one(&pool).await?;
+    let import = import.to_string();
+    let import = import.as_str();
     assert_eq!(
         request(
             port,
@@ -465,95 +435,6 @@ async fn song_lists_import_without_an_account_and_missed_songs_are_found_by_hand
     Ok(())
 }
 
-#[tokio::test]
-async fn spotify_import_callback_consumes_state_and_encrypts_token() -> Result<()> {
-    let _env_lock = ENCRYPTION_KEY_LOCK.lock().await;
-    let _restore_key = RestoreEncryptionKey(std::env::var_os("ENCRYPTION_KEY"));
-    std::env::set_var(
-        "ENCRYPTION_KEY",
-        "QkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkI=",
-    );
-    let (scratch, _postgres, pool) = isolated_database().await?;
-    sqlx::query(
-        "ALTER TABLE spotify_imports ADD COLUMN IF NOT EXISTS reader_claimed_until timestamptz",
-    )
-    .execute(&pool)
-    .await?;
-    let app_state = state(pool.clone(), &scratch.0);
-    let user = uuid(912);
-    sqlx::query("INSERT INTO users(id,email,name,password_hash,status,role) VALUES($1,'callback@example.test','Fixture','unused','active','user')")
-        .bind(user).execute(&pool).await?;
-    let key = spotify_admin::encryption_key().unwrap();
-    sqlx::query("INSERT INTO spotify_settings(id,client_id,client_secret_enc) VALUES('global','test-client',$1)")
-        .bind(spotify_admin::encrypt_secret(&key, "test-secret").unwrap()).execute(&pool).await?;
-    let id: Uuid = sqlx::query_scalar(
-        "INSERT INTO spotify_imports(user_id,status) VALUES($1,'authorizing') RETURNING id",
-    )
-    .bind(user)
-    .fetch_one(&pool)
-    .await?;
-    sqlx::query("INSERT INTO spotify_import_oauth(hash,user_id,import_id,verifier_enc,expires_at) VALUES($1,$2,$3,$4,now()+interval '10 minutes')")
-        .bind(hash("test-state")).bind(user).bind(id)
-        .bind(spotify_admin::encrypt_secret(&key, "test-verifier").unwrap()).execute(&pool).await?;
-    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await?;
-    let endpoint = format!("http://{}/token", listener.local_addr()?);
-    let app = Router::new().route("/token", axum::routing::post(|| async {
-        Json(json!({"access_token":"fake-access-token","expires_in":3600,"scope":"user-library-read playlist-read-private playlist-read-collaborative"}))
-    }));
-    let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
-    assert_eq!(
-        crate::spotify_import::complete_at(&app_state, "test-state", "test-code", Some(&endpoint)).await,
-        Some((id, true))
-    );
-    assert_eq!(
-        crate::spotify_import::complete_at(&app_state, "test-state", "test-code", Some(&endpoint)).await,
-        None
-    );
-    let denied: Uuid = sqlx::query_scalar(
-        "INSERT INTO spotify_imports(user_id,status) VALUES($1,'authorizing') RETURNING id",
-    )
-    .bind(user)
-    .fetch_one(&pool)
-    .await?;
-    sqlx::query("INSERT INTO spotify_import_oauth(hash,user_id,import_id,verifier_enc,expires_at) VALUES($1,$2,$3,$4,now()+interval '10 minutes')")
-        .bind(hash("denied-state")).bind(user).bind(denied)
-        .bind(spotify_admin::encrypt_secret(&key, "test-verifier").unwrap()).execute(&pool).await?;
-    assert_eq!(
-        crate::spotify_import::complete_at(
-            &app_state,
-            "denied-state",
-            "test-code",
-            Some(&format!("{endpoint}-denied"))
-        )
-        .await,
-        Some((denied, false))
-    );
-    let failed =
-        sqlx::query("SELECT status,access_token_enc,error FROM spotify_imports WHERE id=$1")
-            .bind(denied)
-            .fetch_one(&pool)
-            .await?;
-    assert_eq!(failed.get::<String, _>("status"), "failed");
-    assert!(failed
-        .get::<Option<String>, _>("access_token_enc")
-        .is_none());
-    assert_eq!(
-        failed.get::<Option<String>, _>("error").as_deref(),
-        Some("Spotify did not complete authorization.")
-    );
-    let row = sqlx::query("SELECT status,access_token_enc,updated_at < now()-interval '50 minutes' AS backdated FROM spotify_imports WHERE id=$1")
-        .bind(id).fetch_one(&pool).await?;
-    assert_eq!(row.get::<String, _>("status"), "scanning");
-    assert!(row.get::<bool, _>("backdated"));
-    let encrypted: String = row.get("access_token_enc");
-    assert_eq!(
-        spotify_admin::decrypt_secret(&key, &encrypted).unwrap(),
-        "fake-access-token"
-    );
-    server.abort();
-    Ok(())
-}
-
 struct RestoreEncryptionKey(Option<std::ffi::OsString>);
 
 struct RestoreImportFlag(Option<std::ffi::OsString>);
@@ -585,142 +466,6 @@ impl Drop for RestoreEncryptionKey {
             None => std::env::remove_var("ENCRYPTION_KEY"),
         }
     }
-}
-
-#[tokio::test]
-async fn spotify_admin_settings_match_the_browser_contract() -> Result<()> {
-    let _env_lock = ENCRYPTION_KEY_LOCK.lock().await;
-    let original_key = std::env::var_os("ENCRYPTION_KEY");
-    std::env::set_var(
-        "ENCRYPTION_KEY",
-        "QkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkI=",
-    );
-    let _restore_key = RestoreEncryptionKey(original_key);
-
-    let (scratch, _postgres, pool) = isolated_database().await?;
-    let (_redis, redis_client) = isolated_redis(&scratch.0).await?;
-    let mut app_state = state(pool.clone(), &scratch.0);
-    app_state.redis = redis_client;
-    let (_server, port) = serve(app_state).await?;
-
-    let admin = "mint_session=spotify-admin-fixture";
-    let user = "mint_session=spotify-user-fixture";
-    for (id, email, role, token) in [
-        (
-            uuid(901),
-            "spotify-admin@example.test",
-            "admin",
-            "spotify-admin-fixture",
-        ),
-        (
-            uuid(902),
-            "spotify-user@example.test",
-            "user",
-            "spotify-user-fixture",
-        ),
-    ] {
-        sqlx::query("INSERT INTO users(id,email,name,password_hash,status,role) VALUES($1,$2,'Fixture','unused','active',$3::text::role)")
-            .bind(id).bind(email).bind(role).execute(&pool).await?;
-        sqlx::query("INSERT INTO sessions(id,user_id,expires_at,user_agent) VALUES($1,$2,now()+interval '1 hour','browser fixture')")
-            .bind(hash(token)).bind(id).execute(&pool).await?;
-    }
-
-    let route = "/api/admin/spotify";
-    assert_eq!(request(port, "GET", route, &[], "").await?.0, 401);
-    assert_eq!(
-        request(port, "GET", route, &[("Cookie", user)], "")
-            .await?
-            .0,
-        403
-    );
-    let (status, initial, _) = request(port, "GET", route, &[("Cookie", admin)], "").await?;
-    assert_eq!(status, 200);
-    assert_eq!(
-        initial["settings"]["importRedirectUri"],
-        "https://allowed.example/api/oauth/spotify/import/callback"
-    );
-    assert_eq!(
-        initial["settings"]["linkRedirectUri"],
-        "https://allowed.example/api/oauth/spotify/callback"
-    );
-    assert_ne!(initial["settings"]["source"], "admin");
-
-    let payload = json!({
-        "clientId": "SpotifyClientId123",
-        "clientSecret": "SpotifyClientSecret123"
-    });
-    let json_headers = [
-        ("Cookie", admin),
-        ("Origin", "https://allowed.example"),
-        ("Content-Type", "application/json"),
-    ];
-    assert_eq!(
-        request(
-            port,
-            "POST",
-            route,
-            &[
-                ("Cookie", admin),
-                ("Origin", "https://evil.example"),
-                ("Content-Type", "application/json"),
-            ],
-            &payload.to_string()
-        )
-        .await?
-        .0,
-        403
-    );
-    assert_eq!(
-        request(port, "POST", route, &json_headers, "{").await?.0,
-        400
-    );
-    assert_eq!(
-        request(
-            port,
-            "POST",
-            route,
-            &json_headers,
-            &json!({"clientId":"SpotifyClientId123"}).to_string()
-        )
-        .await?
-        .0,
-        400
-    );
-    let (status, saved, raw) =
-        request(port, "POST", route, &json_headers, &payload.to_string()).await?;
-    assert_eq!(status, 200);
-    assert_eq!(saved["settings"]["clientId"], "SpotifyClientId123");
-    assert_eq!(saved["settings"]["secretHint"], "t123");
-    assert_eq!(saved["settings"]["source"], "admin");
-    assert!(!raw.contains("SpotifyClientSecret123"));
-
-    let stored: String =
-        sqlx::query_scalar("SELECT client_secret_enc FROM spotify_settings WHERE id='global'")
-            .fetch_one(&pool)
-            .await?;
-    assert_ne!(stored, "SpotifyClientSecret123");
-    assert_eq!(stored.split('.').count(), 3);
-
-    let update = json!({"clientId":"UpdatedSpotifyClient456"});
-    let (status, updated, _) =
-        request(port, "POST", route, &json_headers, &update.to_string()).await?;
-    assert_eq!(status, 200);
-    assert_eq!(updated["settings"]["clientId"], "UpdatedSpotifyClient456");
-    assert_eq!(updated["settings"]["secretHint"], "t123");
-    let stored_after_update: String =
-        sqlx::query_scalar("SELECT client_secret_enc FROM spotify_settings WHERE id='global'")
-            .fetch_one(&pool)
-            .await?;
-    assert_eq!(stored_after_update, stored);
-
-    let (status, deleted, _) = request(port, "DELETE", route, &json_headers, "").await?;
-    assert_eq!(status, 200);
-    assert_ne!(deleted["settings"]["source"], "admin");
-    let count: i64 = sqlx::query_scalar("SELECT count(*) FROM spotify_settings WHERE id='global'")
-        .fetch_one(&pool)
-        .await?;
-    assert_eq!(count, 0);
-    Ok(())
 }
 
 #[tokio::test]

@@ -469,9 +469,6 @@ impl Config {
             mint_pipeline_index::spotify_import::validate_encryption_key(&required(
                 "ENCRYPTION_KEY",
             )?)?;
-            mint_pipeline_index::spotify_import::SpotifyApiMode::parse(
-                optional("SPOTIFY_API_MODE")?.as_deref(),
-            )?;
         }
         if acquisition_on && !index_on {
             bail!("acquisition requires the index role");
@@ -1034,6 +1031,7 @@ async fn prepare(
     let (index_ready, indexed) = watch::channel(false);
     let mut tasks = JoinSet::new();
     let suppliers = api_state.as_ref().map(mint_native_api::State::suppliers);
+    let services = api_state.as_ref().map(mint_native_api::State::import_services);
     if let (Some(listener), Some(state)) = (api_listener, api_state) {
         let rx = stop.subscribe();
         spawn_role(&mut tasks, "api", async move {
@@ -1122,9 +1120,7 @@ async fn prepare(
             key: required("ENCRYPTION_KEY")?,
             catalog: optional("MINT_CATALOG_URL")?,
             plugins: suppliers,
-            api_mode: mint_pipeline_index::spotify_import::SpotifyApiMode::parse(
-                optional("SPOTIFY_API_MODE")?.as_deref(),
-            )?,
+            services,
             authorized: config.roles.contains(&Role::Acquisition)
                 && matches!(
                     optional("MINT_ACQUISITION_SOURCE")?.as_deref(),

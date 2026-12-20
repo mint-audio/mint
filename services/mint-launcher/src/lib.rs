@@ -1186,7 +1186,7 @@ fn doctor(home: &Home, install: bool, yes: bool) -> Result<bool> {
                 deps::Dep::SpotifyUpload | deps::Dep::SpotifyUploadHttps
             )
     }) {
-        println!("Spotify upload check: {}", status.note);
+        println!("Import upload check: {}", status.note);
     }
     Ok(after.is_empty())
 }

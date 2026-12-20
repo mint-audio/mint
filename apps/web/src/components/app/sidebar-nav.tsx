@@ -3,7 +3,7 @@
 import { pictureUrl } from "@mint/client/picture";
 import { useMyPhoto } from "@/browser/people";
 import clsx from "clsx";
-import { ArrowLeft, Blend, Blocks, Cpu, CreditCard, Disc3, Flag, Gift, Home, KeyRound, Library, LifeBuoy, ListChecks, ListMusic, HeartPulse, Pin, Plus, Radio, Search, ShieldCheck, Sparkles, UserRound, Users, Waves, Waypoints, X } from "lucide-react";
+import { ArrowLeft, Blend, Blocks, Cpu, CreditCard, Disc3, Flag, Gift, Home, Library, LifeBuoy, ListChecks, ListMusic, HeartPulse, Pin, Plus, Radio, Search, ShieldCheck, Sparkles, UserRound, Users, Waves, Waypoints, X } from "lucide-react";
 import Link from "@/browser/link";
 import { usePathname, useRouter, useSearchParams } from "@/browser/navigation";
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -286,22 +286,19 @@ const adminDestinations = [
   { href: "/app/manage?tab=workers", tab: "workers", label: "Workers", icon: Cpu, group: "Operations" },
   { href: "/app/manage?tab=analysis", tab: "analysis", label: "Analysis", icon: Waves, group: "Operations" },
   { href: "/app/manage?tab=wrapped", tab: "wrapped", label: "Wrapped", icon: Gift, group: "Operations" },
-  { href: "/app/manage?tab=spotify", tab: "spotify", label: "Imports", icon: KeyRound, group: "Operations" },
 ] as const satisfies readonly AdminPlace[];
 
-/** Every service shares the Imports page. */
-const adminTab = (value: string | null) => { const tab = resolveManageTab(value); return value === "dj" ? "plugin:dj" : value?.startsWith("plugin:") ? value : tab === "youtube" ? "spotify" : tab; };
+const adminTab = (value: string | null) => { const tab = resolveManageTab(value); return value === "dj" ? "plugin:dj" : value?.startsWith("plugin:") ? value : tab; };
 
-/** Importing needs somebody who finds the songs. */
 function useAdminDestinations(): AdminPlace[] {
-  const { imports } = useSources(), features = useFeatures();
+  const features = useFeatures();
   return useMemo(() => {
-    const own = adminDestinations.filter(({ tab }) => imports || tab !== "spotify"), at = own.findIndex(({ tab }) => tab === "stations") + 1;
+    const own: readonly AdminPlace[] = adminDestinations, at = own.findIndex(({ tab }) => tab === "stations") + 1;
     // A page that a plugin draws itself for administrators stands among Mint's own.
     const theirs = features.flatMap((feature) => feature.pages.filter(({ admin, app }) => admin && app).slice(0, 1).map(({ name, icon }): AdminPlace => ({ href: `/app/manage?tab=plugin:${feature.id}`, tab: `plugin:${feature.id}`, label: name, group: "Music",
       icon: ({ className }) => <FeatureGlyph icon={icon} className={className} /> })));
     return [...own.slice(0, at), ...theirs, ...own.slice(at)];
-  }, [imports, features]);
+  }, [features]);
 }
 const adminGroups = ["People", "Music", "Operations"] as const;
 

@@ -11,7 +11,7 @@ const libraryTabs: Record<string, string> = {
   playlists: "playlist",
 };
 
-export type ManageTab = "requests" | "reports" | "jobs" | "workers" | "analysis" | "matching" | "catalog" | "spotify" | "youtube" | "stations" | "health" | "wrapped" | "help" | "plans" | "plugins" | "sources";
+export type ManageTab = "requests" | "reports" | "jobs" | "workers" | "analysis" | "matching" | "catalog" | "stations" | "health" | "wrapped" | "help" | "plans" | "plugins" | "sources";
 export type ManageTabId = ManageTab;
 
 export const listeningDestinations = [
@@ -20,7 +20,7 @@ export const listeningDestinations = [
   { href: "/app/collection", label: "Your Library" },
 ] as const;
 
-const validManageTabs = new Set<ManageTab>(["requests", "reports", "jobs", "workers", "analysis", "matching", "catalog", "spotify", "youtube", "stations", "health", "wrapped", "help", "plans", "plugins", "sources"]);
+const validManageTabs = new Set<ManageTab>(["requests", "reports", "jobs", "workers", "analysis", "matching", "catalog", "stations", "health", "wrapped", "help", "plans", "plugins", "sources"]);
 
 function withQuery(path: string, params: URLSearchParams) {
   const query = params.toString();
@@ -42,6 +42,7 @@ export function resolveBrowserSettingsSection(section?: string | null): BrowserS
 export function resolveManageTab(tab?: string | null): ManageTab {
   const normalized = tab?.toLowerCase() as ManageTab | undefined;
   if (normalized?.startsWith("plugin:")) return "plugins";
+  if (tab && ["spotify", "youtube"].includes(tab.toLowerCase())) return "plugins";
   return normalized && validManageTabs.has(normalized) ? normalized : "requests";
 }
 

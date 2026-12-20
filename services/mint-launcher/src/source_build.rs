@@ -206,7 +206,7 @@ fn add(folder: &Path, dir: &Path, before: Option<&Plugin>, cargo: Option<&Path>,
     if let Some(feature) = &feature {
         mint_sources::web::complete(feature, |name| pages.iter().any(|(page, _)| page == name)).with_context(|| wrong("can't be used"))?;
     }
-    let asks = feature.map(|feature| feature.asks()).unwrap_or_default();
+    let asks = manifest.asks();
     std::fs::create_dir_all(folder.join(&id))?;
     let json = std::fs::read(dir.join("plugin.json"))?;
     let mut packages = BTreeMap::new();

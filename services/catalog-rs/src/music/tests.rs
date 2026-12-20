@@ -858,20 +858,11 @@ async fn artist_releases_and_charts_keep_their_order_and_say_whether_they_are_co
         .collect();
     assert_eq!(found, [("Newest album", "album"), ("Only single", "single")]);
 
-    let (status, body) = request(router.clone(), "/v1/ytmusic/charts/us").await;
+    let (status, body) = request(router, "/v1/ytmusic/charts/us").await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(body["name"], "Top 100 Songs United States");
     assert_eq!(body["songs_browse_id"], "VLPL4fGSI1pDJn6O1LS0XSdF3RyO0Rq_LDeI");
     assert_eq!(body["items"][0]["title"], "First");
     assert_eq!(body["complete"], false);
     assert_eq!(plugin.calls().last().unwrap().question["limit"], 100);
-
-    let (status, body) = request(router, "/v1/ytmusic/playlists/PLsynthetic0000").await;
-    assert_eq!(status, StatusCode::OK);
-    assert_eq!(body["browse_id"], "PLsynthetic0000");
-    assert_eq!(body["name"], "A list");
-    assert_eq!(
-        plugin.calls().last().unwrap().question,
-        json!({"browse_id":"VLPLsynthetic0000","limit":500})
-    );
 }

@@ -382,7 +382,6 @@ pub fn app_with_demand(
         .route("/v1/ytmusic/artists/{id}/songs", get(music::artist_songs))
         .route("/v1/ytmusic/artists/{id}/releases", get(music::artist_releases))
         .route("/v1/ytmusic/charts/{slug}", get(music::chart))
-        .route("/v1/ytmusic/playlists/{id}", get(music::playlist))
         .route("/v1/ytmusic/albums/{id}", get(music::album))
         .route("/v1/ytmusic/credits/{id}", get(music::credits))
         .route("/v1/ytmusic/lyrics/{id}", get(music::lyrics));

@@ -9,6 +9,7 @@ import { File, Paths } from "expo-file-system";
 import { fetch as expoFetch } from "expo/fetch";
 import { openBrowserAsync } from "expo-web-browser";
 import { pastedImport, readMusicFiles, type FileImport } from "@mint/client/song-list";
+import { bringText, importServices, type ImportService } from "@mint/client/spotify-import";
 import { plural } from "@mint/client/library";
 import { importHeadline, sourceKindLabel } from "../../../web/src/lib/spotify-import-model";
 import type { Client, ScreenProps } from "../types";
@@ -22,7 +23,7 @@ export const imports = "/api/spotify-import";
 type Headline = Parameters<typeof importHeadline>[0];
 
 export type Summary = {
-  id: string; createdAt: string; status: Headline["status"]; provider?: Headline["provider"]; error?: string;
+  id: string; createdAt: string; status: Headline["status"]; provider?: Headline["provider"]; service?: string | null; error?: string;
   counts: { pending: number; imported: number; failed: number };
 };
 
@@ -49,23 +50,24 @@ export function Imports(props: ScreenProps) {
 
 export function ImportList({ client, offline, notify, open }: ScreenProps & { open(id: string): void }) {
   const { busy, run } = useAction(notify);
-  const { data, status } = useResource<{ configured: boolean; lists?: boolean; providers?: { spotify: boolean }; imports: Summary[] }>(client, imports, offline, true);
-  const spotify = data?.providers?.spotify ?? data?.configured;
+  const { data, status } = useResource<{ configured: boolean; lists?: boolean; providers?: { spotify: boolean }; services?: ImportService[]; imports: Summary[] }>(client, imports, offline, true);
+  const services = importServices(data), accounts = services.filter(service => service.account);
   return <Page>
-    {data?.lists && <BringMusic client={client} disabled={offline || busy} busy={busy} run={run} open={open} />}
-    {data && !data.lists && !spotify && <Text style={s.note}>Imports aren’t available on this server.</Text>}
-    {spotify && <View style={s.card}>
-      <Text style={s.title}>Your whole Spotify library</Text>
+    {data?.lists && <BringMusic services={services} client={client} disabled={offline || busy} busy={busy} run={run} open={open} />}
+    {data && !data.lists && !accounts.length && <Text style={s.note}>Imports aren’t available on this server.</Text>}
+    {accounts.map(({ id, name }) => <View key={id} style={s.card}>
+      <Text style={s.title}>Your whole {name} library</Text>
       <Text style={s.note}>Sign in once to bring over your liked songs, albums and playlists.</Text>
-      <Button label={busy ? "One moment…" : "Connect Spotify"} primary={!data?.lists} disabled={offline || busy}
+      <Button label={busy ? "One moment…" : `Connect ${name}`} primary={!data?.lists} disabled={offline || busy}
         onPress={() => run(async () => {
-          const result = await client.request<{ url: string; importId: string }>(`${imports}/start`, "POST", {});
+          const result = await client.request<{ url: string; importId: string }>(`${imports}/start`, "POST", { service: id });
+          // The server only hands out addresses of the service its plugin names.
           const url = new URL(result.url);
-          if (url.origin !== "https://accounts.spotify.com" || url.pathname !== "/authorize") throw new Error("Unexpected Spotify authorization address.");
+          if (url.protocol !== "https:" || url.username || url.password) throw new Error(`${name} sent an address that isn’t safe to open.`);
           await openBrowserAsync(url.href);
           open(result.importId);
         })} />
-    </View>}
+    </View>)}
     <Text style={s.title}>Recent imports</Text>
     {status}
     {data?.imports.length === 0 && <Text style={s.note}>No imports yet.</Text>}
@@ -75,18 +77,19 @@ export function ImportList({ client, offline, notify, open }: ScreenProps & { op
 }
 
 /** Links, pasted songs and files: everything goes in one box and starts right away. */
-function BringMusic({ client, disabled, busy, run, open }: {
-  client: Client; disabled: boolean; busy: boolean; run(action: () => Promise<void>): void; open(id: string): void;
+function BringMusic({ services, client, disabled, busy, run, open }: {
+  services: ImportService[]; client: Client; disabled: boolean; busy: boolean; run(action: () => Promise<void>): void; open(id: string): void;
 }) {
   const [text, setText] = useState("");
+  const { label, text: about, placeholder } = bringText(services);
   async function bring(what: { link: string } | FileImport) {
     if ("playlists" in what && !what.playlists.length && !what.history) throw new Error("No songs were found. Put one on each line, like Artist - Title.");
     open((await client.request<Detail>(`${imports}/list`, "POST", what)).id);
   }
   return <View style={s.card}>
     <Text style={s.title}>Bring your music</Text>
-    <Text style={s.note}>Paste a link to a public playlist, or a list of songs. You can also choose files another app exported. Spotify’s history files bring your old plays too.</Text>
-    <TextInput accessibilityLabel="Playlist link or songs" placeholder={"Playlist link, or one song on each line:\nArtist - Title"} multiline
+    <Text style={s.note}>{about}</Text>
+    <TextInput accessibilityLabel={label} placeholder={placeholder} multiline
       style={[s.input, s.message]} value={text} onChangeText={setText} autoCapitalize="none" autoCorrect={false} placeholderTextColor={colors.muted} />
     <View style={s.controls}>
       <Button label={busy ? "One moment…" : "Bring it over"} primary disabled={disabled || !text.trim()} onPress={() => run(() => bring(pastedImport(text)))} />

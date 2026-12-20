@@ -1549,7 +1549,6 @@ dependencies = [
  "async-compression",
  "base64 0.22.1",
  "futures-util",
- "httpdate",
  "libc",
  "mint-analysis-lease",
  "mint-bootstrap",

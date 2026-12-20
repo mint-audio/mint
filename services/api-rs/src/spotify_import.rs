@@ -1,50 +1,21 @@
-//! One-time, account-scoped Spotify import endpoints.
+//! Bringing music over once, for one account. The plugins of other services read what is there; choosing, matching and
+//! everything after that is here. Tables and addresses still have the name of the service this began with.
 use super::*;
-use base64::engine::general_purpose::STANDARD;
+use mint_pipeline_index::spotify_import::Refused;
 use serde_json::{json, Value};
 
 const AUTH: &str = "Approved membership required.";
-const FAILURE: &str = "The Spotify import could not be completed. Try again.";
-const SCOPES: &str = "user-library-read playlist-read-private playlist-read-collaborative";
-/// Where the Spotify app's credentials are kept.
-pub(super) const SETTINGS: &str = "spotify_settings";
-/// Imports that asked members to sign in with Google are no longer offered.
-const NO_LONGER: &str = "This kind of import is no longer offered. Paste a link to the playlist instead.";
+const FAILURE: &str = "The import could not be completed. Try again.";
+const NOT_SIGNED_IN: &str = "Signing in did not work. Start the import again.";
 
-#[derive(Clone, Copy, PartialEq, Eq)]
-pub(super) enum Provider {
-    Spotify,
-    /// A list read from a link through the music plugin. The id stays `youtube`, as in imports made before.
-    Catalog,
+/// What a playlist that was brought over says about itself.
+pub(super) fn description(service: Option<&str>) -> String {
+    service.map_or_else(|| "Imported".into(), |name| format!("Imported from {name}"))
 }
 
-impl Provider {
-    pub(super) fn parse(value: &str) -> Option<Self> {
-        match value {
-            "spotify" => Some(Self::Spotify),
-            "youtube" => Some(Self::Catalog),
-            _ => None,
-        }
-    }
-    pub(super) fn id(self) -> &'static str {
-        match self {
-            Self::Spotify => "spotify",
-            Self::Catalog => "youtube",
-        }
-    }
-    pub(super) fn name(self, state: &State) -> String {
-        match self {
-            Self::Spotify => "Spotify".to_owned(),
-            Self::Catalog => plugins::catalog_name(state).unwrap_or_else(|| "another service".to_owned()),
-        }
-    }
-    pub(super) fn description(self, state: &State) -> String {
-        format!("Imported from {}", self.name(state))
-    }
-}
-
-fn callback_url(state: &State) -> String {
-    format!("{}/api/oauth/spotify/import/callback", origin(state))
+/// Where a service sends people back to after they signed in.
+pub(super) fn callback_url(state: &State, service: &str) -> String {
+    format!("{}/api/oauth/{service}/import/callback", origin(state))
 }
 
 fn reply(status: StatusCode, body: Value) -> Response {
@@ -77,164 +48,76 @@ pub(super) async fn enabled(state: &State) -> bool {
     }
 }
 
-async fn credentials(state: &State) -> Result<Option<(String, String)>, ()> {
-    let row = timeout(
-        IO_TIMEOUT,
-        sqlx::query_as::<_, (String, String)>(&format!(
-            "SELECT client_id,client_secret_enc FROM {SETTINGS} WHERE id='global'"
-        ))
-        .fetch_optional(&state.db),
-    )
-    .await
-    .map_err(|_| ())?
-    .map_err(|_| ())?;
-    if let Some((id, secret)) = row {
-        let key = spotify_admin::encryption_key()?;
-        return Ok(Some((id, spotify_admin::decrypt_secret(&key, &secret)?)));
-    }
-    let id = std::env::var("SPOTIFY_CLIENT_ID").unwrap_or_default();
-    let secret = std::env::var("SPOTIFY_CLIENT_SECRET").unwrap_or_default();
-    if id.is_empty() || secret.is_empty() {
-        return Ok(None);
-    }
-    spotify_admin::encryption_key()?;
-    Ok(Some((id, secret)))
-}
-
 fn random_token(bytes: usize) -> String {
     let mut random = vec![0; bytes];
     OsRng.fill_bytes(&mut random);
     URL_SAFE_NO_PAD.encode(random)
 }
 
-async fn start(state: &State, user: Uuid) -> Result<Response, Response> {
-    let unconfigured = || fail(StatusCode::SERVICE_UNAVAILABLE, "Spotify import is not configured on this server.");
+async fn start(state: &State, user: Uuid, service: &str) -> Result<Response, Response> {
+    let unconfigured = || fail(StatusCode::SERVICE_UNAVAILABLE, "Signing in to that service isn’t set up on this server.");
+    let broken = |_| fail(StatusCode::SERVICE_UNAVAILABLE, FAILURE);
     if !enabled(state).await {
         return Err(unconfigured());
     }
-    let (client_id, _) = match credentials(state).await {
-        Ok(Some(c)) => c,
-        _ => return Err(unconfigured()),
-    };
-    let key = spotify_admin::encryption_key()
-        .map_err(|_| fail(StatusCode::SERVICE_UNAVAILABLE, FAILURE))?;
+    let service = plugins::imports::service(state, service).await.ok_or_else(unconfigured)?;
+    if !service.signs_in(&state.db).await {
+        return Err(unconfigured());
+    }
+    let key = secrets::encryption_key().map_err(broken)?;
     let state_token = random_token(32);
-    let verifier = random_token(48);
-    let encrypted = spotify_admin::encrypt_secret(&key, &verifier)
-        .map_err(|_| fail(StatusCode::SERVICE_UNAVAILABLE, FAILURE))?;
-    let mut tx = state
-        .db
-        .begin()
-        .await
-        .map_err(|_| fail(StatusCode::SERVICE_UNAVAILABLE, FAILURE))?;
-    sqlx::query("DELETE FROM spotify_import_oauth WHERE expires_at <= now()")
-        .execute(&mut *tx)
-        .await
-        .map_err(|_| fail(StatusCode::SERVICE_UNAVAILABLE, FAILURE))?;
-    sqlx::query("UPDATE spotify_imports SET status='cancelled',reader_claimed_until=NULL,updated_at=now() WHERE user_id=$1 AND status='authorizing' AND created_at <= now()-interval '1 hour'")
-        .bind(user).execute(&mut *tx).await.map_err(|_| fail(StatusCode::SERVICE_UNAVAILABLE, FAILURE))?;
-    let id: Uuid = sqlx::query_scalar(
-        "INSERT INTO spotify_imports(user_id,status,provider) VALUES($1,'authorizing','spotify') RETURNING id",
-    )
-    .bind(user)
-    .fetch_one(&mut *tx)
-    .await
-    .map_err(|_| fail(StatusCode::SERVICE_UNAVAILABLE, FAILURE))?;
-    sqlx::query("INSERT INTO spotify_import_oauth(hash,user_id,import_id,verifier_enc,expires_at) VALUES($1,$2,$3,$4,now()+interval '10 minutes')")
-        .bind(hash(&state_token)).bind(user).bind(id).bind(encrypted).execute(&mut *tx).await.map_err(|_| fail(StatusCode::SERVICE_UNAVAILABLE, FAILURE))?;
-    tx.commit()
-        .await
-        .map_err(|_| fail(StatusCode::SERVICE_UNAVAILABLE, FAILURE))?;
-    let mut url = url::Url::parse("https://accounts.spotify.com/authorize").expect("fixed URL");
-    url.query_pairs_mut()
-        .append_pair("client_id", &client_id)
-        .append_pair("response_type", "code")
-        .append_pair("redirect_uri", &callback_url(state))
-        .append_pair("scope", SCOPES)
-        .append_pair("state", &state_token)
-        .append_pair("code_challenge_method", "S256")
-        .append_pair("show_dialog", "true")
-        .append_pair(
-            "code_challenge",
-            &URL_SAFE_NO_PAD.encode(Sha256::digest(verifier.as_bytes())),
-        );
-    Ok(reply(
-        StatusCode::OK,
-        json!({"url":url.as_str(),"importId":id}),
-    ))
+    let sign_in = service.sign_in(&state.db, &callback_url(state, service.id()), &state_token).await
+        .map_err(|refused| fail(StatusCode::SERVICE_UNAVAILABLE, &refused.message))?;
+    let encrypted = secrets::encrypt_secret(&key, &sign_in.keep).map_err(broken)?;
+    let begin = async {
+        let mut tx = state.db.begin().await?;
+        sqlx::query("DELETE FROM spotify_import_oauth WHERE expires_at <= now()").execute(&mut *tx).await?;
+        sqlx::query("UPDATE spotify_imports SET status='cancelled',reader_claimed_until=NULL,updated_at=now() WHERE user_id=$1 AND status='authorizing' AND created_at <= now()-interval '1 hour'")
+            .bind(user).execute(&mut *tx).await?;
+        let id: Uuid = sqlx::query_scalar("INSERT INTO spotify_imports(user_id,status,provider,service_name) VALUES($1,'authorizing',$2,$3) RETURNING id")
+            .bind(user).bind(service.id()).bind(&service.name).fetch_one(&mut *tx).await?;
+        sqlx::query("INSERT INTO spotify_import_oauth(hash,user_id,import_id,verifier_enc,expires_at) VALUES($1,$2,$3,$4,now()+interval '10 minutes')")
+            .bind(hash(&state_token)).bind(user).bind(id).bind(encrypted).execute(&mut *tx).await?;
+        tx.commit().await?;
+        Ok::<_, sqlx::Error>(id)
+    };
+    let id = begin.await.map_err(|_| fail(StatusCode::SERVICE_UNAVAILABLE, FAILURE))?;
+    Ok(reply(StatusCode::OK, json!({"url":sign_in.url,"importId":id})))
 }
 
-/// The import id is returned even when authorization fails so clients can show its recorded error (Node contract);
-/// `connected` is true only when the import actually moved to scanning.
-async fn complete(state: &State, state_token: &str, code: &str) -> Option<(Uuid, bool)> {
-    complete_at(state, state_token, code, None).await
-}
-
-pub(super) async fn complete_at(
-    state: &State,
-    state_token: &str,
-    code: &str,
-    endpoint: Option<&str>,
-) -> Option<(Uuid, bool)> {
+/// Somebody came back from `service`. The import id is returned even when signing in failed, so that the apps can show
+/// why; it is true only when the import actually moved to scanning.
+pub(super) async fn complete(state: &State, service: &str, state_token: &str, code: &str) -> Option<(Uuid, bool)> {
     if state_token.is_empty() || state_token.len() > 200 || code.is_empty() || code.len() > 2000 {
         return None;
     }
     let row = timeout(IO_TIMEOUT, sqlx::query_as::<_, (Uuid, String)>(
-        "DELETE FROM spotify_import_oauth WHERE hash=$1 AND expires_at>now() RETURNING import_id,verifier_enc"
-    ).bind(hash(state_token)).fetch_optional(&state.db)).await.ok()?.ok()??;
+        "DELETE FROM spotify_import_oauth o USING spotify_imports i WHERE o.hash=$1 AND o.expires_at>now() AND i.id=o.import_id AND i.provider=$2 RETURNING o.import_id,o.verifier_enc"
+    ).bind(hash(state_token)).bind(service).fetch_optional(&state.db)).await.ok()?.ok()??;
     let (id, encrypted) = row;
-    let provider = sqlx::query_scalar::<_, String>("SELECT provider FROM spotify_imports WHERE id=$1")
-        .bind(id)
-        .fetch_optional(&state.db)
-        .await
-        .ok()??;
+    let failed = |message: &str| Refused { why: mint_plugin::import::Why::Unavailable, message: message.into() };
     let result = async {
-        if provider != "spotify" {
-            return Err(());
-        }
-        let (client_id, secret) = credentials(state).await?.ok_or(())?;
-        let key = spotify_admin::encryption_key()?;
-        let verifier = spotify_admin::decrypt_secret(&key, &encrypted)?;
-        let body = url::form_urlencoded::Serializer::new(String::new())
-            .append_pair("grant_type", "authorization_code").append_pair("code", code)
-            .append_pair("code_verifier", &verifier).append_pair("redirect_uri", &callback_url(state))
-            .finish();
-        let client = reqwest::Client::builder().timeout(Duration::from_secs(20))
-            .redirect(reqwest::redirect::Policy::none()).build().map_err(|_| ())?;
-        let mut response = client
-            .post(endpoint.unwrap_or("https://accounts.spotify.com/api/token"))
-            .header(header::AUTHORIZATION, format!("Basic {}", STANDARD.encode(format!("{client_id}:{secret}"))))
-            .header(header::CONTENT_TYPE, "application/x-www-form-urlencoded")
-            .body(body).send().await.map_err(|_| ())?;
-        if !response.status().is_success() || response.content_length().is_some_and(|n| n > 65536) { return Err(()); }
-        let mut bytes = Vec::new();
-        while let Some(chunk) = response.chunk().await.map_err(|_| ())? {
-            if bytes.len().saturating_add(chunk.len()) > 65536 { return Err(()); }
-            bytes.extend_from_slice(&chunk);
-        }
-        let token: Value = serde_json::from_slice(&bytes).map_err(|_| ())?;
-        let access = token.get("access_token").and_then(Value::as_str).filter(|s| !s.is_empty() && s.len() <= 10000).ok_or(())?;
-        if !token.get("expires_in").and_then(Value::as_f64).is_some_and(|n| n > 0.0 && n <= 86400.0) { return Err(()); }
-        let scope = token.get("scope").and_then(Value::as_str).ok_or(())?;
-        if !SCOPES.split(' ').all(|required| scope.split(' ').any(|s| s == required)) { return Err(()); }
-        let encrypted = spotify_admin::encrypt_secret(&key, access)?;
+        let key = secrets::encryption_key().map_err(|()| failed(NOT_SIGNED_IN))?;
+        let keep = secrets::decrypt_secret(&key, &encrypted).map_err(|()| failed(NOT_SIGNED_IN))?;
+        let found = plugins::imports::service(state, service).await.ok_or_else(|| failed(NOT_SIGNED_IN))?;
+        let token = found.signed_in(&state.db, &callback_url(state, service), code, &keep).await?;
+        let encrypted = secrets::encrypt_secret(&key, &token).map_err(|()| failed(NOT_SIGNED_IN))?;
         let updated = sqlx::query("UPDATE spotify_imports SET status='scanning',access_token_enc=$2,reader_claimed_until=NULL,error=NULL,updated_at=now()-interval '1 hour' WHERE id=$1 AND status='authorizing'")
-            .bind(id).bind(encrypted).execute(&state.db).await.map_err(|_| ())?;
-        Ok::<bool, ()>(updated.rows_affected() == 1)
+            .bind(id).bind(encrypted).execute(&state.db).await.map_err(|_| failed(NOT_SIGNED_IN))?;
+        Ok::<bool, Refused>(updated.rows_affected() == 1)
     }.await;
-    if let Ok(connected) = result {
-        return Some((id, connected));
-    }
-    if sqlx::query("UPDATE spotify_imports SET status='failed',access_token_enc=NULL,reader_claimed_until=NULL,error=$2,updated_at=now() WHERE id=$1 AND status='authorizing'")
-        .bind(id)
-        .bind(if provider == "spotify" { "Spotify did not complete authorization." } else { NO_LONGER }).execute(&state.db).await.is_err() {
-        return None;
-    }
+    let refused = match result {
+        Ok(connected) => return Some((id, connected)),
+        Err(refused) => refused,
+    };
+    sqlx::query("UPDATE spotify_imports SET status='failed',access_token_enc=NULL,reader_claimed_until=NULL,error=$2,error_kind=$3,updated_at=now() WHERE id=$1 AND status='authorizing'")
+        .bind(id).bind(refused.message).bind(refused.why.word()).execute(&state.db).await.ok()?;
     Some((id, false))
 }
 
 pub(super) async fn callback(
     AxumState(state): AxumState<State>,
+    Path(service): Path<String>,
     RawQuery(query): RawQuery,
 ) -> Response {
     let params: std::collections::HashMap<String, String> =
@@ -246,6 +129,7 @@ pub(super) async fn callback(
     } else {
         complete(
             &state,
+            &service,
             params.get("state").map(String::as_str).unwrap_or(""),
             params.get("code").map(String::as_str).unwrap_or(""),
         )
@@ -272,11 +156,18 @@ pub(super) async fn callback(
         .into_response()
 }
 
-const SUMMARY: &str = "json_build_object('id',i.id,'provider',i.provider,'status',i.status,'error',i.error,'errorKind',i.error_kind,'createdAt',i.created_at,'counts',json_build_object('pending',count(t.id) FILTER (WHERE t.status='pending'),'imported',count(t.id) FILTER (WHERE t.status='imported'),'failed',count(t.id) FILTER (WHERE t.status='failed')))";
+/// `provider` is one of the words that apps from before plugins know.
+const SUMMARY: &str = "json_build_object('id',i.id,'provider',CASE WHEN i.provider IN ('spotify','youtube') THEN i.provider ELSE 'list' END,'service',i.service_name,'status',i.status,'error',i.error,'errorKind',i.error_kind,'createdAt',i.created_at,'counts',json_build_object('pending',count(t.id) FILTER (WHERE t.status='pending'),'imported',count(t.id) FILTER (WHERE t.status='imported'),'failed',count(t.id) FILTER (WHERE t.status='failed')))";
 
 async fn overview(state: &State, user: Uuid) -> Result<Value, ()> {
     let enabled = enabled(state).await;
-    let configured = enabled && credentials(state).await?.is_some();
+    let mut services = Vec::new();
+    for service in if enabled { plugins::imports::services(state).await } else { Vec::new() } {
+        services.push(service.told(&state.db).await);
+    }
+    let configured = services.iter().any(|service| service["account"] == true);
+    // Apps from before plugins only know this one.
+    let spotify = services.iter().any(|service| service["id"] == "spotify" && service["account"] == true);
     let offer = if configured {
         sqlx::query_scalar::<_, Uuid>("INSERT INTO spotify_import_offers(user_id) SELECT $1 WHERE NOT EXISTS (SELECT 1 FROM spotify_imports WHERE user_id=$1) ON CONFLICT DO NOTHING RETURNING user_id")
             .bind(user).fetch_optional(&state.db).await.map_err(|_| ())?.is_some()
@@ -289,7 +180,7 @@ async fn overview(state: &State, user: Uuid) -> Result<Value, ()> {
         .fetch_all(&state.db)
         .await
         .map_err(|_| ())?;
-    Ok(json!({"configured":configured,"providers":{"spotify":configured,"youtube":false},"lists":enabled,"offer":offer,"imports":imports}))
+    Ok(json!({"configured":spotify,"providers":{"spotify":spotify,"youtube":false},"services":services,"lists":enabled,"offer":offer,"imports":imports}))
 }
 
 async fn detail(
@@ -351,25 +242,21 @@ async fn confirm(state: &State, user: Uuid, id: Uuid) -> Result<(), (StatusCode,
         .execute(&mut *tx)
         .await
         .map_err(|_| unavailable())?;
-    let found: Option<(String, String)> = sqlx::query_as(
-        "SELECT status,provider FROM spotify_imports WHERE id=$1 AND user_id=$2 FOR UPDATE",
+    let found: Option<(String, Option<String>)> = sqlx::query_as(
+        "SELECT status,service_name FROM spotify_imports WHERE id=$1 AND user_id=$2 FOR UPDATE",
     )
     .bind(id)
     .bind(user)
     .fetch_optional(&mut *tx)
     .await
     .map_err(|_| unavailable())?;
-    let description = found
-        .as_ref()
-        .and_then(|(_, provider)| Provider::parse(provider))
-        .unwrap_or(Provider::Spotify)
-        .description(state);
+    let description = description(found.as_ref().and_then(|(_, service)| service.as_deref()));
     match found.as_ref().map(|(status, _)| status.as_str()) {
         None => return Err((StatusCode::NOT_FOUND, "That import was not found.")),
         Some("scanning") => {
             return Err((
                 StatusCode::CONFLICT,
-                "Spotify is still loading your choices. Try again in a moment.",
+                "Your choices are still loading. Try again in a moment.",
             ))
         }
         Some("ready") => {}
@@ -459,17 +346,17 @@ fn grant_failure(error: GrantError) -> Response {
     match error {
         GrantError::Disabled => fail(
             StatusCode::SERVICE_UNAVAILABLE,
-            "Spotify import uploads are unavailable on this server.",
+            "Uploads for imports are unavailable on this server.",
         ),
         GrantError::Misconfigured(setting) => {
-            eprintln!("Spotify import upload grant refused: {setting}");
+            eprintln!("Import upload grant refused: {setting}");
             fail(
                 StatusCode::SERVICE_UNAVAILABLE,
-                "Spotify import uploads are not set up correctly on this server. Ask the server administrator to check its upload settings.",
+                "Uploads for imports are not set up correctly on this server. Ask the server administrator to check its upload settings.",
             )
         }
         GrantError::InsecureAddress => {
-            eprintln!("Spotify import upload grant refused: HUB_URL or PUBLIC_URL must be an https:// address (plain http is only allowed for localhost or 127.0.0.1)");
+            eprintln!("Import upload grant refused: HUB_URL or PUBLIC_URL must be an https:// address (plain http is only allowed for localhost or 127.0.0.1)");
             fail(
                 StatusCode::SERVICE_UNAVAILABLE,
                 "Uploads need this server to use a secure https:// address. Ask the server administrator to set one up.",
@@ -586,15 +473,15 @@ async fn item_action(
             },
         );
     }
-    // The worker and upload receiver only process items whose source Spotify finished reading; the token is
+    // The worker and upload receiver only process items whose source was read to the end; the token is
     // discarded after that read, so an unread source (for example a failed album tracklist) cannot be re-read here.
     if !row.get::<bool, _>("readable") {
         return fail(
             StatusCode::CONFLICT,
             if kind == "album" {
-                "Spotify could not read this album's tracks, so it can't be retried here. Start a new import to try it again."
+                "This album's songs could not be read, so it can't be retried here. Start a new import to try it again."
             } else {
-                "Spotify could not read where this came from, so it can't be retried here. Start a new import to try it again."
+                "The list this came from could not be read, so it can't be retried here. Start a new import to try it again."
             },
         );
     }
@@ -742,13 +629,15 @@ pub(super) async fn handle(AxumState(state): AxumState<State>, request: Request)
                 return detail_response(&state, user, id, failed_limit).await;
             }
         }
-        return fail(StatusCode::NOT_FOUND, "Spotify import route not found.");
-    }
-    if method == Method::POST && parts.as_slice() == ["start", "youtube"] {
-        return fail(StatusCode::GONE, NO_LONGER);
+        return fail(StatusCode::NOT_FOUND, "That import address was not found.");
     }
     if method == Method::POST && parts.as_slice() == ["start"] {
-        return match timeout(READ_TIMEOUT, start(&state, user)).await {
+        // Apps from before plugins don't name a service.
+        let body = match timeout(IO_TIMEOUT, to_bytes(request.into_body(), 4096)).await {
+            Ok(Ok(bytes)) => serde_json::from_slice::<Value>(&bytes).unwrap_or_default(),
+            _ => return fail(StatusCode::BAD_REQUEST, "Check the request and try again."),
+        };
+        return match timeout(Duration::from_secs(30), start(&state, user, body["service"].as_str().unwrap_or("spotify"))).await {
             Ok(Ok(response)) => response,
             Ok(Err(response)) => response,
             Err(_) => fail(StatusCode::SERVICE_UNAVAILABLE, FAILURE),
@@ -833,7 +722,7 @@ pub(super) async fn handle(AxumState(state): AxumState<State>, request: Request)
     }
     let id = match parts.first().and_then(|s| Uuid::parse_str(s).ok()) {
         Some(id) => id,
-        None => return fail(StatusCode::NOT_FOUND, "Spotify import route not found."),
+        None => return fail(StatusCode::NOT_FOUND, "That import address was not found."),
     };
     if method == Method::PATCH && parts.len() == 1 {
         let Some(value) = body.as_ref() else {
@@ -904,7 +793,7 @@ pub(super) async fn handle(AxumState(state): AxumState<State>, request: Request)
                 _ => fail(StatusCode::SERVICE_UNAVAILABLE, FAILURE),
             };
     }
-    fail(StatusCode::NOT_FOUND, "Spotify import route not found.")
+    fail(StatusCode::NOT_FOUND, "That import address was not found.")
 }
 
 #[cfg(test)]

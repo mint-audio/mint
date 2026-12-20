@@ -23,7 +23,7 @@ use crate::proc;
 use crate::report::Reporter;
 use crate::services::{Ctx, Svc, ORDER};
 
-pub use mint_sources::{plain, Manifest, Use, FEATURE, PROTOCOL};
+pub use mint_sources::{plain, Manifest, Use, FEATURE, IMPORT, PROTOCOL};
 
 /// What `account expired` ends with when somebody has to sign in again.
 const EXPIRED: i32 = 3;
@@ -183,10 +183,10 @@ fn is_feature(manifest: &Manifest) -> bool {
     manifest.does.iter().any(|does| does == FEATURE)
 }
 
-/// The `plugin.json` of a feature. For an installed one by way of `current`: an update must not change
+/// The `plugin.json` of one that says more there than mintd gets in its list. For an installed one by way of `current`: an update must not change
 /// the list, or mintd would start again for it.
 fn feature_file(home: &Home, manifest: &Manifest) -> Option<PathBuf> {
-    is_feature(manifest).then(|| {
+    manifest.does.iter().any(|does| does == FEATURE || does == IMPORT).then(|| {
         let dir = home.plugins().join(&manifest.id).join("current");
         let installed = std::fs::canonicalize(&dir).is_ok_and(|real| real == manifest.dir());
         if installed { dir } else { manifest.dir().to_path_buf() }.join("plugin.json")

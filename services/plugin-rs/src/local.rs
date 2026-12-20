@@ -5,7 +5,7 @@ use crate::{
     download::{self, Downloader},
     music::{self, is_background, Music},
     wire::{About, Answer, BACKGROUND, MAX_ANSWER, PRIORITY_HEADER, PROTOCOL, PROTOCOL_HEADER},
-    CATALOG, DOWNLOAD, FEATURE, MUSIC, VIDEO,
+    CATALOG, DOWNLOAD, FEATURE, IMPORT, MUSIC, VIDEO,
 };
 use bytes::Bytes;
 use reqwest::{
@@ -36,7 +36,7 @@ struct Entry {
     url: String,
     token: String,
     does: Vec<String>,
-    /// Only for a feature.
+    /// Only for a feature, or one that imports.
     #[serde(default)]
     manifest: Option<PathBuf>,
     #[serde(default)]
@@ -118,6 +118,11 @@ impl Local {
     /// All that are features of Mint, in an order that stays the same.
     pub fn features(&self) -> impl Iterator<Item = &Plugin> {
         self.0.iter().filter(|plugin| plugin.does(FEATURE))
+    }
+
+    /// All that bring music over from other services, in an order that stays the same.
+    pub fn importers(&self) -> impl Iterator<Item = &Plugin> {
+        self.0.iter().filter(|plugin| plugin.does(IMPORT))
     }
 
     /// Who downloads videos with their picture.

@@ -9,6 +9,7 @@ mod fetching;
 mod give;
 mod host;
 pub(crate) mod hosting;
+pub(crate) mod imports;
 mod library;
 pub(crate) mod mixes;
 mod news;
@@ -20,6 +21,8 @@ mod settings;
 mod app_tests;
 #[cfg(test)]
 mod hosting_tests;
+#[cfg(test)]
+mod imports_tests;
 #[cfg(test)]
 mod own_tests;
 #[cfg(test)]
@@ -220,6 +223,11 @@ async fn tell_all(state: &State, user: Option<Uuid>, admin: bool) -> Option<(Val
     Some((features, voice, host))
 }
 
+/// What an administrator agreed to.
+fn asks(kit: &Kit) -> Vec<String> {
+    read_about(&kit.program).map_or_else(|_| kit.feature.asks(), |about| about.asks())
+}
+
 /// What the admin page adds to the card of a plugin that is a feature.
 pub(super) fn on_card(plugin: &Plugin, program: &mint_plugin::Plugin, view: &mut Value) {
     let live = Live::of(plugin.id, program);
@@ -231,7 +239,7 @@ pub(super) fn on_card(plugin: &Plugin, program: &mint_plugin::Plugin, view: &mut
             (view["name"], view["version"], view["description"]) = (json!(about.name), json!(about.version), json!(about.description));
         }
     }
-    view["feature"] = json!({"id": program.id, "icon": feature.icon, "colors": feature.colors, "asks": sentences(&feature.asks())});
+    view["feature"] = json!({"id": program.id, "icon": feature.icon, "colors": feature.colors, "asks": sentences(&asks(&kit))});
     if view["trouble"].is_null() { view["trouble"] = json!(kit.unfit()); }
 }
 
@@ -300,6 +308,8 @@ async fn settle_in(state: &State, program: &mint_plugin::Plugin) -> bool {
         let taken = sqlx::query("UPDATE plugin_features SET settings=$2 WHERE plugin_id=$1 AND settings='{}'").bind(id).bind(json!(first)).execute(&state.db).await;
         if taken.is_err() { return false; }
     }
+    let feature = Live::of(id, program).feature.read().unwrap_or_else(|e| e.into_inner()).clone();
+    if imports::take_spotify(&state.db, id, &feature).await.is_err() { return false; }
     Live::of(id, program).settled.store(true, Ordering::Relaxed);
     true
 }

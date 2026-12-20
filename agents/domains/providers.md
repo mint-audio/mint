@@ -17,14 +17,14 @@ A listening history (`history` in `POST /api/spotify-import/list`) is an import 
 ### Owned files (45)
 
 - `apps/web/src/browser/` `import-store.test.ts`, `import-store.ts`, `imports.tsx`, `plugins-admin.tsx`
-- `apps/web/src/components/app/` `import-credentials-panel.tsx`, `spotify-import-panel.tsx`
+- `apps/web/src/components/app/` `spotify-import-panel.tsx`
 - `apps/web/src/lib/` `charts.ts`, `spotify-import-client.ts`, `spotify-import-model.ts`
 - `docs/` `imports.md`, `plugins.md`, `writing-plugins.md`
 - `examples/plugins/free-music/` `server.mjs`
 - `packages/client/src/` `spotify-import.ts`
-- `services/api-rs/src/` `spotify_admin.rs`, `spotify_admin_tests.rs`, `spotify_import.rs`, `spotify_import_upload.rs`
+- `services/api-rs/src/` `secrets.rs`, `spotify_import.rs`, `spotify_import_upload.rs`
 - `services/api-rs/src/plugins/` `links.rs`, `links_tests.rs`, `mixed.rs`, `mod.rs`, `search.rs`, `songs.rs`, `supply.rs`, `tests.rs`, `web.rs`
-- `services/api-rs/src/plugins/feature/` `ask.rs`, `calls.rs`, `events.rs`, `give.rs`, `host.rs`, `mod.rs`, `news.rs`, `notices.rs`, `own_tests.rs`, `packs.rs`, `screen.rs`, `settings.rs`, `tests.rs`, `ticks.rs`, `voice.rs`
+- `services/api-rs/src/plugins/feature/` `ask.rs`, `calls.rs`, `events.rs`, `give.rs`, `host.rs`, `imports.rs`, `imports_tests.rs`, `mod.rs`, `news.rs`, `notices.rs`, `own_tests.rs`, `packs.rs`, `screen.rs`, `settings.rs`, `tests.rs`, `ticks.rs`, `voice.rs`
 - `services/pipeline-rs/src/` `spotify_album.rs`, `spotify_import.rs`, `spotify_import_items.rs`
 
 ### Validate

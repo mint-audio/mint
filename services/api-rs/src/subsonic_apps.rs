@@ -13,7 +13,7 @@ const MAX_APPS: usize = 10;
 /// Present when the launcher turned other apps on; the key passwords are kept with.
 pub(super) fn key() -> Option<[u8; 32]> {
     let on = std::env::var("MINT_SUBSONIC").is_ok_and(|value| value == "true");
-    on.then(|| spotify_admin::encryption_key().ok()).flatten()
+    on.then(|| secrets::encryption_key().ok()).flatten()
 }
 
 pub(super) fn routes() -> Router<State> {
@@ -56,7 +56,7 @@ async fn manage(state: &State, id: Option<String>, request: Request, key: Option
         }
         let key = key.ok_or_else(|| error(StatusCode::NOT_FOUND, "Other music apps are turned off on this server."))?;
         let fresh = browser_accounts::temporary_password().map_err(|()| unavailable())?;
-        let secret = spotify_admin::encrypt_secret(&key, &fresh).map_err(|()| unavailable())?;
+        let secret = secrets::encrypt_secret(&key, &fresh).map_err(|()| unavailable())?;
         guarded_playback_mutation(
             state,
             &session,
@@ -140,7 +140,7 @@ pub(super) async fn sign_in(db: &PgPool, key: &[u8; 32], get: impl Fn(&str) -> O
     let row = rows
         .iter()
         .find(|row| {
-            spotify_admin::decrypt_secret(key, row.get("password_enc")).is_ok_and(|password| offered.matches(&password))
+            secrets::decrypt_secret(key, row.get("password_enc")).is_ok_and(|password| offered.matches(&password))
         })
         .ok_or(Fail::Password)?;
     let id: String = row.get("id");

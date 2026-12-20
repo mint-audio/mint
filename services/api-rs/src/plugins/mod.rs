@@ -27,7 +27,7 @@ use std::{collections::HashMap, sync::{atomic::{AtomicBool, Ordering}, Arc, Mute
 use url::Url;
 use web::{Place, Trouble};
 
-pub(super) use feature::{mixes, perks, told as features, voice::routes as voice, hosting::{hosted, routes as hosting}};
+pub(super) use feature::{imports, mixes, perks, told as features, voice::routes as voice, hosting::{hosted, routes as hosting}};
 
 const MOST: i64 = 50;
 const ALBUM: &str = "MPREplugin_";

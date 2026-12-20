@@ -7,7 +7,7 @@ use crate::{
     frames::{frame, Kind},
     music::{self, *},
     wire::*,
-    CATALOG, DOWNLOAD, FEATURE, MUSIC, VIDEO,
+    CATALOG, DOWNLOAD, FEATURE, IMPORT, MUSIC, VIDEO,
 };
 use axum::{
     body::Body,
@@ -172,6 +172,18 @@ impl Server {
         self.about.does.push(FEATURE.into());
         let answer = move |UrlPath(what): UrlPath<String>, Json(question): Json<Value>| answer(what, question);
         self.routes = self.routes.route("/v2/feature/{what}", post(answer));
+        self
+    }
+
+    /// Music from another service that people bring over. `answer` gets the last word of the address, such as `link` or
+    /// `songs`, and the question; `import` has both.
+    pub fn imports<F>(mut self, answer: impl Fn(String, Value) -> F + Clone + Send + Sync + 'static) -> Self
+    where
+        F: Future<Output = Response> + Send + 'static,
+    {
+        self.about.does.push(IMPORT.into());
+        let answer = move |UrlPath(what): UrlPath<String>, Json(question): Json<Value>| answer(what, question);
+        self.routes = self.routes.route("/v2/import/{what}", post(answer));
         self
     }
 
