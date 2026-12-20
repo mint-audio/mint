@@ -30,7 +30,11 @@ export type Field = FieldStart & (
   | { kind: "text"; max: number; long?: boolean; placeholder?: string; value: string }
   | { kind: "number" | "slider"; min: number; max: number; step: number; value?: number }
   | { kind: "time"; value?: string } | { kind: "secret"; saved?: boolean });
+/** A small creature made of letters. It shows its frames in turn. */
+export type Companion = { name: string; about?: string; color?: string; frames: string[]; /** While music plays. */ dance?: string[]; /** For a moment after it was tapped. */ happy?: string[]; /** Milliseconds for each frame. */ pace: number;
+  say?: { id: string; text: string }; tap?: Tap; buttons: FeatureButton[] };
 export type Block =
+  | { kind: "companion"; companion: Companion }
   | { kind: "hero"; kicker?: string; title: string; text?: string; picture?: string; round?: boolean; buttons: FeatureButton[] }
   | { kind: "heading"; title: string; text?: string; button?: FeatureButton }
   | { kind: "text"; text: string }
@@ -135,6 +139,13 @@ function row(value: unknown, inside: boolean): FeatureRowInfo | undefined {
     tap: readTap(known.tap, inside), switch: does && typeof flip.on === "boolean" ? { on: flip.on, ...does } : undefined, menu: menu.length ? menu : undefined }) : undefined;
 }
 
+const drawings = (value: unknown) => { const known = some(value, (frame) => typeof frame === "string" && frame.trim() ? frame.slice(0, 200) : undefined, 8); return known.length ? known : undefined; };
+export function readCompanion(value: unknown, inside = false): Companion | undefined {
+  const pet = raw(value), name = text(pet.name, 40), frames = drawings(pet.frames), say = raw(pet.say), said = text(say.text, 140);
+  return name && frames ? tidy({ name, about: text(pet.about, 200), color: typeof pet.color === "string" && /^#[\da-f]{6}$/i.test(pet.color) ? pet.color : undefined, frames, dance: drawings(pet.dance), happy: drawings(pet.happy),
+    pace: within(pet.pace, 250, 5000) ?? 600, say: said && typeof say.id === "string" ? { id: say.id, text: said } : undefined, tap: readTap(pet.tap, inside), buttons: some(pet.buttons, (item) => button(item, inside), 2) }) : undefined;
+}
+
 /** A field of a form or of a plugin's settings. */
 export function readField(value: unknown): Field | undefined {
   const field = raw(value), id = word(field.id), label = text(field.label, 120);
@@ -166,6 +177,7 @@ function block(value: unknown, inside: boolean): Block | undefined {
     switch (b.kind) {
       case "hero": return title ? tidy({ kind: "hero", kicker: text(b.kicker, 80), title, text: said, picture: picture(b.picture), round: b.round === true || undefined, buttons: buttons(3) }) : undefined;
       case "heading": return title ? tidy({ kind: "heading", title, text: said, button: one() }) : undefined;
+      case "companion": { const companion = readCompanion(b.companion, inside); return companion && { kind: "companion", companion }; }
       case "text": return said ? { kind: "text", text: said } : undefined;
       case "notice": return said ? tidy({ kind: "notice", tone: tone(b.tone), title, text: said, icon: featureIcon(b.icon), button: one() }) : undefined;
       case "scene": {

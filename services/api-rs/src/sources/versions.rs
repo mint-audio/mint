@@ -12,8 +12,8 @@
 //!   `own`: the server's own music, never replaced: `versions` is empty and `playing.source` null. A row:
 //!   `{"source", "name", "level", "format": "FLAC 16-bit" | null, "proven": songs that proved its level, "wait": seconds
 //!   until a song of it usually plays | null, "state": "playing" | "available" | "asking" | "getting" | "waiting" |
-//!   "distrusted", "canUse", "best", "note": string | null}`. `waiting`: picked, but nobody may be listening, nobody
-//!   waiting for a download and the drive not full; the note says which. Plugins that don't have the song are left out.
+//!   "distrusted", "canUse", "best", "note": string | null}`. `waiting`: picked, but the song plays
+//!   somewhere, so the new copy takes over when it stops, or the drive is full; the note says which. Plugins that don't have the song are left out.
 //!   `pick`: `{"source", "state": "waiting" | "working" | "done" | "nothing" | "failed", "why"}` of the latest pick of
 //!   the song, open or from the last day, or null, also while the song only waits in a run. The plugin of an open pick
 //!   always has a row. Mint answers at once from what it knows and asks the plugins in the background; the apps ask
@@ -246,11 +246,11 @@ impl Pick {
 }
 
 /// Why a picked version waits, if something holds it up.
-async fn held_up(state: &State, round: &Round, track: Uuid) -> Result<Option<&'static str>, sqlx::Error> {
+async fn held_up(state: &State, round: &Round, track: Uuid, pick: &Pick) -> Result<Option<&'static str>, sqlx::Error> {
     Ok(match round.paused {
-        Some("storage") => Some("Waiting for room on the server"),
-        Some(_) => Some("Waiting while members wait for downloads"),
-        None => sqlx::query_scalar::<_, bool>(&format!("SELECT {PLAYED_LATELY} FROM tracks t WHERE t.id=$1")).bind(track).fetch_one(&state.db).await?.then_some("Waiting until nobody is listening"),
+        Some("storage") if pick.state == "waiting" => Some("Waiting for room on the server"),
+        // Downloads that members wait for hold up only what the server does by itself.
+        _ => sqlx::query_scalar::<_, bool>(&format!("SELECT {PLAYS_NOW} FROM tracks t WHERE t.id=$1")).bind(track).fetch_one(&state.db).await?.then_some("Takes over as soon as the song stops playing"),
     })
 }
 
@@ -290,7 +290,7 @@ async fn sheet(state: &State, round: &Round, user: Uuid, track: Uuid, close: boo
         "SELECT source,state,why FROM better_asks WHERE track_id=$1 AND source IS NOT NULL AND (state='working' OR state='waiting' AND NOT server OR state IN ('done','nothing','failed') AND at>now()-interval '1 day')",
     ).bind(track).fetch_optional(&state.db).await?.map(|(source, state, why)| Pick { source, state, why });
     let open = pick.as_ref().filter(|pick| matches!(pick.state.as_str(), "waiting" | "working"));
-    let held = match open { Some(_) => held_up(state, round, track).await?, None => None };
+    let held = match open { Some(pick) => held_up(state, round, track, pick).await?, None => None };
 
     let mut rows = Vec::new();
     if let Some(key) = &playing_key {
@@ -330,7 +330,7 @@ async fn sheet(state: &State, round: &Round, user: Uuid, track: Uuid, close: boo
             row.note = Some(format!("Says {}, but its files weren’t. Mint won’t pick it.", plain(row.level)));
         } else if let Some(pick) = pick.as_ref().filter(|pick| pick.source == offer.source) {
             match pick.state.as_str() {
-                "waiting" | "working" => (row.state, row.note) = on_its_way(pick, held),
+                "waiting" | "working" => (row.state, row.note) = on_its_way(held),
                 "nothing" | "failed" => row.note = pick.why.clone(),
                 _ => {}
             }
@@ -352,7 +352,7 @@ async fn sheet(state: &State, round: &Round, user: Uuid, track: Uuid, close: boo
     // What somebody picked is shown as such, also when its plugin doesn't answer now or isn't there.
     if let Some(pick) = open.filter(|pick| rows.iter().all(|row| row.source != pick.source || row.state == "asking")) {
         rows.retain(|row| row.source != pick.source);
-        let (state_now, note) = on_its_way(pick, held);
+        let (state_now, note) = on_its_way(held);
         let sums = better::sums_of(pasts, &pick.source);
         rows.push(Row { source: pick.source.clone(), name: round.name_of(state, &pick.source).await, level: better::shown(&sums).unwrap_or(Level::Unknown), format: None, proven: better::proven(&sums),
             wait: None, state: state_now, can_use: false, best: false, note });
@@ -364,8 +364,8 @@ async fn sheet(state: &State, round: &Round, user: Uuid, track: Uuid, close: boo
 }
 
 /// The state and the note of the row of a pick that is still open.
-fn on_its_way(pick: &Pick, held: Option<&str>) -> (&'static str, Option<String>) {
-    match held.filter(|_| pick.state == "waiting") { Some(held) => ("waiting", Some(held.to_owned())), None => ("getting", None) }
+fn on_its_way(held: Option<&str>) -> (&'static str, Option<String>) {
+    match held { Some(held) => ("waiting", Some(held.to_owned())), None => ("getting", None) }
 }
 
 async fn song(AxumState(state): AxumState<State>, Path(track): Path<Uuid>, headers: HeaderMap) -> Response {

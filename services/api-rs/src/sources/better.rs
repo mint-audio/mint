@@ -11,8 +11,9 @@
 //!   by itself when a plugin with better copies is added and `whenAdded` is "auto". With "ask" Mint tells the
 //!   administrators in Health instead, and with "never" it does nothing.
 //!
-//! Nothing is fetched while a member waits for a download or while the music drive is full, and no song is replaced
-//! while somebody listened to it in the last two hours, as they may still be listening.
+//! Nothing is fetched while the music drive is full, and a run rests while a member waits for a download. What
+//! people pick is fetched at once, several songs next to each other. A song isn't replaced while that very song plays
+//! somewhere; it is as soon as it stops.
 //!
 //! A song is in line once. Songs that wait in one plugin's run are left there when another plugin's begins: that one
 //! takes its turn at them after that (`better_runs.waits`). A plugin that can't be asked just then, or doesn't answer,
@@ -23,6 +24,8 @@ use later::{swap, Swap};
 /// Songs a member may pick in a day. Administrators have no limit.
 pub(super) const DAILY: i64 = 300;
 const PAUSE: Duration = Duration::from_secs(5);
+/// How many picks of people are fetched at once. One that is here and waits for its song to stop counts too.
+const AT_ONCE: usize = 6;
 /// Between two songs of a run, so that plugins aren't asked all the time.
 const RUN_PAUSE: Duration = Duration::from_secs(20);
 /// Nobody waits, so slow plugins get the time too.
@@ -63,16 +66,39 @@ pub(super) async fn run(state: State) {
     // What was begun before Mint stopped is begun again.
     let _ = sqlx::query("UPDATE better_asks SET state='waiting' WHERE state='working'").execute(&state.db).await;
     tokio::spawn(by_itself(state.clone()));
+    tokio::spawn(picks(state.clone()));
     loop {
-        let pause = match next(&state).await {
-            Ok(Some(pause)) => pause,
+        let pause = match next(&state, true).await {
+            Ok(Some(asked)) => finish(&state, &asked).await,
             Ok(None) => PAUSE,
             Err(reason) => {
-                eprintln!("A version of a song could not be fetched: {reason}");
+                eprintln!("The next song of a run could not be found: {reason}");
                 PAUSE
             }
         };
-        let _ = timeout(pause, picked().notified()).await;
+        tokio::time::sleep(pause).await;
+    }
+}
+
+/// What people pick, at once and next to each other, whatever a run is doing.
+async fn picks(state: State) {
+    let turns = Arc::new(tokio::sync::Semaphore::new(AT_ONCE));
+    loop {
+        let Ok(turn) = turns.clone().acquire_owned().await else { return };
+        match next(&state, false).await {
+            Ok(Some(asked)) => {
+                let state = state.clone();
+                tokio::spawn(async move {
+                    finish(&state, &asked).await;
+                    drop(turn);
+                });
+                continue;
+            }
+            Ok(None) => {}
+            Err(reason) => eprintln!("The next picked version could not be found: {reason}"),
+        }
+        drop(turn);
+        let _ = timeout(PAUSE, picked().notified()).await;
     }
 }
 
@@ -420,7 +446,7 @@ pub(super) async fn runs(state: &State) -> Result<HashMap<String, Run>, sqlx::Er
     let rows = sqlx::query(&format!(
         "SELECT r.source,r.automatic,r.started_at,r.waits,coalesce(r.rests_until>now(),false) AS rests,count(b.track_id) AS songs,count(*) FILTER (WHERE b.state='done') AS replaced, \
            count(*) FILTER (WHERE b.state='nothing') AS nothing,count(*) FILTER (WHERE b.state='failed') AS failed, \
-           count(*) FILTER (WHERE b.state IN ('waiting','working') AND NOT {PLAYED_LATELY}) AS free FROM better_runs r \
+           count(*) FILTER (WHERE b.state IN ('waiting','working') AND NOT {PLAYS_NOW}) AS free FROM better_runs r \
          LEFT JOIN (better_asks b JOIN tracks t ON t.id=b.track_id) ON b.server AND b.source=r.source AND b.asked_at>=r.started_at AND b.state<>'stopped' GROUP BY r.source",
     )).fetch_all(&state.db).await?;
     let paused = paused(state).await?;
@@ -487,14 +513,22 @@ async fn done(state: &State, asked: &Asked, came: Came) -> Result<(), sqlx::Erro
 
 /// Fetches the version of the next song in line that is saved by now. Whether there was one.
 #[cfg(test)]
-pub(super) async fn one(state: &State) -> Result<bool, sqlx::Error> { Ok(next(state).await?.is_some()) }
+pub(super) async fn one(state: &State) -> Result<bool, sqlx::Error> {
+    for server in [false, true] {
+        let Some(asked) = next(state, server).await? else { continue };
+        let came = came_of(state, &asked).await;
+        done(state, &asked, came).await?;
+        return Ok(true);
+    }
+    Ok(false)
+}
 
 /// A request as the worker takes it: the plugin, and whether it belongs to a run or was picked by an administrator.
 struct Asked { track: Uuid, source: String, server: bool, admin: bool, tries: i16 }
 
-/// How long to pause after the song that was looked at, or None.
-async fn next(state: &State) -> Result<Option<Duration>, sqlx::Error> {
-    let Some(folder) = &state.acquired_dir else { return Ok(None) };
+/// The next song in line, of a run (`server`) or of what people picked, taken to work on.
+async fn next(state: &State, server: bool) -> Result<Option<Asked>, sqlx::Error> {
+    if state.acquired_dir.is_none() { return Ok(None); }
     if storage_space(state).await.is_some_and(|space| space.full()) { return Ok(None); }
     // One left working, such as when what came of it couldn't be written down, begins again.
     sqlx::query(&format!("UPDATE better_asks SET state='waiting',at=now() WHERE state='working' AND at<now()-interval '{STUCK}'")).execute(&state.db).await?;
@@ -502,30 +536,38 @@ async fn next(state: &State) -> Result<Option<Duration>, sqlx::Error> {
     sqlx::query("UPDATE better_asks b SET state='nothing',why='This song couldn’t be saved, so there was nothing to replace.',at=now() FROM tracks t WHERE t.id=b.track_id AND b.state='waiting' AND t.stage='failed'")
         .execute(&state.db).await?;
     turn(state).await?;
-    // A song that isn't saved yet waits until it is, one while another version of it is put in place, and one somebody
-    // listened to lately, as they may still be listening: its file changes under them; the next one comes meanwhile. So
-    // does a run whose plugin doesn't answer. Members' first.
+    // A song that isn't saved yet waits until it is, one while another version of it is put in place, and one that
+    // plays somewhere right now: its file would change under a listener; the next one comes meanwhile. So
+    // does a run whose plugin doesn't answer. Picks of people wait for neither downloads nor listeners: see `swap`.
     let row = sqlx::query(&format!(
         "UPDATE better_asks b SET state='working',at=now() WHERE b.track_id=(SELECT b.track_id FROM better_asks b JOIN tracks t ON t.id=b.track_id \
-           WHERE b.state='waiting' AND b.source IS NOT NULL AND t.stage='ready' AND t.file_path IS NOT NULL AND t.remote_at IS NULL AND {NOBODY_WAITS} AND NOT {PLAYED_LATELY} \
+           WHERE b.state='waiting' AND b.source IS NOT NULL AND t.stage='ready' AND t.file_path IS NOT NULL AND t.remote_at IS NULL AND b.server=$2 AND (NOT b.server OR {NOBODY_WAITS} AND NOT {PLAYS_NOW}) \
              AND NOT EXISTS (SELECT 1 FROM acquisition_jobs j WHERE j.track_id=t.id AND j.swap_source IS NOT NULL AND j.swap_error IS NULL) AND t.id::text<>ALL($1) \
              AND NOT (b.server AND EXISTS (SELECT 1 FROM better_runs r WHERE r.source=b.source AND r.rests_until>now())) \
-           ORDER BY b.server,b.tries,b.place,b.asked_at,b.track_id LIMIT 1 FOR UPDATE OF b SKIP LOCKED) \
+           ORDER BY b.tries,b.place,b.asked_at,b.track_id LIMIT 1 FOR UPDATE OF b SKIP LOCKED) \
          RETURNING b.track_id,b.server,b.source,b.tries,coalesce((SELECT role='admin' FROM users u WHERE u.id=b.user_id),false) AS admin",
-    )).bind(later::all_replacing()).fetch_optional(&state.db).await?;
+    )).bind(later::all_replacing()).bind(server).fetch_optional(&state.db).await?;
     let Some(row) = row else { return Ok(None) };
-    let asked = Asked { track: row.try_get("track_id")?, source: row.try_get("source")?, server: row.try_get("server")?, admin: row.try_get("admin")?, tries: row.try_get("tries")? };
-    // A song isn't left working when looking failed.
-    let came = match look(state, folder, &asked).await {
-        Ok(came) => came,
-        Err(reason) => {
-            eprintln!("A version of a song could not be fetched: {reason}");
-            Came::Failed("Mint couldn’t get this version this time. Try again later.".to_owned())
-        }
-    };
-    let pause = match came { Came::Again => PAUSE, _ if asked.server => RUN_PAUSE, _ => Duration::ZERO };
-    done(state, &asked, came).await?;
-    Ok(Some(pause))
+    Ok(Some(Asked { track: row.try_get("track_id")?, source: row.try_get("source")?, server: row.try_get("server")?, admin: row.try_get("admin")?, tries: row.try_get("tries")? }))
+}
+
+/// A song isn't left working when looking failed.
+async fn came_of(state: &State, asked: &Asked) -> Came {
+    let Some(folder) = &state.acquired_dir else { return Came::Again };
+    look(state, folder, asked).await.unwrap_or_else(|reason| {
+        eprintln!("A version of a song could not be fetched: {reason}");
+        Came::Failed("Mint couldn’t get this version this time. Try again later.".to_owned())
+    })
+}
+
+/// Works on one song and writes down what came of it. Gives how long a run pauses after it.
+async fn finish(state: &State, asked: &Asked) -> Duration {
+    let came = came_of(state, asked).await;
+    let again = matches!(came, Came::Again);
+    // It is back in line only after a moment, so that nothing goes round in circles.
+    if again && !asked.server { tokio::time::sleep(PAUSE).await; }
+    if let Err(reason) = done(state, asked, came).await { eprintln!("What came of a version of a song could not be written down: {reason}"); }
+    if again { PAUSE } else { RUN_PAUSE }
 }
 
 /// A song's file, its size, the server's own file, and where it came from.

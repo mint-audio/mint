@@ -67,8 +67,8 @@ export function usePress(key: string, tap: Tap | undefined) {
 }
 
 /** Everything a feature can do from one place, with the questions and sheets it opens. */
-export function FeatureSurface({ feature, from, about: subject, show, reload, children }: {
-  feature: Feature; from: ActFrom; about?: ActAbout; show?: (screen: Screen) => void; reload?: () => void; children: ReactNode;
+export function FeatureSurface({ feature, from, about: subject, show, say, reload, children }: {
+  feature: Feature; from: ActFrom; about?: ActAbout; show?: (screen: Screen) => void; /** Says it in a place of its own, not in a message of Mint's. */ say?: (message: string) => void; reload?: () => void; children: ReactNode;
 }) {
   const { showToast } = useToast(), { play, queue } = useSongRefs(), look = useFeatureLook();
   const [sheet, setSheet] = useState<Sheet | null>(null), [question, setQuestion] = useState<{ ask: Ask; answer: (yes: boolean) => void } | null>(null);
@@ -82,7 +82,7 @@ export function FeatureSurface({ feature, from, about: subject, show, reload, ch
   };
   const hands: FeatureHands = {
     feature, from, about: subject, look, request: featureRequest, ask, play, queue, sheet: setSheet, close: () => setSheet(null),
-    say: (message, failed, open) => showToast(message, failed ? "error" : "neutral", open && { label: "Open", onAction: open }),
+    say: (message, failed, open) => say && !failed && !open ? say(message) : showToast(message, failed ? "error" : "neutral", open && { label: "Open", onAction: open }),
     page: (page, item, instead) => leave(pageHref(feature, page, item), instead), open: (place) => leave(PLACES[place]), album: (id) => leave(albumPath(id)), artist: (id) => leave(artistPath(id)),
     web: (url) => void ask({ title: `Open ${new URL(url).hostname}?`, text: "This opens outside Mint, in a new tab.", yes: "Open" }).then((yes) => { if (yes) window.open(url, "_blank", "noopener,noreferrer"); }),
     async playlist(name, songs) { const { id } = await createPlaylist(name); await addToPlaylist(id, songs); window.dispatchEvent(new Event("mint:music-changed")); return () => navigate(`/app/collection/${encodeURIComponent(id)}`); },

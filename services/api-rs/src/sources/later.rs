@@ -5,6 +5,8 @@
 use super::*;
 
 const PAUSE: Duration = Duration::from_secs(60);
+/// How long a copy that is here waits for its song to stop.
+const PATIENCE: Duration = Duration::from_secs(3600);
 /// Nobody waits, so slow sources get the time too.
 const LOOK: Duration = Duration::from_secs(10);
 
@@ -158,7 +160,14 @@ pub(super) async fn swap(state: &State, folder: &Folder, wanted: &Wanted, path: 
         let _ = std::fs::remove_file(&new.path);
         return Ok(Swap::Worse);
     }
-    let listened = sqlx::query_scalar::<_, bool>(&format!("SELECT {PLAYED_LATELY} FROM tracks t WHERE t.id=$1::uuid")).bind(track).fetch_optional(&state.db).await;
+    // It is here. What somebody asked for takes its place the moment the song stops; what the server looks for itself
+    // comes another time.
+    let patient = tokio::time::Instant::now() + PATIENCE;
+    let listened = loop {
+        let listened = sqlx::query_scalar::<_, bool>(&format!("SELECT {PLAYS_NOW} FROM tracks t WHERE t.id=$1::uuid")).bind(track).fetch_optional(&state.db).await;
+        if !matches!(listened, Ok(Some(true))) || take == choose::Take::Better || tokio::time::Instant::now() >= patient { break listened; }
+        tokio::time::sleep(Duration::from_secs(1)).await;
+    };
     if !matches!(listened, Ok(Some(false))) {
         let _ = std::fs::remove_file(&new.path);
         return listened.map(|_| Swap::Listened);

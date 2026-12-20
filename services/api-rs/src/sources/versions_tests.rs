@@ -79,6 +79,18 @@ async fn on_the_web(id: &'static str, name: &'static str, tunes: Vec<Tune>, slow
 }
 
 impl World {
+    /// Devices play these songs right now, as their heartbeats say.
+    async fn listens(&self, tracks: &[Uuid]) -> Result<()> {
+        sqlx::query("INSERT INTO connected_devices(user_id,token_hash,name,state,heard_at) SELECT $1,'listens-'||track,'Phone',jsonb_build_object('playing',true,'trackId',track),now() FROM unnest($2::uuid[]) track").bind(uuid(1)).bind(tracks).execute(&self.db).await?;
+        Ok(())
+    }
+
+    /// They stopped a while ago, and still show the songs.
+    async fn silence(&self) -> Result<()> {
+        sqlx::query("UPDATE connected_devices SET heard_at=now()-interval '2 minutes'").execute(&self.db).await?;
+        Ok(())
+    }
+
     /// A member adds one song of one source; it is saved at once.
     async fn add_song(&self, user: u128, source: &str, title: &str) -> Result<Uuid> {
         let plugin = plugins::supply::all(&self.state).await.into_iter().find(|plugin| plugin.key() == source).context("the source")?;
@@ -314,22 +326,24 @@ async fn a_copy_that_isnt_as_good_as_it_said_changes_nothing() -> Result<()> {
     Ok(())
 }
 
-/// No file changes under a listener, nor while somebody waits for a download.
+/// That somebody has just played the song holds nothing up, nor does a download of another one.
 #[tokio::test]
-async fn a_pick_waits_while_somebody_may_be_listening() -> Result<()> {
+async fn a_pick_waits_for_nothing_but_its_own_song() -> Result<()> {
     let Shops { vault, world, songs, _dir, quick: _quick, shiny: _shiny } = shops(1).await?;
     let song = songs[0];
     sqlx::query("INSERT INTO music_history(user_id,track_id,listened_ms) VALUES($1,$2,1000)").bind(uuid(1)).bind(song).execute(&world.db).await?;
     ensure!(world.pick("ada", song, "program:vault").await?.0 == 202);
-    let sheet = world.sheet("ada", song).await?;
-    ensure!(sheet["pick"]["state"] == "waiting" && row(&sheet, "program:vault")["state"] == "waiting" && row(&sheet, "program:vault")["note"] == "Waiting until nobody is listening", "{sheet}");
-    ensure!(!better::one(&world.state).await?);
-    sqlx::query("UPDATE music_history SET created_at=now()-interval '3 hours'").execute(&world.db).await?;
     let waiting: Uuid = sqlx::query_scalar("INSERT INTO tracks(title,artist,stage,source,catalog_song_key) VALUES('Soon','Paper Lanterns','queued','cobalt','plugin:soon') RETURNING id").fetch_one(&world.db).await?;
-    ensure!(!better::one(&world.state).await?);
     let sheet = world.sheet("ada", song).await?;
-    ensure!(row(&sheet, "program:vault")["note"] == "Waiting while members wait for downloads", "{sheet}");
+    ensure!(row(&sheet, "program:vault")["state"] == "getting" && row(&sheet, "program:vault")["note"].is_null(), "{sheet}");
+    // Only what the server does by itself lets downloads and listeners go first.
+    sqlx::query("UPDATE better_asks SET server=true").execute(&world.db).await?;
+    ensure!(!better::one(&world.state).await?);
     sqlx::query("DELETE FROM tracks WHERE id=$1").bind(waiting).execute(&world.db).await?;
+    world.listens(&[song]).await?;
+    ensure!(!better::one(&world.state).await? && vault.count("file") == 0);
+    world.silence().await?;
+    sqlx::query("UPDATE better_asks SET server=false").execute(&world.db).await?;
     // The pick is shown also while its plugin is switched off.
     world.set(json!({"on": {"program:vault": false}})).await?;
     let sheet = world.sheet("ada", song).await?;
@@ -348,8 +362,7 @@ async fn a_pick_waits_while_somebody_may_be_listening() -> Result<()> {
     Ok(())
 }
 
-/// History knows a play only once it is over; the device that plays says so before. And somebody may begin to listen while
-/// the new copy comes.
+/// No file changes under a listener, but the new one is fetched meanwhile and takes over the moment the song stops.
 #[tokio::test]
 async fn a_song_that_plays_right_now_keeps_its_file() -> Result<()> {
     let Shops { vault, world, songs, _dir, quick: _quick, shiny: _shiny } = shops(1).await?;
@@ -360,20 +373,37 @@ async fn a_song_that_plays_right_now_keeps_its_file() -> Result<()> {
     let says = async |state: Value| sqlx::query(&format!("UPDATE connected_devices SET state=$2,{} WHERE user_id=$1", crate::device_poll::HEARD)).bind(uuid(1)).bind(state).execute(&world.db).await;
     says(playing(true, song)).await?;
     ensure!(world.pick("ada", song, "program:vault").await?.0 == 202);
-    let sheet = world.sheet("ada", song).await?;
-    ensure!(row(&sheet, "program:vault")["state"] == "waiting" && row(&sheet, "program:vault")["note"] == "Waiting until nobody is listening", "{sheet}");
-    ensure!(!better::one(&world.state).await? && vault.count("file") == 0);
-    // Paused it may go on, with another song it won't.
-    says(playing(false, song)).await?;
-    ensure!(!better::one(&world.state).await?);
-    says(playing(false, uuid(77))).await?;
     let working = tokio::spawn({ let state = world.state.clone(); async move { better::one(&state).await } });
-    until("the file to be asked for", Duration::from_secs(10), async || Ok(vault.count("file") == 1)).await?;
-    says(playing(true, song)).await?;
-    ensure!(working.await?? && world.codec(song).await?.as_deref() == Some("mp3") && world.files_kept()? == 1 && world.state_of(song).await?.as_deref() == Some("waiting"));
-    // Paused for hours, it isn't listened to any more.
-    sqlx::query("UPDATE connected_devices SET heard_at=now()-interval '3 hours'").execute(&world.db).await?;
-    ensure!(better::one(&world.state).await? && world.codec(song).await?.as_deref() == Some("flac"));
+    // It comes at once and lies ready, while the old one plays on.
+    until("the new file to be here", Duration::from_secs(10), async || Ok(world.files_kept()? == 2)).await?;
+    tokio::time::sleep(Duration::from_millis(1500)).await;
+    ensure!(!working.is_finished() && vault.count("file") == 1 && world.codec(song).await?.as_deref() == Some("mp3"));
+    let sheet = world.sheet("ada", song).await?;
+    ensure!(row(&sheet, "program:vault")["state"] == "waiting" && row(&sheet, "program:vault")["note"] == "Takes over as soon as the song stops playing", "{sheet}");
+    // Somebody else who wants the same gets the one that is on its way.
+    ensure!(world.pick("root", song, "program:vault").await?.0 == 202 && vault.count("file") == 1);
+    // After a short pause it may go on; with another song on that device it takes over.
+    says(playing(false, song)).await?;
+    tokio::time::sleep(Duration::from_millis(1500)).await;
+    ensure!(!working.is_finished());
+    says(playing(false, uuid(77))).await?;
+    ensure!(working.await?? && world.codec(song).await?.as_deref() == Some("flac") && world.files_kept()? == 1 && vault.count("file") == 1);
+    ensure!(world.state_of(song).await?.as_deref() == Some("done"));
+    Ok(())
+}
+
+/// Many picks come next to each other: one whose song plays holds up no other.
+#[tokio::test]
+async fn picks_dont_wait_for_each_other() -> Result<()> {
+    let Shops { vault: _vault, world, songs, _dir, quick: _quick, shiny: _shiny } = shops(3).await?;
+    world.listens(&songs[..1]).await?;
+    sqlx::query("UPDATE connected_devices SET heard_at=now()+interval '1 hour'").execute(&world.db).await?;
+    for song in &songs { ensure!(world.pick("ada", *song, "program:vault").await?.0 == 202); }
+    tokio::spawn(better::run(world.state.clone()));
+    for song in &songs[1..] { until("the others", Duration::from_secs(20), async || Ok(world.state_of(*song).await?.as_deref() == Some("done"))).await?; }
+    ensure!(world.state_of(songs[0]).await?.as_deref() == Some("working") && world.codec(songs[0]).await?.as_deref() == Some("mp3"));
+    world.silence().await?;
+    until("the one that played", Duration::from_secs(10), async || Ok(world.codec(songs[0]).await?.as_deref() == Some("flac"))).await?;
     Ok(())
 }
 
@@ -507,13 +537,13 @@ async fn a_slow_plugin_confuses_no_albums_pick() -> Result<()> {
     ensure!(begun.elapsed() < Duration::from_secs(5) && body["askingDone"] == false && row(&body, "program:vault")["has"] == 2, "{body}");
     let use_it = async |source: &str| ask(world.port, Some("ada"), "POST", "/api/sources/albums/versions", Some(json!({"kind": "library", "id": id, "source": source}))).await;
     ensure!(use_it("nonsense").await?.0 == 404 && world.asks().await?.is_empty());
-    // Two are to come; one of them was just played.
-    sqlx::query("INSERT INTO music_history(user_id,track_id,listened_ms) VALUES($1,$2,1000)").bind(uuid(1)).bind(songs[0]).execute(&world.db).await?;
+    // Two are to come; one of them plays right now.
+    world.listens(&songs[..1]).await?;
     ensure!(use_it("program:vault").await?.1 == json!({"asked": 2, "already": 0, "none": 3}));
     ensure!(world.asks().await?.len() == 2 && sqlx::query_scalar::<_, i32>("SELECT songs FROM better_days").fetch_one(&world.db).await? == 2);
     let body = view().await?;
     let vaults = row(&body, "program:vault");
-    ensure!(vaults["getting"] == 1 && vaults["waiting"] == 1 && vaults["note"] == "Waiting until nobody is listening", "{body}");
+    ensure!(vaults["getting"] == 1 && vaults["waiting"] == 1 && vaults["note"] == "Takes over as soon as the song stops playing", "{body}");
     // One whose turn came for another plugin just before isn't taken over, and doesn't count for the day.
     sqlx::query("UPDATE better_asks SET state='working' WHERE track_id=$1").bind(songs[1]).execute(&world.db).await?;
     ensure!(better::pick(&world.db, uuid(1), "program:quick", &[songs[1]]).await? == Some(0));
@@ -641,11 +671,11 @@ async fn an_administrator_uses_a_plugin_for_every_song_it_may_improve() -> Resul
     let table = world.table().await?;
     let run = &row(&table, "program:vault")["run"];
     ensure!(run["done"] == 2 && run["of"] == 4 && run["replaced"] == 2 && run["nothing"] == 0 && run["failed"] == 0 && row(&table, "program:vault")["plays"] == 3, "{table}");
-    // Every song left was just played.
+    // Every song left plays somewhere.
     let left: Vec<Uuid> = world.asks().await?.into_iter().filter(|(_, state, ..)| state == "waiting").map(|(track, ..)| track).collect();
-    sqlx::query("INSERT INTO music_history(user_id,track_id,listened_ms) SELECT $1,unnest($2::uuid[]),1001").bind(uuid(1)).bind(&left).execute(&world.db).await?;
+    world.listens(&left).await?;
     ensure!(row(&world.table().await?, "program:vault")["run"]["paused"] == "listening" && !better::one(&world.state).await?);
-    sqlx::query("DELETE FROM music_history WHERE listened_ms=1001").execute(&world.db).await?;
+    world.silence().await?;
 
     // Ada picks one more; then the administrator stops. Her pick stays, the run's waiting song doesn't.
     ensure!(left.len() == 2 && world.pick("ada", left[0], "program:vault").await?.0 == 202);
@@ -762,12 +792,13 @@ async fn a_notice_is_never_lost_and_goes_with_its_plugin() -> Result<()> {
     Ok(())
 }
 
-/// "Use them by itself": the run starts when the plugin is added, and a song played lately waits.
+/// "Use them by itself": the run starts when the plugin is added, and a song that plays waits.
 #[tokio::test]
 async fn a_new_plugins_better_copies_are_used_by_itself() -> Result<()> {
     let (world, songs, _quick, dir) = only_quick(2).await?;
     ensure!(world.set(json!({"whenAdded": "auto"})).await?["whenAdded"] == "auto");
-    sqlx::query("INSERT INTO music_history(user_id,track_id,listened_ms,created_at) VALUES($1,$2,1000,now()-interval '30 minutes')").bind(uuid(1)).bind(songs[1]).execute(&world.db).await?;
+    world.listens(&songs[1..]).await?;
+    sqlx::query("UPDATE connected_devices SET heard_at=now()+interval '1 hour'").execute(&world.db).await?;
     tokio::spawn(better::run(world.state.clone()));
     let (fetched, _server) = add_vault(&world, &dir.0).await?;
     until("the run to start", Duration::from_secs(10), async || Ok(world.asks().await?.len() == 2)).await?;
@@ -776,9 +807,9 @@ async fn a_new_plugins_better_copies_are_used_by_itself() -> Result<()> {
     let table = world.table().await?;
     let run = table["rows"].as_array().and_then(|rows| rows.iter().find(|row| row["name"] == "Vault")).map(|row| &row["run"]).context("Vault")?;
     ensure!(run["automatic"] == true && run["done"] == 1 && run["of"] == 2 && run["paused"] == "listening", "{table}");
-    // Two hours later it comes too.
-    sqlx::query("UPDATE music_history SET created_at=now()-interval '3 hours'").execute(&world.db).await?;
-    until("the song played earlier", Duration::from_secs(60), async || Ok(world.state_of(songs[1]).await?.as_deref() == Some("done"))).await?;
+    // Afterwards it comes too.
+    world.silence().await?;
+    until("the song that played", Duration::from_secs(60), async || Ok(world.state_of(songs[1]).await?.as_deref() == Some("done"))).await?;
     ensure!(world.codec(songs[1]).await?.as_deref() == Some("flac") && world.files_kept()? == 2 && fetched.load(Ordering::Relaxed) == 2);
     Ok(())
 }

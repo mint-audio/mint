@@ -30,7 +30,7 @@ The phone's Reduce Motion setting is read with `src/hooks/useReduceMotion.ts`; R
 - **Imported by:** [`mix`](mix.md), [`wrapped`](wrapped.md)
 - **Live detail:** `npm run agents -- map mobile` (exports, line counts, cross-domain import edges).
 
-### Owned files (256)
+### Owned files (258)
 
 - `apps/mobile/` `.gitignore`, `App.tsx`, `README.md`, `app.json`, `build-apk.sh`, `eas.json`, `icon.png`, `metro.config.js`, `package.json`, `tsconfig.json`
 - `apps/mobile/assets/` `icon-background.png`, `icon-leaf.png`, `icon-themed.png`
@@ -59,7 +59,7 @@ The phone's Reduce Motion setting is read with `src/hooks/useReduceMotion.ts`; R
 - `apps/mobile/src/features/library/` `DownloadButton.tsx`, `ItemMenu.tsx`, `controls.tsx`, `data.ts`, `downloads.ts`, `extras.ts`, `hooks.tsx`, `styles.ts`
 - `apps/mobile/src/features/plan/` `PlanCards.tsx`, `PlanHost.tsx`, `state.ts`
 - `apps/mobile/src/features/player/` `LyricCard.tsx`, `MusicVideo.tsx`, `SingWait.tsx`, `SleepSheet.tsx`, `SongShape.tsx`, `SoundSheet.tsx`, `engine.ts`, `panels.tsx`, `remote.ts`, `usePlayer.ts`
-- `apps/mobile/src/features/plugins/` `actions.tsx`, `artist.tsx`, `bell.tsx`, `blocks.tsx`, `form.tsx`, `home.tsx`, `icons.tsx`, `load.ts`, `page.tsx`, `panel.tsx`, `picture.tsx`, `places.tsx`, `settings.tsx`, `songs.tsx`, `styles.ts`, `surface.tsx`
+- `apps/mobile/src/features/plugins/` `actions.tsx`, `artist.tsx`, `bell.tsx`, `blocks.tsx`, `companion.tsx`, `form.tsx`, `home.tsx`, `icons.tsx`, `load.ts`, `page.tsx`, `panel.tsx`, `picture.tsx`, `places.tsx`, `settings.tsx`, `songs.tsx`, `styles.ts`, `surface.tsx`
 - `apps/mobile/src/features/settings/` `LookSheet.tsx`, `ThemeSheet.tsx`, `styles.ts`, `sync.ts`, `theme.ts`, `ui.tsx`, `update.tsx`
 - `apps/mobile/src/features/social/` `Blends.tsx`, `JamReactions.tsx`, `JamSheet.tsx`, `actions.ts`, `avatar.tsx`, `controls.tsx`, `follow.ts`, `jam.tsx`, `people.tsx`, `profile.tsx`
 - `apps/mobile/src/features/stations/` `store.ts`
@@ -67,7 +67,7 @@ The phone's Reduce Motion setting is read with `src/hooks/useReduceMotion.ts`; R
 - `apps/mobile/src/navigation/` `RootNavigator.tsx`, `Wide.tsx`, `linkRoute.ts`, `links.tsx`, `live.ts`
 - `apps/mobile/src/screens/` `AlbumScreen.tsx`, `ArtistScreen.tsx`, `BlendScreen.tsx`, `CollectionScreen.tsx`, `DevicesScreen.tsx`, `DownloadsScreen.tsx`, `FeatureScreen.tsx`, `HelpScreen.tsx`, `HomeScreen.tsx`, `ImportsScreen.tsx`, `LibraryScreen.tsx`, `LinkScreen.tsx`, `MixScreen.tsx`, `NowPlayingScreen.tsx`, `PlanScreen.tsx`, `PlaylistsScreen.tsx`, `ReleaseScreen.tsx`, `ReportScreen.tsx`, `SavedAlbumsScreen.tsx`, `SearchScreen.tsx`, `SettingsScreen.tsx`, `SocialScreen.tsx`, `SourcesScreen.tsx`, `StationScreen.tsx`, `WelcomeScreen.tsx`, `index.tsx`
 - `apps/mobile/src/services/` `catalog.ts`, `client.ts`, `health.tsx`, `network.ts`, `polyfills.ts`, `transport.ts`
-- `apps/mobile/src/ui/` `backdrop.tsx`, `cards.tsx`, `cover.tsx`, `headers.tsx`, `icons.tsx`, `likeButton.tsx`, `looks.tsx`, `origin.tsx`, `pageHeader.tsx`, `player.tsx`, `playerSheet.tsx`, `primitives.tsx`, `reorder.tsx`, `richText.tsx`, `rows.tsx`, `share.ts`, `sheets.tsx`, `swipe.tsx`, `switch.tsx`, `text.tsx`, `theme.ts`, `trackActions.tsx`, `versions.tsx`, `wash.tsx`
+- `apps/mobile/src/ui/` `backdrop.tsx`, `cards.tsx`, `cover.tsx`, `headers.tsx`, `icons.tsx`, `letters.tsx`, `likeButton.tsx`, `looks.tsx`, `origin.tsx`, `pageHeader.tsx`, `player.tsx`, `playerSheet.tsx`, `primitives.tsx`, `reorder.tsx`, `richText.tsx`, `rows.tsx`, `share.ts`, `sheets.tsx`, `swipe.tsx`, `switch.tsx`, `text.tsx`, `theme.ts`, `trackActions.tsx`, `versions.tsx`, `wash.tsx`
 - `apps/mobile/tests/` `Car.test.mjs`, `Discover.test.mjs`, `Downloads.test.mjs`, `Extras.test.mjs`, `Jam.test.mjs`, `Library.test.mjs`, `MintDspTest.c`, `MintDspTest.java`, `Player.test.mjs`, `along.test.tsx`, `assistant.test.tsx`, `car.test.tsx`, `cast.test.tsx`, `choosing.test.tsx`, `describedArtist.test.tsx`, `deviceQueue.test.tsx`, `devices.test.tsx`, `features.test.tsx`, `history.test.tsx`, `host.test.tsx`, `imports.test.tsx`, `jam.test.tsx`, `jest.setup.js`, `links.test.tsx`, `listener.test.tsx`, `lockScreen.test.tsx`, `mixes.test.tsx`, `picture.js`, `plan.test.tsx`, `plugins.test.mjs`, `quiet.test.tsx`, `session.test.tsx`, `slideSong.test.tsx`, `sound.test.tsx`, `sources.test.tsx`, `starters.test.tsx`, `theme.test.tsx`, `transport.test.mjs`, `update.test.tsx`, `versions.test.tsx`, `worklets.test.mjs`, `wrapped.test.tsx`
 
 ### Validate

@@ -12,6 +12,7 @@ import { PlayerDevices } from "./player-devices";
 import { JamButton } from "./jam-button";
 import { health } from "@/browser/health";
 import { apps } from "@/browser/features/apps";
+import { Companions } from "@/browser/features/companion";
 import { AppFrames } from "@/browser/features/app-frames";
 import { useFeatures } from "@/browser/features/api";
 import { useImports } from "@/browser/imports";
@@ -854,6 +855,7 @@ export function MusicStage({ children }: { children: React.ReactNode }) {
   return <div className="relative min-h-0 flex-1">
     <main id={nowPlaying ? undefined : "listening-content"} tabIndex={nowPlaying ? undefined : -1} className="listening-content h-full overflow-y-auto scrollbar-thin">{children}</main>
     <AppFrames />
+    {!nowPlaying && !panel && <Companions />}
     {!nowPlaying && panel === "queue" && <PlayerPanel title="Queue" close={closeQueue}><PlayerQueue state={player.state} command={player.command} /></PlayerPanel>}
     {!nowPlaying && panel === "lyrics" && <StageLyrics close={closeQueue} />}
     <PlayerSheetSlot active={nowPlaying || sheetActive}>

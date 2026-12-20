@@ -15,6 +15,7 @@ import { RichText } from "../../ui/richText";
 import { Sheet, SheetRow, useSheet } from "../../ui/sheets";
 import { Text } from "../../ui/text";
 import { colors as c, tint } from "../../ui/theme";
+import { CompanionBlock } from "./companion";
 import { FeatureForm } from "./form";
 import { FeatureGlyph } from "./icons";
 import { FeaturePicture, FeatureSleeve, onColors } from "./picture";
@@ -186,6 +187,7 @@ function BlockView({ block, at, small, menu, lead, top }: { block: Block; small?
   switch (block.kind) {
     case "hero": return <Hero block={block} at={at} small={small} menu={menu} lead={lead} top={top} />;
     case "heading": return <PartHeading title={block.title} text={block.text} button={block.button} at={at} small={small} />;
+    case "companion": return <CompanionBlock companion={block.companion} at={at} />;
     case "text": return <RichText text={block.text} open={href => { if (/^https:\/\//.test(href)) void run.press(`${at}:link`, { do: "web", url: href }); }} />;
     case "notice": return <View accessibilityRole={block.tone === "danger" || block.tone === "warn" ? "alert" : undefined} style={[f.card, f.notice]}>
       <FeatureGlyph icon={block.icon ?? (block.tone === "good" ? "check" : block.tone === "plain" ? "bell" : block.tone === "accent" ? "sparkles" : "shield")} size={22} color={toned(block.tone, c.muted)} />

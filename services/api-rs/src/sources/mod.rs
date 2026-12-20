@@ -32,10 +32,15 @@ const GOOD_KBITS: u32 = 160;
 /// Work in the background waits while a member waits for a download.
 const NOBODY_WAITS: &str = "NOT EXISTS (SELECT 1 FROM acquisition_jobs w WHERE w.state IN ('queued','running') AND NOT w.background) \
     AND NOT EXISTS (SELECT 1 FROM tracks w WHERE w.catalog_song_key LIKE 'plugin:%' AND w.stage IN ('queued','importing'))";
-/// Nor is a song `t` replaced that somebody listened to lately, and may still be listening to. History knows a play only
+/// Nor does Mint by itself look for a better copy of a song `t` that somebody listened to lately, and may still be listening to. History knows a play only
 /// once it is over; until then the device that plays it says so.
 const PLAYED_LATELY: &str = "(EXISTS (SELECT 1 FROM music_history h WHERE h.track_id=t.id AND h.created_at>now()-interval '2 hours') \
     OR EXISTS (SELECT 1 FROM connected_devices d WHERE d.heard_at>now()-interval '2 hours' AND d.state->>'trackId'=t.id::text))";
+/// A song `t` that plays somewhere at this moment. Devices say so at least every ten seconds; half a minute also
+/// covers a short pause and a lost connection. A copy that somebody asked for is fetched at once all the same, and only
+/// takes its place when the song stops. What was played before holds up nothing, nor does a song that stands still on
+/// some device since yesterday.
+const PLAYS_NOW: &str = "EXISTS (SELECT 1 FROM connected_devices d WHERE d.heard_at>now()-interval '30 seconds' AND d.state->>'trackId'=t.id::text)";
 /// The songs `t` whose file plugins could replace: saved ones, but not the server's own music nor songs on another server.
 const REPLACEABLE: &str = "t.stage='ready' AND t.file_path IS NOT NULL AND t.existing_file_path IS NULL AND t.remote_at IS NULL \
     AND (t.source='cobalt' AND t.youtube_video_id IS NOT NULL OR t.catalog_song_key LIKE 'plugin:%')";

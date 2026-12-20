@@ -51,7 +51,7 @@ test("a picked version says how it goes, and the album's songs can all use the b
     pick: { source: "p1", state: "working" },
   })} />);
   assert.match(getting, /Getting it… about 2 min/);
-  assert.match(getting, /Waiting until nobody is listening/);
+  assert.match(getting, /Takes over as soon as the song stops playing/);
   assert.match(getting, />Use Shop for the whole album</);
   assert.doesNotMatch(getting, /role="status"/, "a pick under way is told in its row");
   const kept = render(<SongVersionsView busy={false} onUse={nothing} versions={song({ versions: [version({ state: "playing", source: "p0", name: "Tube" }), version({})], pick: { source: "p1", state: "nothing" } })} />);
@@ -81,12 +81,12 @@ test("the server's own file has no choices", () => {
 test("an album's Versions say how many of its songs each plugin has", () => {
   const html = render(<AlbumVersionsView busy={false} onUse={nothing} versions={albumVersions({ songs: 12, versions: [
     { source: "p1", name: "Shop", level: "lossless", has: 10, of: 12, best: true, canUse: true }, { source: "p2", name: "Tube", level: "standard", has: 12, of: 12, plays: 12, best: false, canUse: false },
-    { source: "p3", name: "Slow", level: "lossless", has: 12, of: 12, getting: 5, best: false, canUse: false }, { source: "p5", name: "Later", level: "lossless", has: 12, of: 12, waiting: 12, note: "Waiting until nobody is listening", best: false, canUse: false },
+    { source: "p3", name: "Slow", level: "lossless", has: 12, of: 12, getting: 5, best: false, canUse: false }, { source: "p5", name: "Later", level: "lossless", has: 12, of: 12, waiting: 12, note: "Takes over as soon as the song stops playing", best: false, canUse: false },
     { source: "p4", name: "Fake", level: "unknown", has: 12, of: 12, distrusted: true, best: false, canUse: false }] })} />);
   assert.match(html, /Has 10 of 12 songs/);
   assert.match(html, />Playing</);
   assert.match(html, /Getting 5 songs…/);
-  assert.match(html, /<p class="[^"]*">Waiting until nobody is listening</, "no spinner for songs that only wait");
+  assert.match(html, /<p class="[^"]*">Takes over as soon as the song stops playing</, "no spinner for songs that only wait");
   assert.doesNotMatch(html, /Getting 12 songs/);
   assert.match(html, /border-dashed.*Says more than its files were/);
   assert.match(html, /Has all 12 songs/);

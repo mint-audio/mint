@@ -60,7 +60,7 @@ async function copy(text: string) {
 }
 
 type Moves = React.ContextType<typeof PageMoves>;
-type Where = { feature: Feature; from: ActFrom; about?: ActAbout; show?: (screen: Screen) => void; reload?: () => void };
+type Where = { feature: Feature; from: ActFrom; about?: ActAbout; show?: (screen: Screen) => void; /** Says it in a place of its own, not in a message of Mint's. */ say?: (message: string) => void; reload?: () => void };
 type Surface = { screen: ScreenProps; feature: Feature; run: FeatureRun; inSheet?: boolean; /** Where the page is, for its tabs. */ current?: { page: string; item?: string }; /** Changes the page that is open, for its tabs. */ turn?: (page: string, item?: string) => void };
 const SurfaceContext = createContext<Surface | null>(null);
 /** The feature that the blocks around here belong to. */
@@ -70,12 +70,12 @@ export const useSurface = () => useContext(SurfaceContext)!;
 function makeRun(now: () => Where & { screen: ScreenProps; open: ReturnType<typeof useSheet>; store: ImportStore | null; look: string; moves: Moves }) {
   let shown = false;
   const run: FeatureRun = createFeatureRun((): FeatureHands => {
-    const { screen, open, store, look, moves, feature, from, about, show, reload } = now(), { client, go } = screen;
+    const { screen, open, store, look, moves, feature, from, about, show, say, reload } = now(), { client, go } = screen;
     const close = () => { if (shown) open(null); shown = false; };
     return {
       feature, from, about, look, ask, copy, close, offline: screen.offline, ...songHands(screen, store),
       request: (path, method, body) => client.request(path, method, body),
-      say: (message, _failed, onOpen) => screen.notify(message, onOpen, "Open"),
+      say: (message, failed, onOpen) => say && !failed && !onOpen ? say(message) : screen.notify(message, onOpen, "Open"),
       page: (page, item, instead) => { close(); const to = featureRoute(feature, page, item); if (instead && from.page && moves) moves.instead(to); else go(to); }, open: place => { close(); go(PLACES[place]); },
       album: id => { close(); go({ kind: "album", id }); }, artist: id => { close(); go({ kind: "artist", id }); },
       web: url => void ask({ title: `Open ${/^https:\/\/([^/?#]+)/i.exec(url)?.[1] ?? "this page"}?`, text: "This opens outside Mint, in your browser.", yes: "Open" }).then(yes => { if (yes) void Linking.openURL(url).catch(() => screen.notify("Couldn’t open your browser.")); }),

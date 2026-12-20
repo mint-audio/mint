@@ -90,6 +90,13 @@ fn text(value: &Value, most: usize) -> Option<Value> {
     (!text.is_empty()).then(|| json!(text))
 }
 
+/// Letters that stand in lines of the same width: up to 8 lines of 24.
+fn drawing(frame: &str) -> Option<String> {
+    let lines: Vec<String> = frame.split('\n').take(8).map(|line| line.chars().filter(|c| !c.is_control()).take(24).collect()).collect();
+    let wide = lines.iter().map(|line| line.trim_end().chars().count()).max().filter(|wide| *wide > 0)?;
+    Some(lines.iter().map(|line| format!("{:<wide$}", line.chars().take(wide).collect::<String>())).collect::<Vec<_>>().join("\n"))
+}
+
 fn yes(value: &Value) -> Option<Value> { (*value == true).then_some(Value::Bool(true)) }
 
 fn word(value: &Value, known: &[&str]) -> Option<Value> { value.as_str().filter(|word| known.contains(word)).map(|word| json!(word)) }
@@ -261,6 +268,7 @@ impl<'a> Drawer<'a> {
             "hero" => vec![("kicker", text(&b["kicker"], 80)), ("title", Some(title()?)), ("text", said()), ("picture", self.art(&b["picture"])), ("round", yes(&b["round"])), ("buttons", self.buttons(&b["buttons"], 3, inside))],
             "heading" => vec![("title", Some(title()?)), ("text", said()), ("button", one())],
             "text" => vec![("text", Some(said()?))],
+            "companion" => vec![("companion", Some(self.companion(&b["companion"])?))],
             "notice" => vec![("tone", tone(&b["tone"]).or_else(|| Some(json!("plain")))), ("title", title()), ("text", Some(said()?)), ("icon", icon(&b["icon"])), ("button", one())],
             "scene" => {
                 let spots = self.list(&b["spots"], 24, |spot| {
@@ -306,7 +314,7 @@ impl<'a> Drawer<'a> {
             "empty" => vec![("icon", icon(&b["icon"]).or_else(|| Some(json!("puzzle")))), ("title", Some(title()?)), ("text", said()), ("button", one())],
             _ => return None,
         });
-        const KNOWN: [&str; 15] = ["hero", "heading", "text", "notice", "scene", "cards", "rows", "songs", "stats", "progress", "bars", "tabs", "buttons", "form", "empty"];
+        const KNOWN: [&str; 16] = ["companion", "hero", "heading", "text", "notice", "scene", "cards", "rows", "songs", "stats", "progress", "bars", "tabs", "buttons", "form", "empty"];
         if word(&b["kind"], &KNOWN).is_none() { return Err(()); }
         Ok(read())
     }
@@ -333,6 +341,19 @@ impl<'a> Drawer<'a> {
 
     pub fn panel(&self, given: &Value) -> Option<Value> {
         Some(object([("blocks", Some(json!(self.blocks(&given["blocks"], false)?))), ("colors", pair(&given["colors"]))]))
+    }
+
+    /// A creature made of letters. It moves by showing its `frames` in turn, or those of `dance` while music plays.
+    pub fn companion(&self, given: &Value) -> Option<Value> {
+        let frames = |given: &Value| {
+            let frames: Vec<String> = given.as_array().into_iter().flatten().filter_map(|frame| drawing(frame.as_str()?)).take(8).collect();
+            (!frames.is_empty()).then(|| json!(frames))
+        };
+        let color = given["color"].as_str().filter(|color| colors(&json!([color, color])).is_some());
+        let says = text(&given["say"]["text"], 140).zip(given["say"]["id"].as_str().filter(|id| (1..=80).contains(&id.len()))).map(|(text, id)| json!({"id": id, "text": text}));
+        Some(object([("name", Some(text(&given["name"], 40)?)), ("about", text(&given["about"], 200)), ("color", color.map(|color| json!(color))), ("frames", Some(frames(&given["frames"])?)),
+            ("dance", frames(&given["dance"])), ("happy", frames(&given["happy"])), ("pace", given["pace"].as_u64().map(|pace| json!(pace.clamp(250, 5_000)))), ("say", says),
+            ("tap", self.tap(&given["tap"], false)), ("buttons", self.buttons(&given["buttons"], 2, false))]))
     }
 
     /// What happens after a button. Nothing readable is an answer without words.

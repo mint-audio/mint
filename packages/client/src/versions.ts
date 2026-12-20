@@ -75,8 +75,8 @@ export const forAlbum = (rows: readonly Version[], pick?: VersionPick | null): V
 /** Whether to ask again: plugins are still being asked, or a pick is under way. */
 export const keepAsking = ({ askingDone, pick, versions }: SongVersions) =>
   !askingDone || pick?.state === "waiting" || pick?.state === "working" || versions.some(({ state }) => state === "getting" || state === "waiting");
-/** After how many milliseconds: in no hurry where a pick only waits, such as until nobody is listening, which can take hours. */
-const SOON = 2000, SLOW = 15_000;
+/** After how many milliseconds: less often where a pick only waits for its song to stop. */
+const SOON = 2000, SLOW = 5000;
 export const songPace = ({ askingDone, versions }: SongVersions) => askingDone && versions.some(({ state }) => state === "waiting") ? SLOW : SOON;
 
 /** "about 2 min". */
@@ -90,7 +90,7 @@ export const versionDetail = ({ format, proven, wait, state }: Pick<Version, "fo
 export const versionNote = ({ name, level, state, wait, note }: Pick<Version, "name" | "level" | "state" | "wait" | "note">): string | null => note ?? (
   state === "asking" ? `Asking ${name}…`
     : state === "getting" ? `Getting it…${wait === null ? "" : ` ${waitLabel(wait)}`}`
-    : state === "waiting" ? "Waiting until nobody is listening"
+    : state === "waiting" ? "Takes over as soon as the song stops playing"
     : state === "distrusted" ? `Says ${levelWord(level)?.toLowerCase() ?? "more"}, but its files weren’t. Mint won’t pick it.` : null);
 /** A pick that ended without a new copy, in one line. */
 export const pickLine = ({ state, why }: VersionPick, name: string): string | null =>
@@ -134,7 +134,7 @@ export const albumPlays = ({ plays, of }: Pick<AlbumVersion, "plays" | "of">) =>
 export const albumNote = ({ getting, waiting, note, distrusted }: Pick<AlbumVersion, "getting" | "waiting" | "note" | "distrusted">): string | null =>
   distrusted ? "Says more than its files were. Mint won’t pick it."
     : getting ? `Getting ${songs(getting)}…${waiting ? ` ${waiting.toLocaleString("en-US")} more wait${waiting === 1 ? "s" : ""}.` : ""}`
-    : waiting ? note ?? "Waiting until nobody is listening" : null;
+    : waiting ? note ?? "Takes over as soon as the song stops playing" : null;
 /** Whether to ask again, and after how many milliseconds. */
 export const keepAskingAlbum = ({ askingDone, versions }: AlbumVersions) => !askingDone || versions.some(({ getting, waiting }) => getting + waiting > 0);
 export const albumPace = ({ askingDone, versions }: AlbumVersions) => askingDone && !versions.some(({ getting }) => getting > 0) ? SLOW : SOON;
@@ -225,5 +225,5 @@ export const runLine = ({ done, of }: Run) => `${done.toLocaleString("en-US")} o
 export const runNote = ({ paused, failed, nothing }: Run): string | null =>
   paused === "storage" ? "Paused: the music drive is full." : paused === "downloads" ? "Paused while members wait for downloads."
     : paused === "turn" ? "Its turn comes after the other plugin’s songs." : paused === "plugin" ? "Paused: the plugin doesn’t answer. Mint tries again."
-    : paused === "listening" ? "Waiting until nobody is listening."
+    : paused === "listening" ? "Waiting for songs that are playing."
     : [nothing > 0 && `${songs(nothing)} weren’t really better`, failed > 0 && `${failed.toLocaleString("en-US")} didn’t work`].filter(Boolean).join(" · ") || null;

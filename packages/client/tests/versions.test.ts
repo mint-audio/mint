@@ -42,7 +42,7 @@ test("Mint asks again while plugins answer or a pick is under way", () => {
   // A pick that only waits can take hours, so Mint is in no hurry then.
   assert.equal(songPace(read({ askingDone: false, versions: [version({ state: "waiting" })] })), 2000);
   assert.equal(songPace(read({ pick: { source: "p1", state: "waiting" }, versions: [version({ state: "getting" })] })), 2000);
-  assert.ok(songPace(read({ pick: { source: "p1", state: "waiting" }, versions: [version({ state: "waiting" })] })) >= 10_000);
+  assert.ok(songPace(read({ pick: { source: "p1", state: "waiting" }, versions: [version({ state: "waiting" })] })) === 5000);
   // A song that is still being saved is asked about until it is here.
   const saving = songVersions({ own: false, saving: true, playing: null, versions: [], pick: null, askingDone: false })!;
   assert.ok(saving.saving && keepAsking(saving) && versionRows(saving).length === 0);
@@ -58,7 +58,7 @@ test("levels, details and states are told in plain words", () => {
   assert.equal(versionNote(version({ state: "asking", name: "CloudBox" }) as never), "Asking CloudBox…");
   assert.equal(versionNote(version({ state: "getting" }) as never), "Getting it… about 2 min");
   assert.equal(versionNote(version({ state: "getting", wait: 4 }) as never), "Getting it… a few seconds");
-  assert.equal(versionNote(version({ state: "waiting" }) as never), "Waiting until nobody is listening");
+  assert.equal(versionNote(version({ state: "waiting" }) as never), "Takes over as soon as the song stops playing");
   assert.equal(versionNote(version({ state: "distrusted" }) as never), "Says lossless, but its files weren’t. Mint won’t pick it.");
   assert.equal(versionNote(version({ state: "distrusted", note: "From the server." }) as never), "From the server.");
   assert.equal(versionNote(version({}) as never), null);
@@ -99,14 +99,14 @@ test("an album's versions say how many of its songs each plugin has", () => {
   assert.equal(albumHas({ has: 12, of: 12, plays: 4 }), "Has all 12 songs · plays 4 now");
   assert.ok(albumPlays({ plays: 3, of: 3 }) && !albumPlays({ plays: 0, of: 0 }) && !albumPlays({ plays: 2, of: 3 }));
   assert.equal(albumNote({ getting: 5, waiting: 0, note: null, distrusted: false }), "Getting 5 songs…");
-  assert.equal(albumNote({ getting: 5, waiting: 7, note: "Waiting until nobody is listening", distrusted: false }), "Getting 5 songs… 7 more wait.");
+  assert.equal(albumNote({ getting: 5, waiting: 7, note: "Takes over as soon as the song stops playing", distrusted: false }), "Getting 5 songs… 7 more wait.");
   assert.equal(albumNote({ getting: 0, waiting: 12, note: "Waiting for room on the server", distrusted: false }), "Waiting for room on the server");
-  assert.equal(albumNote({ getting: 0, waiting: 12, note: null, distrusted: false }), "Waiting until nobody is listening");
+  assert.equal(albumNote({ getting: 0, waiting: 12, note: null, distrusted: false }), "Takes over as soon as the song stops playing");
   assert.equal(albumNote({ getting: 0, waiting: 0, note: null, distrusted: true }), "Says more than its files were. Mint won’t pick it.");
   assert.equal(albumNote(read.versions[0]!), null);
   assert.ok(keepAskingAlbum(read) && keepAskingAlbum({ ...read, askingDone: true, versions: [{ ...read.versions[0]!, getting: 2 }] }) && !keepAskingAlbum({ ...read, askingDone: true }));
   const waits = { ...read, askingDone: true, versions: [{ ...read.versions[0]!, waiting: 2 }] };
-  assert.ok(keepAskingAlbum(waits) && albumPace(waits) >= 10_000 && albumPace(read) === 2000);
+  assert.ok(keepAskingAlbum(waits) && albumPace(waits) === 5000 && albumPace(read) === 2000);
   assert.equal(albumAsked({ asked: 9, already: 1, none: 2 }, "Shop"), "Getting 9 songs from Shop. The copies that play now stay until then.");
   assert.equal(albumAsked({ asked: 0, already: 3, none: 0 }, "Shop"), "These songs are already as good as Shop’s.");
   assert.equal(albumAsked({ asked: 0, already: 0, none: 3 }, "Shop"), "Shop doesn’t have these songs.");
@@ -157,7 +157,7 @@ test("the admin table reads plugins, runs and what happens when one is added", (
   assert.equal(provenLine({ proven: 1, level: "unknown", distrusted: true }), "Says more than its files were");
   assert.equal(useAllLabel(1240), "Use for all 1,240");
   assert.equal(runLine(read.rows[0]!.run!), "214 of 1,240");
-  assert.equal(runNote(read.rows[0]!.run!), "Waiting until nobody is listening.");
+  assert.equal(runNote(read.rows[0]!.run!), "Waiting for songs that are playing.");
   assert.equal(runNote({ done: 1, of: 2, failed: 1, nothing: 2, paused: null }), "2 songs weren’t really better · 1 didn’t work");
   assert.equal(runNote({ done: 1, of: 2, failed: 0, nothing: 0, paused: null }), null);
   assert.match(runNote({ done: 0, of: 2, failed: 0, nothing: 0, paused: "turn" })!, /after the other plugin/);

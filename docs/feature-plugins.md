@@ -148,6 +148,7 @@ Same bearer token and `x-mint-plugin-protocol: 2` as everything else. Times are 
 | `POST /v2/feature/screen` | `{page, item?}` | a `Screen` | 8 s |
 | `POST /v2/feature/home` | `{}` | `{"card": Card}` or `{"card": null}` | 2.5 s |
 | `POST /v2/feature/panel` | `{song}` | `{"blocks": [], "colors"?}` | 4 s |
+| `POST /v2/feature/companion` | `{}` | `{"companion": Companion}` or `{"companion": null}` | 4 s |
 | `POST /v2/feature/act` | `{act, with, input, from, about?, press}` | a `Reply` | 15 s |
 | `POST /v2/feature/events` | `{"events": []}`, up to 100 | `{"ok": true}` | 15 s |
 | `POST /v2/feature/tick` | `{id, due, late}` | `{"ok": true}` | 60 s |
@@ -179,7 +180,7 @@ Answers: `200`; `404` for "That isn’t here any more."; `422 {"error": "…", "
   "from": { "place": "page", "page": "plant", "item": "p42" } }
 ```
 
-- `place` is `page`, `home`, `panel`, `artist`, `menu` or `notice`. A form in a sheet keeps the place and the song or album of what opened it, so one that a menu entry opened also says `menu`.
+- `place` is `page`, `home`, `panel`, `artist`, `companion`, `menu` or `notice`. A form in a sheet keeps the place and the song or album of what opened it, so one that a menu entry opened also says `menu`.
 - An entry in a menu sends its action's id as `act`, with `about`: for a song `{"kind": "song", "song": Song}`, for an album `{"kind": "album", "title": "…", "songs": [Song]}` (up to 100). The app sends ids; Mint looks the songs up and leaves out those this member can't play.
 - **An `act` that starts with `admin.` reaches the plugin only from administrators.** Mint checks it.
 
@@ -226,7 +227,7 @@ Mint always holds one question open. The plugin answers as soon as it has someth
 
 - The plugin keeps at least its last 500 entries and gives up to 500 at a time, the oldest first. `epoch` is new with every start. Mint first asks with `epoch: null, after: 0`; a new epoch starts again at the first entry.
 - **A new epoch also makes mintd read `plugin.json` again**, so a plugin's update needs no restart of Mint.
-- `to`: a member's id, `everyone` or `admins`. `changed` names pages (`page` or `page/item`), `home`, `panel` or `artist`.
+- `to`: a member's id, `everyone` or `admins`. `changed` names pages (`page` or `page/item`), `home`, `panel`, `artist` or `companion`.
 - **Mint puts news together.** What one answer holds becomes one event for each `to`, with each page named once; more than 50 pages are shortened to their names without items. There is at least a second between two rounds, and a pause after every 16 events. So name pages freely, and for something that touches everybody use one entry to `everyone`, not one for each member.
 - `notice` needs `may: notices` and one member in `to`. Title up to 80 characters, text up to 200. The same `key` for the same member counts once, forever. At most 20 a day per member; more are dropped with a trouble.
 - `picture` (an `art/…` path) may stand in place of `icon`.
@@ -402,7 +403,7 @@ Exactly one key, except where shown.
 | `{"sheet": Sheet}` | a dialog on the web and in wide windows, a bottom sheet on phones |
 | `{"act": "water", "with"?: {…≤2 KB}, "ask"?: {"title", "text"?, "yes"?, "danger"?}}` | asks first if told to, then asks the plugin |
 
-### 6.4 The 15 blocks
+### 6.4 The 16 blocks
 
 | `kind` | Fields | Web | Phone, Windows |
 | --- | --- | --- | --- |
@@ -421,6 +422,7 @@ Exactly one key, except where shown.
 | `buttons` | `buttons (≤4)` | `Button` | `Button` |
 | `form` | `fields (≤12), button: text, act, with?` | `Field`, `Input`, `Switch` | `Field`, choices in a sheet |
 | `empty` | `icon, title, text?, button?` | Mint's empty state | Mint's empty state |
+| `companion` | `companion` (section 12.4) | the creature, large, with its words and buttons | the same |
 
 Every block may have `alt`, shown by a Mint that doesn't know its kind.
 
@@ -755,6 +757,7 @@ The blocks of section 6 are enough for most plugins. A studio isn't made of bloc
 | --- | --- |
 | `shows:app` | "Has pages with code of its own, which can play sound. They run sealed off from the rest of Mint." |
 | `shows:shelf` | "Adds … cards on playlists." |
+| `shows:companion` | "Keeps a small companion on the screen, beside the player." |
 | `dj` | "Plays a set of its own when somebody asks for the DJ." |
 | `may:library` | "Sees which playlists members have, what they like and what they play. It learns nothing from private sessions." |
 | `may:save-playlists` | "Can save playlists for members when they ask for it." |
@@ -802,6 +805,14 @@ A browser may want a tap before a frame makes sound. Chrome and Firefox count on
 - `actions` with `opens` go to that page with what was tapped, also on `artist`, `playlist` (and Liked Songs) and `queue`. Not in a Jam, where everybody hears one queue.
 - `"shelf": true` puts cards above the songs of a playlist. Mint asks the own call `shelf/playlist/{id}` for `{"title", "cards": [{"id", "title", "text", "at", "colors", "songs", "kept", "busy", "page", "item"}]}`.
 - `"artist": true` puts blocks on the page of an artist, above "Fans also like", in every app. `POST /v2/feature/artist` with `{"artist": {"name"}}` waits 8 s for `{"blocks": [], "colors"?}`. Artists come from the library, from catalogs or from both, so only the name is told. The apps ask at `GET /api/features/{id}/artist?name=`, show nothing while they wait, and nothing at all for an empty answer or a trouble. An `act` from there has `"place": "artist"`, and `changed` may say `artist`. Since Mint 3.10. People read: "Adds a part to the pages of artists. It learns whose page a member opens."
+- `"companion": true` keeps a small creature made of letters beside the player, on every page and in every app. `POST /v2/feature/companion` waits 4 s for `{"companion": Companion}`, or `null` while this member has none there. The apps ask at `GET /api/features/{id}/companion` and again when `changed` says `companion`. People can move it, and it stands still for those who asked for less motion. One plugin has it; if there are several, the first by id. An `act` from there has `"place": "companion"`, and its `say` goes into the creature's bubble. The same `Companion` can stand on a page, as `{"kind": "companion", "companion": Companion}`. Since Mint 3.12. People read: "Keeps a small companion on the screen, beside the player."
+
+  ```ts
+  type Companion = { name: string /* ≤40 */; about?: string /* ≤200, also for screen readers */; color?: string;
+                     frames: string[] /* ≤8, each ≤8 lines of ≤24 letters, shown in turn */; dance?: string[] /* while music plays */; happy?: string[] /* after a tap */;
+                     pace?: number /* ms for a frame, 250 to 5000 */; say?: { id: string; text: string /* ≤140 */ } /* said once for each id */;
+                     tap?: Tap; buttons?: Button[] /* ≤2, in the bubble after a tap */ };
+  ```
 - `"dj": true`: see `dj` above. One plugin has it; if there are several, the first by id.
 
 ### 12.5 On the phone and on Windows

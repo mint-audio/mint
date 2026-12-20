@@ -11,6 +11,7 @@ import { Switch } from "@/components/ui/interactive";
 import { Badge, Button } from "@/components/ui/primitives";
 import Link from "../link";
 import { RichText } from "../rich-text";
+import { CompanionBlock } from "./companion";
 import { FeatureForm } from "./form";
 import { FeatureGlyph } from "./icons";
 import { FeaturePicture, FeatureSleeve } from "./picture";
@@ -159,6 +160,7 @@ function BlockView({ block, at, small, menu }: { block: Block; small?: boolean; 
       return <div className={clsx("[&>header]:mb-0", block.round && "[&_.collection-hero-art]:rounded-full! [&_.collection-hero-art]:overflow-hidden")}><CollectionHeader title={block.title} eyebrow={block.kicker && <span className="text-sm font-semibold text-muted">{block.kicker}</span>} description={block.text} actions={(block.buttons.length > 0 || menu) && actions} artwork={art("size-full rounded-none")} /></div>;
     }
     case "heading": return <PartHeading title={block.title} text={block.text} button={block.button} at={at} small={small} />;
+    case "companion": return <CompanionBlock companion={block.companion} at={at} />;
     case "text": return <RichText text={block.text} className="max-w-prose text-muted" open={(url) => void run.press(`${at}:link`, { do: "web", url })} />;
     case "notice": return <div role={block.tone === "danger" || block.tone === "warn" ? "alert" : "status"} className={`${featureCardClass} flex items-start gap-3 p-4 sm:px-5`}>
       <FeatureGlyph icon={block.icon ?? (block.tone === "good" ? "check" : block.tone === "plain" ? "bell" : block.tone === "accent" ? "sparkles" : "shield")} className={clsx("mt-0.5 size-5 shrink-0", ICON_TONES[block.tone])} />

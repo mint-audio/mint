@@ -102,7 +102,7 @@ export function connect(session: SavedSession, expire: () => void) {
   function expired() { if (!closed) expire(); }
   async function request<T>(path: string, method = "GET", data?: unknown, signal?: AbortSignal): Promise<T> {
     check();
-    const cache = method === "GET" && /^\/api\/(music\/|wrapped$|blends(\/[\da-f-]{36})?$|player\/(catalog|metadata|lyrics|credits|analysis)|library|catalog\/|ytmusic\/|features\/(home|[^/]+\/(screen|panel|artist)))/.test(path)
+    const cache = method === "GET" && /^\/api\/(music\/|wrapped$|blends(\/[\da-f-]{36})?$|player\/(catalog|metadata|lyrics|credits|analysis)|library|catalog\/|ytmusic\/|features\/(home|[^/]+\/(screen|panel|artist|companion)))/.test(path)
       && !/[?&]q=[^&]/.test(path); // What somebody typed is rarely asked for again, and every answer would stay.
     try {
       if (offline && path !== "/api/browser-auth/session") throw new Error("Connect to Mint to do this.");

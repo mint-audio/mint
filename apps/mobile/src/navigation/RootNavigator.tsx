@@ -22,6 +22,7 @@ import { LiveContext, useLivePlayer } from "./live";
 import { IncomingLinks } from "./links";
 import { PanelContext, PlayerBar, Sidebar, SidePanel } from "./Wide";
 import { useDesktop } from "../desktop/useDesktop";
+import { Companions } from "../features/plugins/companion";
 import { BesideContext, PANEL, SIDEBAR, useWide } from "../hooks/useRoom";
 import { LookProvider } from "../hooks/useLook";
 import { useReduceMotion } from "../hooks/useReduceMotion";
@@ -273,7 +274,13 @@ export function Listening() {
     screenOptions={{ headerShown: false, tabBarHideOnKeyboard: true, tabBarPosition: wide ? "left" : "bottom", sceneStyle: { backgroundColor: c.bg } }}>
     {(["home", "search", "library"] as const).map(name => <Tab.Screen key={name} name={name} component={Section}
       options={{ title: tabLabels[name] }} />)}
-  </Tab.Navigator></DockHeight.Provider>;
+  </Tab.Navigator><Beside above={height} /></DockHeight.Provider>;
+}
+
+/** What a plugin keeps beside the player stands above the dock, over every page. */
+function Beside({ above }: { above: number }) {
+  const shell = useContext(Context)!, { push } = shell;
+  return <Companions above={above} screen={{ ...shell, route: { kind: "player" }, go: route => push.current(route), back: () => {}, actions: () => {} }} />;
 }
 
 export default function Navigation({ screen }: { screen: Shared }) {

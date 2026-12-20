@@ -62,6 +62,14 @@ test("each of the fifteen blocks is drawn with Mint's own parts", () => {
   assert.equal(blocks({ kind: "hologram", title: "Later" }).includes("Later"), false, "a block of a later Mint is left out");
 });
 
+test("a creature is drawn with its lines, its words and its buttons, and a broken one isn't", () => {
+  const pet = { name: "Pip", about: "Pip is well.", frames: ["(o.o)\n ~   ", "(-.-)\n ~   "], color: "#1f8f5f", say: { id: "1", text: "I like this one." }, tap: { act: "pet" }, buttons: [{ label: "Visit", tap: { page: "plant" } }] };
+  const drawn = blocks({ kind: "companion", companion: pet });
+  for (const shown of [/aria-label="Pip\. Pip is well\."/, /\(o\.o\)\n ~ {3}<\/pre>/, /I like this one/, /Visit/]) assert.match(drawn, shown);
+  assert.doesNotMatch(blocks({ kind: "companion", companion: { name: "Pip", frames: [] } }), /Pip/);
+  assert.deepEqual(featureBrings(feature({ companion: true, home: false, panel: null, actions: [], notices: false })), ["Pages of its own", "A companion"]);
+});
+
 test("each of the seven fields is drawn, and the shared sample too", () => {
   const html = blocks({ kind: "form", act: "save", button: "Save", fields: [
     { id: "a", kind: "text", label: "Name", value: "Ada", help: "Only you see it." }, { id: "b", kind: "text", long: true, label: "Story" }, { id: "c", kind: "number", label: "Days", min: 1, max: 9, value: 3 }, { id: "d", kind: "slider", label: "Size", min: 0, max: 10, value: 4 },

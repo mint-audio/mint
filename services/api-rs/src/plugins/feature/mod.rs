@@ -59,6 +59,7 @@ pub(super) fn routes() -> Router<State> {
         .route("/api/features/{id}/screen/{page}/{item}", get(page_of_item))
         .route("/api/features/{id}/panel", get(panel))
         .route("/api/features/{id}/artist", get(artist))
+        .route("/api/features/{id}/companion", get(companion))
         .route("/api/features/{id}/act", post(act))
         .route("/api/features/{id}/settings", get(settings::show).put(settings::change))
         .route("/api/features/{id}/erase", post(settings::erase))
@@ -217,7 +218,7 @@ async fn tell_all(state: &State, user: Option<Uuid>, admin: bool) -> Option<(Val
         json!({"id": kit.program.id, "name": kit.name(), "icon": feature.icon, "colors": feature.colors, "on": !off.contains(&kit.plugin.id), "pages": pages, "home": feature.home,
             "panel": feature.panel.as_ref().map(|panel| json!({"name": panel.name, "icon": panel.icon})),
             "actions": feature.actions.iter().map(|action| json!({"id": action.id, "name": action.name, "icon": action.icon, "on": action.on, "opens": action.opens})).collect::<Vec<_>>(),
-            "artist": feature.artist, "shelf": feature.shelf, "dj": feature.dj, "library": feature.may_library,
+            "artist": feature.artist, "companion": feature.companion, "shelf": feature.shelf, "dj": feature.dj, "library": feature.may_library,
             "notices": feature.may_notices, "unseen": unseen.get(&kit.plugin.id).copied().unwrap_or_default()})
     }).collect();
     Some((features, voice, host))
@@ -437,6 +438,21 @@ async fn artist(AxumState(state): AxumState<State>, Path(id): Path<String>, RawQ
             Some(part) => Ok(reply(StatusCode::OK, part)),
             None => Err(nonsense(&state, &asker, "its part of artist pages").await),
         }
+    };
+    show.await.unwrap_or_else(|response| response)
+}
+
+/// The small creature beside the player, or nothing while this member has none there.
+async fn companion(AxumState(state): AxumState<State>, Path(id): Path<String>, RawQuery(query): RawQuery, headers: HeaderMap) -> Response {
+    let show = async {
+        let session = member(&state, &headers, false).await?;
+        let asker = admit(&state, session.user_id, &id, READS, |_| false).await?;
+        if !asker.kit.feature.companion { return Err(gone()); }
+        let answer = asker.ask(&state, Question::Companion, json!({}), &App::read(query.as_deref())).await?;
+        let drawer = screen::Drawer::new(&state, &asker, &answer).await.map_err(oops)?;
+        let drawn = drawer.companion(&answer["companion"]);
+        if drawn.is_none() && !answer["companion"].is_null() { return Err(nonsense(&state, &asker, "its companion").await); }
+        Ok(reply(StatusCode::OK, json!({"companion": drawn})))
     };
     show.await.unwrap_or_else(|response| response)
 }

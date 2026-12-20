@@ -35,6 +35,8 @@ pub enum Question {
     Panel,
     /// What it shows on the page of an artist.
     Artist,
+    /// The small creature beside the player.
+    Companion,
     Act,
     Events,
     Tick,
@@ -53,6 +55,7 @@ impl Question {
             Self::Home => "home",
             Self::Panel => "panel",
             Self::Artist => "artist",
+            Self::Companion => "companion",
             Self::Act => "act",
             Self::Events => "events",
             Self::Tick => "tick",
@@ -66,7 +69,7 @@ impl Question {
         Duration::from_millis(match self {
             Self::Screen | Self::Artist => 8_000,
             Self::Home => 2_500,
-            Self::Panel => 4_000,
+            Self::Panel | Self::Companion => 4_000,
             Self::Voice => 5_000,
             Self::Act | Self::Events => 15_000,
             Self::Host => 20_000,
@@ -329,15 +332,15 @@ mod tests {
         let plugin = fake.plugin();
         assert!(plugin.does(crate::FEATURE) && !plugin.does(crate::CATALOG));
         assert_eq!(plugin.manifest_path(), Some(Path::new("/nowhere/plugin.json")));
-        for what in [Question::Screen, Question::Home, Question::Panel, Question::Artist, Question::Act, Question::Events, Question::Tick] {
+        for what in [Question::Screen, Question::Home, Question::Panel, Question::Artist, Question::Companion, Question::Act, Question::Events, Question::Tick] {
             let answer = plugin.feature_ask(what, &json!({"a": [1]})).await.unwrap();
             assert_eq!(answer, json!({"what": what.word(), "given": {"a": [1]}}));
         }
-        assert_eq!(fake.calls().len(), 7);
+        assert_eq!(fake.calls().len(), 8);
         // Somebody else on this computer gets nothing.
         let stranger = fake.plugin_with("guessed");
         assert_eq!(stranger.feature_ask(Question::Home, &json!({})).await, Err(Refusal::Trouble(Unreachable::Transport)));
-        assert_eq!(fake.calls().len(), 7);
+        assert_eq!(fake.calls().len(), 8);
     }
 
     #[tokio::test]

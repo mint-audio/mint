@@ -14,6 +14,7 @@ import { Blocks } from "../src/features/plugins/blocks";
 import { FeatureHomeCards } from "../src/features/plugins/home";
 import { FeaturePages } from "../src/features/plugins/page";
 import { FeaturePanels, useFeatureTab } from "../src/features/plugins/panel";
+import { Companions } from "../src/features/plugins/companion";
 import { ArtistParts } from "../src/features/plugins/artist";
 import { FeatureSideRows, useFeatureTiles } from "../src/features/plugins/places";
 import { FeatureSettings, FeatureSettingsRow } from "../src/features/plugins/settings";
@@ -120,6 +121,21 @@ it("presses once, asks first, and moves a refused switch back", async () => {
   fireEvent(ui.getByLabelText("Keep warm"), "valueChange", false); await settle();
   expect(asked[3]![2].input).toEqual({ on: false });
   expect(ui.getByLabelText("Keep warm").props.value).toBe(true); ui.getByText("The sun has gone down.");
+});
+
+it("keeps a creature beside the player that says each thing once and answers a tap", async () => {
+  const pet = { name: "Pip", about: "Pip is well.", frames: ["(o.o)", "(-.-)"], happy: ["(^.^)"], pace: 600, say: { id: "1", text: "I like this one." }, tap: { act: "pet" }, buttons: [{ label: "Visit", tap: { page: "plant" } }] };
+  const { screen, asked } = fake((path, method) => path.includes("/companion") ? { companion: pet } : method === "POST" ? { say: "Purr." } : {});
+  setFeatures({ features: [garden({ companion: true })] });
+  show(<Companions screen={screen} above={120} />); await settle();
+  ui.getByText("I like this one."); ui.getByText("(o.o)", { includeHiddenElements: true }); expect(ui.queryByText("Visit")).toBeNull();
+  fireEvent.press(ui.getByLabelText("Pip. Pip is well.")); await settle();
+  ui.getByText("(^.^)", { includeHiddenElements: true }); ui.getByText("Purr."); expect(screen.notify).not.toHaveBeenCalled();
+  expect(asked.find(([method]) => method === "POST")![2]).toMatchObject({ act: "pet", from: { place: "companion" } });
+  fireEvent.press(ui.getByRole("button", { name: "Visit" })); await settle();
+  expect((screen.go as jest.Mock).mock.calls[0]![0]).toMatchObject({ kind: "plugin", page: "plant" });
+  ui.unmount(); show(<Companions screen={screen} above={120} />); await settle(); expect(ui.queryByText("I like this one.")).toBeNull();
+  ui.unmount(); blocks([{ kind: "companion", companion: pet }]); ui.getByText("(o.o)", { includeHiddenElements: true }); ui.getByText("I like this one.");
 });
 
 it("does every other tap itself", async () => {
