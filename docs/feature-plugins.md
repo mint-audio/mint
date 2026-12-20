@@ -178,7 +178,7 @@ Answers: `200`; `404` for "That isn’t here any more."; `422 {"error": "…", "
   "from": { "place": "page", "page": "plant", "item": "p42" } }
 ```
 
-- `place` is `page`, `home`, `panel`, `menu` or `notice`. A form in a sheet keeps the place and the song or album of what opened it, so one that a menu entry opened also says `menu`.
+- `place` is `page`, `home`, `panel`, `artist`, `menu` or `notice`. A form in a sheet keeps the place and the song or album of what opened it, so one that a menu entry opened also says `menu`.
 - An entry in a menu sends its action's id as `act`, with `about`: for a song `{"kind": "song", "song": Song}`, for an album `{"kind": "album", "title": "…", "songs": [Song]}` (up to 100). The app sends ids; Mint looks the songs up and leaves out those this member can't play.
 - **An `act` that starts with `admin.` reaches the plugin only from administrators.** Mint checks it.
 
@@ -225,7 +225,7 @@ Mint always holds one question open. The plugin answers as soon as it has someth
 
 - The plugin keeps at least its last 500 entries and gives up to 500 at a time, the oldest first. `epoch` is new with every start. Mint first asks with `epoch: null, after: 0`; a new epoch starts again at the first entry.
 - **A new epoch also makes mintd read `plugin.json` again**, so a plugin's update needs no restart of Mint.
-- `to`: a member's id, `everyone` or `admins`. `changed` names pages (`page` or `page/item`), `home` or `panel`.
+- `to`: a member's id, `everyone` or `admins`. `changed` names pages (`page` or `page/item`), `home`, `panel` or `artist`.
 - **Mint puts news together.** What one answer holds becomes one event for each `to`, with each page named once; more than 50 pages are shortened to their names without items. There is at least a second between two rounds, and a pause after every 16 events. So name pages freely, and for something that touches everybody use one entry to `everyone`, not one for each member.
 - `notice` needs `may: notices` and one member in `to`. Title up to 80 characters, text up to 200. The same `key` for the same member counts once, forever. At most 20 a day per member; more are dropped with a trouble.
 - `picture` (an `art/…` path) may stand in place of `icon`.
@@ -800,6 +800,7 @@ A browser may want a tap before a frame makes sound. Chrome and Firefox count on
 - `"menu": "main"` puts a page with an `app` between Search and Your Library. A theme can name it by its id.
 - `actions` with `opens` go to that page with what was tapped, also on `artist`, `playlist` (and Liked Songs) and `queue`. Not in a Jam, where everybody hears one queue.
 - `"shelf": true` puts cards above the songs of a playlist. Mint asks the own call `shelf/playlist/{id}` for `{"title", "cards": [{"id", "title", "text", "at", "colors", "songs", "kept", "busy", "page", "item"}]}`.
+- `"artist": true` puts blocks on the page of an artist, above "Fans also like", in every app. `POST /v2/feature/artist` with `{"artist": {"name"}}` waits 8 s for `{"blocks": [], "colors"?}`. Artists come from the library, from catalogs or from both, so only the name is told. The apps ask at `GET /api/features/{id}/artist?name=`, show nothing while they wait, and nothing at all for an empty answer or a trouble. An `act` from there has `"place": "artist"`, and `changed` may say `artist`. Since Mint 3.10. People read: "Adds a part to the pages of artists. It learns whose page a member opens."
 - `"dj": true`: see `dj` above. One plugin has it; if there are several, the first by id.
 
 ### 12.5 On the phone and on Windows

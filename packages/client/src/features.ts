@@ -13,7 +13,7 @@ export type FeatureAction = { id: string; name: string; icon: FeatureIcon; on: A
 export type Feature = {
   id: string; name: string; icon: FeatureIcon; colors: FeatureColors; /** False when this member turned it off. */ on: boolean;
   pages: FeaturePage[]; home: boolean; panel: { name: string; icon: FeatureIcon } | null; actions: FeatureAction[];
-  /** It has cards for the page of a playlist. */ shelf: boolean; /** Its page has sets for Mint's DJ. */ dj: boolean; /** Its pages may ask about the library. */ library: boolean;
+  /** It has something for the page of an artist. */ artist: boolean; /** It has cards for the page of a playlist. */ shelf: boolean; /** Its page has sets for Mint's DJ. */ dj: boolean; /** Its pages may ask about the library. */ library: boolean;
   /** It may send messages. */ notices: boolean; unseen: number;
 };
 const COLORS: FeatureColors = ["#1f8f5f", "#0b5c63"];
@@ -31,7 +31,7 @@ function feature(value: unknown): Feature | undefined {
       const on = some(action.on, (kind) => kind === "song" || kind === "album" || opens && (kind === "artist" || kind === "playlist" || kind === "queue") ? kind : undefined, 5);
       return at && title && on.length ? { id: at, name: title, icon: featureIcon(action.icon) ?? icon, on, ...(opens ? { opens } : {}) } : undefined;
     }, 4),
-    shelf: known.shelf === true, dj: known.dj === true, library: known.library === true,
+    artist: known.artist === true, shelf: known.shelf === true, dj: known.dj === true, library: known.library === true,
     notices: known.notices === true, unseen: typeof known.unseen === "number" && known.unseen > 0 ? Math.floor(known.unseen) : 0,
   };
 }
@@ -128,6 +128,8 @@ export const FEATURE_HOME = "/api/features/home", FEATURE_NOTICES = "/api/featur
 export const featureHomePath = (look: string) => `${FEATURE_HOME}?${look}`;
 export const featureScreenPath = (id: string, page: string, item: string | undefined, look: string) => path(id, `screen/${part(page)}${item ? `/${part(item)}` : ""}?${look}`);
 export const featurePanelPath = (id: string, song: string, look: string) => path(id, `panel?song=${part(song)}&${look}`);
+/** The part of an artist's page, who is known by name whatever source they come from. */
+export const featureArtistPath = (id: string, name: string, look: string) => path(id, `artist?name=${part(name)}&${look}`);
 export const featureActPath = (id: string, look?: string) => path(id, look ? `act?${look}` : "act");
 export const featureSettingsPath = (id: string) => path(id, "settings");
 export const featureErasePath = (id: string) => path(id, "erase");
@@ -161,7 +163,7 @@ export function readShelf(body: unknown): { title: string; cards: ShelfCard[] } 
 export const featureRunPath = (id: string, tick: string) => path(id, `run/${part(tick)}`);
 
 /** Where a button was pressed. */
-export type ActFrom = { place: "page" | "panel" | "home" | "menu"; page?: string; item?: string };
+export type ActFrom = { place: "page" | "panel" | "artist" | "home" | "menu"; page?: string; item?: string };
 export type ActAbout = { kind: "song" | "album"; id?: string; title?: string; songs?: string[] };
 export type ActBody = { act: string; with?: Record<string, unknown>; input?: FieldValues; from: ActFrom; about?: ActAbout; /** One press, however often it is sent. */ press: string };
 
@@ -244,7 +246,7 @@ export function featuresLive(live: boolean): boolean {
   return missed;
 }
 export const onFeatureNews = (listener: (news: FeatureNews) => void) => { watching.add(listener); return () => { watching.delete(listener); }; };
-/** Whether news is about one part: "home", "panel", a page, or a page with one item. A page alone means each of its items too. */
+/** Whether news is about one part: "home", "panel", "artist", a page, or a page with one item. A page alone means each of its items too. */
 export const newsAbout = (news: FeatureNews, id: string, place: string) =>
   "missed" in news || "changed" in news && news.id === id && news.changed.some((changed) => changed === place || place.startsWith(`${changed}/`));
 

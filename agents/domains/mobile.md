@@ -30,7 +30,7 @@ The phone's Reduce Motion setting is read with `src/hooks/useReduceMotion.ts`; R
 - **Imported by:** [`mix`](mix.md), [`wrapped`](wrapped.md)
 - **Live detail:** `npm run agents -- map mobile` (exports, line counts, cross-domain import edges).
 
-### Owned files (255)
+### Owned files (256)
 
 - `apps/mobile/` `.gitignore`, `App.tsx`, `README.md`, `app.json`, `build-apk.sh`, `eas.json`, `icon.png`, `metro.config.js`, `package.json`, `tsconfig.json`
 - `apps/mobile/assets/` `icon-background.png`, `icon-leaf.png`, `icon-themed.png`
@@ -59,7 +59,7 @@ The phone's Reduce Motion setting is read with `src/hooks/useReduceMotion.ts`; R
 - `apps/mobile/src/features/library/` `DownloadButton.tsx`, `ItemMenu.tsx`, `controls.tsx`, `data.ts`, `downloads.ts`, `extras.ts`, `hooks.tsx`, `styles.ts`
 - `apps/mobile/src/features/plan/` `PlanCards.tsx`, `PlanHost.tsx`, `state.ts`
 - `apps/mobile/src/features/player/` `LyricCard.tsx`, `MusicVideo.tsx`, `SingWait.tsx`, `SleepSheet.tsx`, `SongShape.tsx`, `SoundSheet.tsx`, `engine.ts`, `panels.tsx`, `remote.ts`, `usePlayer.ts`
-- `apps/mobile/src/features/plugins/` `actions.tsx`, `bell.tsx`, `blocks.tsx`, `form.tsx`, `home.tsx`, `icons.tsx`, `load.ts`, `page.tsx`, `panel.tsx`, `picture.tsx`, `places.tsx`, `settings.tsx`, `songs.tsx`, `styles.ts`, `surface.tsx`
+- `apps/mobile/src/features/plugins/` `actions.tsx`, `artist.tsx`, `bell.tsx`, `blocks.tsx`, `form.tsx`, `home.tsx`, `icons.tsx`, `load.ts`, `page.tsx`, `panel.tsx`, `picture.tsx`, `places.tsx`, `settings.tsx`, `songs.tsx`, `styles.ts`, `surface.tsx`
 - `apps/mobile/src/features/settings/` `LookSheet.tsx`, `ThemeSheet.tsx`, `styles.ts`, `sync.ts`, `theme.ts`, `ui.tsx`, `update.tsx`
 - `apps/mobile/src/features/social/` `Blends.tsx`, `JamReactions.tsx`, `JamSheet.tsx`, `actions.ts`, `avatar.tsx`, `controls.tsx`, `follow.ts`, `jam.tsx`, `people.tsx`, `profile.tsx`
 - `apps/mobile/src/features/stations/` `store.ts`

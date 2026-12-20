@@ -354,6 +354,7 @@ Then `mint source build ~/my-source --plugin ~/code/counter`, `mint source add ~
 | `pages` | 1 to 12: `id`, `name`, `icon`; with `"menu": true` (at most 2) it has a place in the menu; `"for": "admins"` hides it from everybody else |
 | `home` | `true` for a card on Home |
 | `panel` | `name` and `icon` of its tab beside the lyrics and the queue |
+| `artist` | `true` for a part of artists’ pages, above the related artists. Mint asks `artist` with `{"artist": {"name"}}`, and your answer is `blocks`, or an empty list to take no room. Needs Mint 3.10 |
 | `actions` | up to 4 entries in menus: `id`, `name`, `icon`, and `on` with `song`, `album` or both |
 | `settings` | `member` and `server`, up to 20 [fields](#fields) each, with the first value as `default`. Only `server` can have a `secret` |
 | `hears` | `played`, `liked`, `unliked`: Mint tells it when members do that |

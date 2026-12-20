@@ -17,8 +17,8 @@ import { SavedFields } from "./settings";
 import { pageHref } from "./surface";
 
 /** What it adds to Mint, in the words of the app. */
-export const featureBrings = ({ pages, home, panel, actions, notices }: Feature, voice = false): string[] => [
-  voice && "A button under the lyrics",   pages.some(({ menu, admin }) => menu && !admin) && "Pages of its own", home && "A card on Home", panel && "Beside the player", actions.length > 0 && "In song menus", notices && "Messages",
+export const featureBrings = ({ pages, home, panel, artist, actions, notices }: Feature, voice = false): string[] => [
+  voice && "A button under the lyrics", pages.some(({ menu, admin }) => menu && !admin) && "Pages of its own", home && "A card on Home", panel && "Beside the player", artist && "On artist pages", actions.length > 0 && "In song menus", notices && "Messages",
 ].filter((text) => typeof text === "string");
 
 const heading = "text-base font-bold";

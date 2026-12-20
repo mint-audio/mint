@@ -73,7 +73,7 @@ async fn pass_on(state: &State, kit: &Kit, entries: &[&Entry]) -> Result<(), sql
         for place in &entry.changed { if !places.contains(&place.as_str()) { places.push(place); } }
     }
     let page = |place: &str| kit.page(place.split('/').next().unwrap_or_default());
-    let everybody = |place: &str| matches!(place, "home" | "panel") || page(place).is_some_and(|page| !page.admin);
+    let everybody = |place: &str| matches!(place, "home" | "panel" | "artist") || page(place).is_some_and(|page| !page.admin);
     // All who are connected, without a list of who looks at what: an app only loads again what it shows.
     let (all, some) = (changed.remove("everyone").unwrap_or_default(), changed.remove("admins").unwrap_or_default());
     let (open, guarded): (Vec<&str>, Vec<&str>) = all.into_iter().partition(|place| everybody(place));

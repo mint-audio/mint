@@ -11,6 +11,8 @@ import { loadArtistReleases, loadArtistSongs, type YtArtist, type YtArtistItem }
 import { ImportStore } from "./import-store";
 import { ImportStoreContext } from "./imports";
 import type { SongRowSong } from "./song-row";
+import { setFeatures } from "@mint/client/features";
+import { keep } from "./features/load";
 
 const ARTIST = "UCabcdefghijklmnopqrstuv";
 const trackId = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
@@ -117,6 +119,24 @@ test("a linked artist shows popular, the library copy, every song in chunks, rel
   assert.match(html, /Single · 2026/);
   assert.match(html, /Owned Record<\/span><span[^>]*>Album · 2024<span class="sr-only">, in your library/);
   assert.match(html, />Related Artist<\/span>/);
+});
+
+test("what a plugin knows about an artist stands above the related artists, and without any there is no gap", () => {
+  const concerts = { id: "concerts", name: "Concerts", on: true, artist: true, pages: [] };
+  const linked = () => render(createElement(ArtistView, { artist: ytArtist, library, allSongs: { songs: [song(1)] } }));
+  try {
+    setFeatures({ features: [concerts] });
+    assert.doesNotMatch(linked(), /aria-label="Concerts"/, "nothing while it loads");
+    keep("artist:concerts:Fixture Artist", { blocks: [{ kind: "heading", title: "Upcoming concerts" }, { kind: "rows", rows: [{ title: "Oslo", tone: "plain", tap: { do: "web", url: "https://tickets.example/1" } }] }] });
+    const html = linked(), at = html.indexOf(">Upcoming concerts</h2>");
+    assert.ok(at > html.indexOf(">Albums &amp; singles</h2>") && at < html.indexOf(">Fans also like</h2>") && html.includes("Oslo"));
+    assert.match(render(createElement(ArtistView, { artist: null, library, allSongs: null })), /Upcoming concerts/);
+    keep("artist:concerts:Fixture Artist", { blocks: [] });
+    assert.doesNotMatch(linked(), /aria-label="Concerts"/);
+    setFeatures({ features: [{ ...concerts, on: false }] });
+    keep("artist:concerts:Fixture Artist", { blocks: [{ kind: "heading", title: "Upcoming concerts" }] });
+    assert.doesNotMatch(linked(), /Upcoming concerts/);
+  } finally { setFeatures({}); }
 });
 
 test("all songs show a loading state and a retryable error", () => {

@@ -469,7 +469,7 @@ impl Provider {
     }
 
     async fn featured(&self, what: &str, question: Value, board: &Board) -> Told {
-        let Some(what) = ["screen", "home", "panel", "act", "events", "tick", "voice", "host", "give", "news"].into_iter().find(|known| *known == what) else {
+        let Some(what) = ["screen", "home", "panel", "artist", "act", "events", "tick", "voice", "host", "give", "news"].into_iter().find(|known| *known == what) else {
             return Told::Missing;
         };
         let call = self.called(what, question).await;

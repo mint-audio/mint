@@ -11,7 +11,7 @@ export function featuresFor(member: string | undefined) {
   if (owner !== member) kept.clear();
   owner = member;
 }
-const keep = (key: string, value: unknown) => { kept.delete(key); kept.set(key, value); if (kept.size > 30) kept.delete(kept.keys().next().value!); };
+export const keep = (key: string, value: unknown) => { kept.delete(key); kept.set(key, value); if (kept.size > 30) kept.delete(kept.keys().next().value!); };
 
 /**
  * Loads a part of a feature and again when the plugin says that it changed. What is shown stays until there is something

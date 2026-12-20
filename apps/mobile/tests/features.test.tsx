@@ -14,6 +14,7 @@ import { Blocks } from "../src/features/plugins/blocks";
 import { FeatureHomeCards } from "../src/features/plugins/home";
 import { FeaturePages } from "../src/features/plugins/page";
 import { FeaturePanels, useFeatureTab } from "../src/features/plugins/panel";
+import { ArtistParts } from "../src/features/plugins/artist";
 import { FeatureSideRows, useFeatureTiles } from "../src/features/plugins/places";
 import { FeatureSettings, FeatureSettingsRow } from "../src/features/plugins/settings";
 import { FeatureSurface } from "../src/features/plugins/surface";
@@ -254,6 +255,16 @@ it("keeps the panel while the next song loads", async () => {
   const view = show(<><Tab /><FeaturePanels screen={at(song)} /></>); await settle(); ui.getByText("More"); ui.getByText("A bud");
   fireEvent.press(ui.getByText("Quiz")); await settle(); ui.getByText("Nothing here for this song."); fireEvent.press(ui.getByText("Plant")); await settle();
   hold = true; view.rerender(<LiveContext.Provider value={null}><SheetHost><><Tab /><FeaturePanels screen={at(song.replace(/^1/, "2"))} /></></SheetHost></LiveContext.Provider>); await settle(); ui.getByText("A bud");
+});
+
+it("shows what plugins know about an artist, and nothing when they have nothing to say", async () => {
+  const concerts = (more: object = {}) => garden({ id: "concerts", name: "Concerts", artist: true, ...more });
+  setFeatures({ features: [garden(), concerts()] });
+  const { screen, asked } = fake(() => ({ blocks: [{ kind: "heading", title: "Upcoming concerts" }, { kind: "rows", rows: [{ title: "Oslo", badge: "Canceled" }] }] }));
+  show(<ArtistParts screen={screen} name="Sigur Rós & Co" />); await settle(); ui.getByText("Upcoming concerts"); ui.getByText("Oslo"); ui.getByText("Canceled"); ui.unmount();
+  expect(asked.map(([, path]) => path)).toEqual([expect.stringMatching(/^\/api\/features\/concerts\/artist\?name=Sigur%20R%C3%B3s%20%26%20Co&ui=1&look=/)]);
+  for (const answer of [() => ({ blocks: [] }), () => { throw new HttpError(424, "no"); }]) { show(<ArtistParts screen={fake(answer).screen} name="Ada" />); await settle(); expect(ui.queryAllByText(/./)).toEqual([]); ui.unmount(); }
+  setFeatures({ features: [concerts({ on: false })] }); const off = fake(() => ({ blocks: [] })); show(<ArtistParts screen={off.screen} name="Ada" />); await settle(); expect(off.asked).toEqual([]);
 });
 
 it("adds entries to the menus of saved songs and of albums", async () => {

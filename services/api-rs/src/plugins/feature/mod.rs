@@ -55,6 +55,7 @@ pub(super) fn routes() -> Router<State> {
         .route("/api/features/{id}/screen/{page}", get(page))
         .route("/api/features/{id}/screen/{page}/{item}", get(page_of_item))
         .route("/api/features/{id}/panel", get(panel))
+        .route("/api/features/{id}/artist", get(artist))
         .route("/api/features/{id}/act", post(act))
         .route("/api/features/{id}/settings", get(settings::show).put(settings::change))
         .route("/api/features/{id}/erase", post(settings::erase))
@@ -213,7 +214,7 @@ async fn tell_all(state: &State, user: Option<Uuid>, admin: bool) -> Option<(Val
         json!({"id": kit.program.id, "name": kit.name(), "icon": feature.icon, "colors": feature.colors, "on": !off.contains(&kit.plugin.id), "pages": pages, "home": feature.home,
             "panel": feature.panel.as_ref().map(|panel| json!({"name": panel.name, "icon": panel.icon})),
             "actions": feature.actions.iter().map(|action| json!({"id": action.id, "name": action.name, "icon": action.icon, "on": action.on, "opens": action.opens})).collect::<Vec<_>>(),
-            "shelf": feature.shelf, "dj": feature.dj, "library": feature.may_library,
+            "artist": feature.artist, "shelf": feature.shelf, "dj": feature.dj, "library": feature.may_library,
             "notices": feature.may_notices, "unseen": unseen.get(&kit.plugin.id).copied().unwrap_or_default()})
     }).collect();
     Some((features, voice, host))
@@ -407,6 +408,24 @@ async fn panel(AxumState(state): AxumState<State>, Path(id): Path<String>, RawQu
         match drawer.panel(&answer) {
             Some(panel) => Ok(reply(StatusCode::OK, panel)),
             None => Err(nonsense(&state, &asker, "its place beside the player").await),
+        }
+    };
+    show.await.unwrap_or_else(|response| response)
+}
+
+/// What a plugin has for the page of an artist, who may be in the library, in a catalog or in both: only the name is told.
+async fn artist(AxumState(state): AxumState<State>, Path(id): Path<String>, RawQuery(query): RawQuery, headers: HeaderMap) -> Response {
+    let show = async {
+        let session = member(&state, &headers, false).await?;
+        let asker = admit(&state, session.user_id, &id, READS, |_| false).await?;
+        if !asker.kit.feature.artist { return Err(gone()); }
+        let name = url::form_urlencoded::parse(query.as_deref().unwrap_or_default().as_bytes()).find(|(name, _)| name == "name").map(|(_, name)| name.trim().to_owned())
+            .filter(|name| (1..=300).contains(&name.chars().count()) && !name.contains(char::is_control)).ok_or_else(|| fail(StatusCode::BAD_REQUEST, "That artist has no name."))?;
+        let answer = asker.ask(&state, Question::Artist, json!({"artist": {"name": name}}), &App::read(query.as_deref())).await?;
+        let drawer = screen::Drawer::new(&state, &asker, &answer).await.map_err(oops)?;
+        match drawer.panel(&answer) {
+            Some(part) => Ok(reply(StatusCode::OK, part)),
+            None => Err(nonsense(&state, &asker, "its part of artist pages").await),
         }
     };
     show.await.unwrap_or_else(|response| response)

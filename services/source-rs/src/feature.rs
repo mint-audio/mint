@@ -65,6 +65,8 @@ pub struct Feature {
     pub pages: Vec<Page>,
     pub home: bool,
     pub panel: Option<Named>,
+    /// It has something for the page of an artist.
+    pub artist: bool,
     pub actions: Vec<Action>,
     /// It has cards for the page of a playlist.
     pub shelf: bool,
@@ -676,6 +678,7 @@ impl Feature {
             pages,
             home: given["home"] == true,
             panel,
+            artist: given["artist"] == true,
             actions,
             shelf: given["shelf"] == true,
             dj: given["dj"] == true,
@@ -731,6 +734,7 @@ impl Feature {
         ask(self.dj, "dj");
         ask(self.home, "shows:home");
         ask(self.panel.is_some(), "shows:panel");
+        ask(self.artist, "shows:artist");
         ask(!self.actions.is_empty(), "shows:actions");
         ask(self.hears.contains("played"), "hears:played");
         ask(self.hears.contains("liked") || self.hears.contains("unliked"), "hears:liked");
@@ -767,7 +771,8 @@ impl Feature {
     }
 }
 
-const SAYS: [(&str, &str); 20] = [
+const SAYS: [(&str, &str); 21] = [
+    ("shows:artist", "Adds a part to the pages of artists. It learns whose page a member opens."),
     ("shows:app", "Has pages with code of its own, which can play sound. They run sealed off from the rest of Mint."),
     ("hosts", "Hosts the music: it chooses songs for members and talks between them, on every device. It learns how each song went down."),
     ("shows:voice", "Adds a button to the lyrics that turns the singer down."),
@@ -935,6 +940,9 @@ mod tests {
         let menus = json!({"contract": 1, "pages": (0..3).map(|n| json!({"id": format!("p{n}"), "name": "P", "menu": true})).collect::<Vec<_>>()});
         let feature = Feature::read(&menus);
         assert_eq!(feature.pages.iter().map(|page| page.menu).collect::<Vec<_>>(), [true, true, false]);
+        let concerts = Feature::read(&json!({"contract": 1, "artist": true}));
+        assert!(concerts.works() && concerts.artist && concerts.troubles.is_empty(), "a feature needs no page");
+        assert_eq!(sentences(&concerts.asks()), ["Adds a part to the pages of artists. It learns whose page a member opens.", "Keeps its own data on this server."]);
         let apps = json!({"contract": 1, "pages": [{"id": "mix", "name": "Mix", "menu": "main", "app": "index.html"}, {"id": "b", "name": "B", "menu": "main"}],
             "actions": [{"id": "mix", "name": "Mix it", "on": ["song", "artist", "playlist", "queue"], "opens": "mix"}], "dj": true, "shelf": true, "may": ["library", "save-playlists", "mixes"]});
         let feature = Feature::read(&apps);

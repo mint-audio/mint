@@ -255,7 +255,7 @@ pub(super) async fn act(state: &State, asker: &Asker, body: &Value) -> Result<Va
     if for_admins(act) && !asker.admin { return Err(fail(StatusCode::FORBIDDEN, "Only administrators can do this.")); }
     let with = &body["with"];
     if !(with.is_null() || with.is_object()) || with.to_string().len() > WITH { return Err(bad()); }
-    let place = body["from"]["place"].as_str().filter(|place| ["page", "home", "panel", "menu", "notice"].contains(place)).ok_or_else(bad)?;
+    let place = body["from"]["place"].as_str().filter(|place| ["page", "home", "panel", "artist", "menu", "notice"].contains(place)).ok_or_else(bad)?;
     let mut from = json!({"place": place});
     if let Some(page) = body["from"]["page"].as_str() {
         let item = body["from"]["item"].as_str();

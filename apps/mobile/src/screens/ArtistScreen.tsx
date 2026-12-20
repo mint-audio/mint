@@ -14,6 +14,7 @@ import { Cards, type Props } from "../ui/cards";
 import { catalog, encode, localTiles, providerSong, providerTiles, type Artist as CatalogArtist, type LocalPage, type Mix, type SongPage } from "../features/discover/data";
 import { FollowButton, Songs } from "../features/discover/SongList";
 import { useSources } from "../features/sources";
+import { ArtistParts } from "../features/plugins/artist";
 import { OriginLine } from "../ui/origin";
 import { useRadio } from "../features/catalog/radio";
 import { usePage } from "../hooks/useRequest";
@@ -86,6 +87,7 @@ export function Artist({ screen }: Props) {
       <Cards screen={screen} tiles={providerTiles(items, "album")} />
     </View>)}
     {!!albums.data?.items.length && <Cards screen={screen} title="In your library" tiles={localTiles(albums.data.items, "album")} />}
+    {title !== "Artist" && <ArtistParts screen={screen} name={title} />}
     {artist && <Cards screen={screen} title="Fans also like" tiles={providerTiles(artist.items, "artist").filter(tile => tile.id !== browseId)} />}
     {!!artist?.description && <><Heading title="About" /><Text style={[s.muted, { paddingHorizontal: 16, fontSize: 15, lineHeight: 22 }]}>{artist.description}</Text></>}
     {artist?.origin && <OriginLine origin={artist.origin} />}

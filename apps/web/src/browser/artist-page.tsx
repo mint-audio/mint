@@ -33,6 +33,7 @@ import { useImportStore } from "./imports";
 import { canFollow, canRadio } from "@mint/client/plugins";
 import { OriginLine } from "@/components/app/song-origin";
 import Link from "./link";
+import { ArtistParts } from "./features/artist";
 import { artistPlaysPath, artistPlaysText } from "@mint/client/wrapped";
 import { musicRequest } from "@/lib/music-client";
 import { SongRow, type SongRowSong } from "./song-row";
@@ -346,6 +347,7 @@ export function ArtistView({ artist, library, allSongs, onRetrySongs }: {
       <LibraryActions name={library.name} library={library} />
       {library.songs.length > 0 && <Section title="All songs"><LibrarySongs library={library} filterable /></Section>}
       {library.albums.length > 0 && <LibraryAlbums albums={library.albums} />}
+      <ArtistParts name={library.name} />
       {!library.songs.length && !library.albums.length && <p className="py-8 text-muted">Nothing from this artist is in your library yet.</p>}
     </div>;
   }
@@ -377,6 +379,7 @@ export function ArtistView({ artist, library, allSongs, onRetrySongs }: {
         : <p className="px-2 py-4 text-muted">No songs to show for this artist.</p>}
     </Section>
     {albums.length > 0 && <AlbumsAndSingles artistId={artist.browse_id} albums={albums} libraryAlbums={library?.albums ?? []} />}
+    <ArtistParts name={artist.name} />
     {related.length > 0 && <RelatedArtists related={related} />}
     {artist.description && <Section title="About"><p className="max-w-prose px-2 text-sm leading-relaxed whitespace-pre-line text-muted">{artist.description}</p></Section>}
     {artist.origin && <OriginLine origin={artist.origin} />}

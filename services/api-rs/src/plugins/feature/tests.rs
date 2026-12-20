@@ -187,11 +187,12 @@ async fn nothing_gets_out_that_mint_cannot_check() -> Result<()> {
 #[tokio::test]
 async fn buttons_menus_and_forms_reach_the_plugin_checked() -> Result<()> {
     let (scratch, _postgres, db) = isolated_database().await?;
-    let mut fake = Fake::feature("acts", "Acts", &[], &write_about(&scratch.0, "acts", |_| {})?).await;
+    let mut fake = Fake::feature("acts", "Acts", &[], &write_about(&scratch.0, "acts", |about| about["feature"]["artist"] = json!(true))?).await;
     fake.on_feature(|what, question| match (what, question["act"].as_str()) {
         ("screen", _) => Told::Json(serde_json::from_str(SAMPLE).unwrap()),
         ("home", _) => Told::Json(json!({"card": {"title": "Three in bloom", "tap": {"page": "garden"}}})),
         ("panel", _) => Told::Json(json!({"blocks": [{"kind": "text", "text": question["song"]["title"]}], "colors": ["#000000", "#FFFFFF"]})),
+        ("artist", _) => Told::Json(json!({"blocks": [{"kind": "text", "text": question["artist"]["name"]}, {"kind": "rows", "rows": [{"title": "Oslo", "tap": {"web": "http://tickets.example/"}}]}]})),
         ("act", Some("water")) => Told::Json(json!({"say": "Watered", "refresh": true})),
         ("act", Some("rename")) => Told::Refused(json!({"error": "That name is taken.", "field": "name"})),
         ("act", Some("plant" | "plant_best" | "admin.rain" | "daily")) => Told::Json(json!({})),
@@ -241,6 +242,13 @@ async fn buttons_menus_and_forms_reach_the_plugin_checked() -> Result<()> {
     let (status, panel) = call(port, Some("ada"), "GET", &format!("/api/features/acts/panel?song={SONG}&wide=1"), None).await?;
     ensure!(status == 200 && panel == json!({"blocks": [{"kind": "text", "text": "Clair de Lune"}], "colors": ["#000000", "#ffffff"]}), "{panel}");
     ensure!(call(port, Some("ada"), "GET", &format!("/api/features/acts/panel?song={}", Uuid::from_u128(5)), None).await?.0 == 404);
+    let page = |name: &str| format!("/api/features/acts/artist?name={name}&wide=1");
+    let (status, part) = call(port, Some("ada"), "GET", &page("Sigur%20R%C3%B3s%20%26%20Co"), None).await?;
+    ensure!(status == 200 && part == json!({"blocks": [{"kind": "text", "text": "Sigur Rós & Co"}]}), "{status} {part}");
+    let question = asked(&fake, "artist").pop().context("a question")?;
+    ensure!(question["artist"] == json!({"name": "Sigur Rós & Co"}) && question["app"]["wide"] == true && question["who"]["name"] == "ada", "{question}");
+    for (who, name, wanted) in [(None, "Ada", 401), (Some("ada"), "", 400), (Some("ada"), "a%0Ab", 400)] { ensure!(call(port, who, "GET", &page(name), None).await?.0 == wanted, "{name}"); }
+    ensure!(send("ada", tap("water", json!({"from": {"place": "artist"}}))).await?.0 == 200);
 
     // Down: a passing trouble of the plugin's, not of Mint's.
     fake.stop().await;
