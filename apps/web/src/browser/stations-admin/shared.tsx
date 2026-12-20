@@ -1,5 +1,9 @@
 import type { ComponentType, ReactNode } from "react";
 import type { Cover, StationKind } from "@mint/client/stations";
+import { ArrowLeft } from "lucide-react";
+import { adminPlaceOf } from "@/lib/app-routes";
+import Link from "../link";
+import { useSearchParams } from "../navigation";
 
 export type AdminStation = {
   /** Mint chooses and refreshes the songs. */ automatic: boolean;
@@ -49,7 +53,7 @@ export function AdminHeader({ icon: Icon, title, description, actions, children,
   actions?: ReactNode; children?: ReactNode; tone?: "action" | "danger"; className?: string; /** 2 where the page already has its own h1. */ level?: 1 | 2;
 }) {
   const Heading = level === 1 ? "h1" : "h2";
-  return <header className={`relative rounded-3xl border border-line/50 p-5 sm:p-8 ${className}`} style={{ background: heroBackground(tone) }}>
+  return <><AdminBack /><header className={`relative rounded-3xl border border-line/50 p-5 sm:p-8 ${className}`} style={{ background: heroBackground(tone) }}>
     <div className="flex flex-wrap items-start gap-4">
       <span className={`grid size-12 shrink-0 place-items-center rounded-2xl shadow-lg sm:size-14 ${tone === "danger" ? "bg-danger text-bg" : "bg-action text-action-ink"}`}><Icon className="size-6 sm:size-7" aria-hidden /></span>
       <div className="min-w-0 flex-1 basis-56">
@@ -59,7 +63,14 @@ export function AdminHeader({ icon: Icon, title, description, actions, children,
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
     </div>
-  </header>;
+  </header></>;
+}
+
+/** From a section that has no place of its own in the menu to the page it opens from. */
+function AdminBack() {
+  const tab = useSearchParams().get("tab"), place = adminPlaceOf(tab);
+  if (!tab || tab.toLowerCase() === place || place !== "more" && place !== "plugins") return null;
+  return <Link href={`/app/manage?tab=${place}`} className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-muted hover:text-fg"><ArrowLeft className="size-4" aria-hidden />{place === "more" ? "More" : "Plugins"}</Link>;
 }
 
 /** A small status pill with a dot. */

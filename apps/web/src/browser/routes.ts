@@ -12,7 +12,7 @@ export function browserSettingsSection(search: URLSearchParams) {
   return resolveBrowserSettingsSection(section);
 }
 
-export type AdminKind = "admin-plans" | "admin-accounts" | "admin-analysis" | "admin-jobs" | "admin-workers" | "admin-reports" | "admin-stations" | "admin-health" | "admin-wrapped" | "admin-help" | "admin-plugins" | "admin-sources";
+export type AdminKind = "admin-more" | "admin-plans" | "admin-accounts" | "admin-analysis" | "admin-jobs" | "admin-workers" | "admin-reports" | "admin-stations" | "admin-health" | "admin-wrapped" | "admin-help" | "admin-plugins" | "admin-sources";
 export type BrowserRoute =
   | { kind: "home" | "search" | "now-playing" | "settings" | "public-home" | "plans" | "plans-done" | "plan" | "login" | "request-access" | "wrapped" | "support" }
   | { kind: AdminKind }
@@ -100,6 +100,7 @@ export function browserRoute(pathname: string, search: URLSearchParams, isAdmin 
       if (/^plugin:[a-z0-9_-]{1,40}$/i.test(search.get("tab") ?? "")) return { kind: "admin-plugin", id: search.get("tab")!.slice(7) };
       if (search.get("tab")?.toLowerCase() === "analysis") return { kind: "admin-analysis" };
       if (search.get("tab")?.toLowerCase() === "reports") return { kind: "admin-reports" };
+      if (search.get("tab")?.toLowerCase() === "more") return { kind: "admin-more" };
       if (search.get("tab")?.toLowerCase() === "health") return { kind: "admin-health" };
       if (search.get("tab")?.toLowerCase() === "stations") return { kind: "admin-stations" };
       if (search.get("tab")?.toLowerCase() === "wrapped") return { kind: "admin-wrapped" };

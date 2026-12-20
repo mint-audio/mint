@@ -1,4 +1,4 @@
-// Admin portal → Sources: how Mint chooses when several sources have a song, and how well each of them does.
+// Admin portal → Plugins → Sources: how Mint chooses when several sources have a song, and how well each of them does.
 import { useCallback, useEffect, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { ListOrdered, Loader2, Scale, SlidersHorizontal, Waypoints } from "lucide-react";
 import { CHOOSING, HIGHEST, LOOKS, shareLabel, sourceCompare, sourceSettings, sourceStats, speedLabel, startLabel, successOf, usualQuality, type AdminSource, type SourceCompare, type SourceSettings, type SourceSettingsChange, type SourceStats, type SourceStatsPage } from "@mint/client/choosing";

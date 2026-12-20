@@ -40,7 +40,7 @@ Everything is in `services/mcp-rs`, which also serves `/mcp`:
 
 1. **With the code.** Articles are Markdown in `docs/help`, so a change to a feature and to its article belong in one commit. `needs: videos` hides an article, and `{{if videos}}…{{end}}` a sentence, where that feature is off.
 2. **From the code.** What the assistant can do comes from its tools, and the list of settings from the launcher.
-3. **From questions.** Searches without a result are counted, without who asked. **Admin portal → Help** lists them, and the assistant can draft the missing article. An administrator reads and publishes it. An article of the same name replaces Mint's own.
+3. **From questions.** Searches without a result are counted, without who asked. **Admin portal → More → Help** lists them, and the assistant can draft the missing article. An administrator reads and publishes it. An article of the same name replaces Mint's own.
 
 To add one, write `docs/help/my-article.md`, list it in `services/mcp-rs/src/help_list.rs` and run `cargo test` there; it checks every link.
 

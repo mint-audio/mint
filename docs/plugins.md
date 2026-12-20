@@ -16,7 +16,7 @@ Only add plugins whose music you may copy. If you [sell memberships](billing.md)
 
 ## Free music, from the start
 
-A new Mint installs the plugin **Free music**. It finds songs whose artists allow everybody to copy them: public domain and Creative Commons. While you [sell memberships](billing.md), it offers no new music that may not be used commercially; songs that people added before stay, and **Admin portal → Plans** counts them. It needs the internet once to be installed; without it Mint starts anyway and tries again later.
+A new Mint installs the plugin **Free music**. It finds songs whose artists allow everybody to copy them: public domain and Creative Commons. While you [sell memberships](billing.md), it offers no new music that may not be used commercially; songs that people added before stay, and **Admin portal → More → Plans** counts them. It needs the internet once to be installed; without it Mint starts anyway and tries again later.
 
 ```sh
 mint plugins remove free-music     # it never comes back by itself
@@ -28,7 +28,7 @@ Without any plugin Mint is simply a player for the music in your library.
 
 ## When several plugins have a song
 
-Mint asks around before it fetches a song, and takes the source that suits best. An administrator says in **Admin portal → Sources** what that means, such as the best quality or the quickest start, and in which order the sources come. Members can choose for themselves if you let them. [Self-hosting](self-hosting.md#where-songs-come-from) explains the choices, and how volunteers help with plugins of their own.
+Mint asks around before it fetches a song, and takes the source that suits best. An administrator says in **Admin portal → Plugins → Sources** what that means, such as the best quality or the quickest start, and in which order the sources come. Members can choose for themselves if you let them. [Self-hosting](self-hosting.md#where-songs-come-from) explains the choices, and how volunteers help with plugins of their own.
 
 ## When one plugin describes another's music
 
@@ -42,7 +42,7 @@ Mint does this in the background, with one question every six seconds at most an
 
 Until an administrator chooses, Mint picks who describes a plugin. Mint's catalog describes one whose albums and songs often have no artist or cover (more than 1 in 20 of those Mint knows), or that asks for it in its manifest; one that has proper names and covers is described by nobody, so it doesn't spend the catalog's questions. A plugin that has files is never offered to describe another.
 
-**Admin portal → Sources → Linked music** shows each link and why, and which source describes each plugin: Mint's choice (it says which), Mint's catalog, another plugin that has albums and songs but no files, or nobody. Links of a plugin that is gone or switched off aren't listed; a line under the counts says how many there are, and they count again when it is back. **Undo** removes a link for good, and for an album also its songs; Mint never makes them again by itself. **Link by hand** searches the other source for you, and **Take** accepts what Mint only suggested. Songs people have saved keep their own names and covers: a link only adds what the other source says, and goes away with it, also a cover or lyrics it brought. Their artist line, **Go to artist** and radio lead to the artist of the song that describes them. An album linked by hand that only some files of a folder fit shows the album's songs, and the folder's other files under **Also in this folder**. Links count only while the same source still describes that plugin. If either plugin goes, nothing breaks. A song's license, and what [memberships](billing.md) count, always come from the plugin that has the file, also when its file came from another source than the one that listed it.
+**Admin portal → Plugins → Sources → Linked music** shows each link and why, and which source describes each plugin: Mint's choice (it says which), Mint's catalog, another plugin that has albums and songs but no files, or nobody. Links of a plugin that is gone or switched off aren't listed; a line under the counts says how many there are, and they count again when it is back. **Undo** removes a link for good, and for an album also its songs; Mint never makes them again by itself. **Link by hand** searches the other source for you, and **Take** accepts what Mint only suggested. Songs people have saved keep their own names and covers: a link only adds what the other source says, and goes away with it, also a cover or lyrics it brought. Their artist line, **Go to artist** and radio lead to the artist of the song that describes them. An album linked by hand that only some files of a folder fit shows the album's songs, and the folder's other files under **Also in this folder**. Links count only while the same source still describes that plugin. If either plugin goes, nothing breaks. A song's license, and what [memberships](billing.md) count, always come from the plugin that has the file, also when its file came from another source than the one that listed it.
 
 ## Plugins on the web
 

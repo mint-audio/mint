@@ -1,4 +1,4 @@
-// Admin portal → Sources → Linked music: which source describes the music of a source that has files, what Mint linked
+// Admin portal → Plugins → Sources → Linked music: which source describes the music of a source that has files, what Mint linked
 // and why, and undoing or linking by hand.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowRight, Link2, Loader2, Search } from "lucide-react";

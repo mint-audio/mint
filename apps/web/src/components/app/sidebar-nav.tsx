@@ -3,14 +3,14 @@
 import { pictureUrl } from "@mint/client/picture";
 import { useMyPhoto } from "@/browser/people";
 import clsx from "clsx";
-import { ArrowLeft, Blend, Blocks, Cpu, CreditCard, Disc3, Flag, Gift, Home, Library, LifeBuoy, ListChecks, ListMusic, HeartPulse, Pin, Plus, Radio, Search, ShieldCheck, Sparkles, UserRound, Users, Waves, Waypoints, X } from "lucide-react";
+import { ArrowLeft, Blend, Blocks, Disc3, Ellipsis, HeartPulse, Home, Library, ListChecks, ListMusic, Pin, Plus, Search, ShieldCheck, Sparkles, UserRound, Users, X } from "lucide-react";
 import Link from "@/browser/link";
 import { usePathname, useRouter, useSearchParams } from "@/browser/navigation";
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Artwork, PlaylistCover } from "@/components/artwork";
 import { Logo } from "@/components/logo";
 import { Badge } from "@/components/ui/primitives";
-import { isAdminWorkspace, isAppDestinationActive, listeningDestinations, resolveManageTab } from "@/lib/app-routes";
+import { isAdminWorkspace, isAppDestinationActive, listeningDestinations, adminPlaceOf } from "@/lib/app-routes";
 import { musicRequest, type CollectionList } from "@/lib/music-client";
 import { useRealtime } from "../realtime";
 import { albumStore } from "@/browser/album-saves";
@@ -272,35 +272,15 @@ function useDestinations(): Destination[] {
   return useMemo(() => [...own.slice(0, -1), ...mainPlaces(features).map(({ feature, page, name, icon }) => ({ href: appPath(feature.id, { page: page.id }), label: name, word: page.id, icon: ({ className }: { className?: string }) => <FeatureGlyph icon={icon} className={className} /> })), ...own.slice(-1)], [features]);
 }
 
-type AdminPlace = { href: string; tab: string; label: string; icon: (props: { className?: string; "aria-hidden"?: boolean }) => React.ReactNode; group: "People" | "Music" | "Operations" };
-const adminDestinations = [
-  { href: "/app/manage", tab: "requests", label: "Members", icon: Users, group: "People" },
-  { href: "/app/manage?tab=reports", tab: "reports", label: "Reports", icon: Flag, group: "People" },
-  { href: "/app/manage?tab=plans", tab: "plans", label: "Plans", icon: CreditCard, group: "People" },
-  { href: "/app/manage?tab=help", tab: "help", label: "Help", icon: LifeBuoy, group: "People" },
-  { href: "/app/manage?tab=stations", tab: "stations", label: "Stations", icon: Radio, group: "Music" },
-  { href: "/app/manage?tab=plugins", tab: "plugins", label: "Plugins", icon: Blocks, group: "Music" },
-  { href: "/app/manage?tab=sources", tab: "sources", label: "Sources", icon: Waypoints, group: "Music" },
-  { href: "/app/manage?tab=health", tab: "health", label: "Health", icon: HeartPulse, group: "Operations" },
-  { href: "/app/manage?tab=jobs", tab: "jobs", label: "Activity", icon: ListChecks, group: "Operations" },
-  { href: "/app/manage?tab=workers", tab: "workers", label: "Workers", icon: Cpu, group: "Operations" },
-  { href: "/app/manage?tab=analysis", tab: "analysis", label: "Analysis", icon: Waves, group: "Operations" },
-  { href: "/app/manage?tab=wrapped", tab: "wrapped", label: "Wrapped", icon: Gift, group: "Operations" },
-] as const satisfies readonly AdminPlace[];
-
-const adminTab = (value: string | null) => { const tab = resolveManageTab(value); return value === "dj" ? "plugin:dj" : value?.startsWith("plugin:") ? value : tab; };
-
-function useAdminDestinations(): AdminPlace[] {
-  const features = useFeatures();
-  return useMemo(() => {
-    const own: readonly AdminPlace[] = adminDestinations, at = own.findIndex(({ tab }) => tab === "stations") + 1;
-    // A page that a plugin draws itself for administrators stands among Mint's own.
-    const theirs = features.flatMap((feature) => feature.pages.filter(({ admin, app }) => admin && app).slice(0, 1).map(({ name, icon }): AdminPlace => ({ href: `/app/manage?tab=plugin:${feature.id}`, tab: `plugin:${feature.id}`, label: name, group: "Music",
-      icon: ({ className }) => <FeatureGlyph icon={icon} className={className} /> })));
-    return [...own.slice(0, at), ...theirs, ...own.slice(at)];
-  }, [features]);
-}
-const adminGroups = ["People", "Music", "Operations"] as const;
+/** What every server needs. Plugins bring their own pages, which open from their card under Plugins, and what not every
+ * server uses is under More. */
+const adminPlaces = [
+  { href: "/app/manage", tab: "requests", label: "Members", icon: Users },
+  { href: "/app/manage?tab=plugins", tab: "plugins", label: "Plugins", icon: Blocks },
+  { href: "/app/manage?tab=jobs", tab: "jobs", label: "Activity", icon: ListChecks },
+  { href: "/app/manage?tab=health", tab: "health", label: "Health", icon: HeartPulse },
+  { href: "/app/manage?tab=more", tab: "more", label: "More", icon: Ellipsis },
+] as const;
 
 /** Brings the open page's link into its own scrolling list, without ever scrolling the window. */
 function revealCurrent(list: HTMLElement | null, axis: "x" | "y") {
@@ -357,12 +337,12 @@ export function MobileNav({ isAdmin = false, accountName, pendingRequests = 0, a
   const path = usePathname();
   const searchParams = useSearchParams();
   const adminArea = isAdminWorkspace(path, isAdmin);
-  const tab = adminTab(searchParams.get("tab"));
+  const tab = adminPlaceOf(searchParams.get("tab"));
   const { words } = useTheme().theme;
-  const places = useAdminDestinations(), destinations = useDestinations(), links = adminArea ? places : destinations;
+  const places = adminPlaces, destinations = useDestinations(), links: readonly (Destination | (typeof adminPlaces)[number])[] = adminArea ? places : destinations;
   const strip = useRef<HTMLElement>(null);
   useScrollEdges(strip, "x", adminArea);
-  useLayoutEffect(() => { if (adminArea) revealCurrent(strip.current, "x"); }, [adminArea, tab, places.length]);
+  useLayoutEffect(() => { if (adminArea) revealCurrent(strip.current, "x"); }, [adminArea, tab]);
   return (
     <nav
       ref={strip}
@@ -425,7 +405,7 @@ export function SettingsLink({ name, pendingRequests = 0, compact = false }: { n
 export function SidebarNav({ isAdmin, pendingRequests, controlledPendingRequests, playlistsAvailable = true, accountName, activity, ask }: Props) {
   const { words, look } = useTheme().theme;
   const path = usePathname();
-  const places = useAdminDestinations(), destinations = useDestinations();
+  const places = adminPlaces, destinations = useDestinations();
   const searchParams = useSearchParams();
   const [livePending, setPending] = useState(pendingRequests);
   const pending = controlledPendingRequests ?? livePending;
@@ -433,10 +413,10 @@ export function SidebarNav({ isAdmin, pendingRequests, controlledPendingRequests
     if (controlledPendingRequests === undefined && event.type === "access-request") setPending(event.data.pending);
   });
 
-  const adminArea = isAdminWorkspace(path, isAdmin), tab = adminTab(searchParams.get("tab"));
+  const adminArea = isAdminWorkspace(path, isAdmin), tab = adminPlaceOf(searchParams.get("tab"));
   const adminList = useRef<HTMLDivElement>(null);
   useScrollEdges(adminList, "y", adminArea);
-  useLayoutEffect(() => { if (adminArea) revealCurrent(adminList.current, "y"); }, [adminArea, tab, places.length]);
+  useLayoutEffect(() => { if (adminArea) revealCurrent(adminList.current, "y"); }, [adminArea, tab]);
 
   if (adminArea) {
     return (
@@ -447,11 +427,9 @@ export function SidebarNav({ isAdmin, pendingRequests, controlledPendingRequests
         </div>
         {/* Only the places scroll, so they never run under the player and Back to music stays in reach. */}
         <div ref={adminList} className="admin-places -mx-2 min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 [scrollbar-width:thin] lg:-mx-4 lg:px-4">
-        {adminGroups.map((group) => (
-          <div key={group} className="admin-group mb-4 last:mb-2">
-            <p className="mb-2 hidden px-4 text-[10px] font-bold tracking-[0.12em] text-faint uppercase lg:block">{group}</p>
+          <div className="admin-group">
             <ul className="space-y-1">
-              {places.filter((place) => place.group === group).map(({ href, tab: value, label, icon: Icon }) => (
+              {places.map(({ href, tab: value, label, icon: Icon }) => (
                 <li key={href}>
                   <Link href={href} title={label} aria-label={value === "requests" && pending > 0 ? `${label} (${pending} pending)` : label} aria-current={tab === value ? "page" : undefined}
                     className={clsx("flex min-h-12 items-center justify-center gap-3 rounded-xl border px-2 text-sm font-semibold lg:justify-start lg:px-4",
@@ -464,7 +442,6 @@ export function SidebarNav({ isAdmin, pendingRequests, controlledPendingRequests
               ))}
             </ul>
           </div>
-        ))}
         </div>
         <Link href="/app" aria-label="Back to music" title="Back to music"
           className="admin-back mt-2 mb-4 flex min-h-12 shrink-0 items-center justify-center gap-3 rounded-xl bg-elevated px-2 text-sm font-semibold hover:bg-hover lg:justify-start lg:px-4">

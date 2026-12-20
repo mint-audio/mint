@@ -40,7 +40,7 @@ How often Mint already had an answer from outside: artists, albums, songs, chart
 
 ## Where songs come from
 
-When several sources have a song, Mint asks them all at once for a moment, takes the best one by the rules in **Admin portal → Sources**, and goes on with the next if that one fails. `services/api-rs/src/sources` does this for all songs. Two tables keep what it learned: `source_days` has the sums of each source and volunteer for a day (answers, downloads, time until the first bytes, speed, quality, and files that were worse than announced) and is cleaned after 90 days; `song_choices` has the last choice for each song, which is what **Why this one?** shows, and when Mint looks for a better copy again. Quality is measured from the file, never taken from what a source says. With a single source nobody is asked and nothing is slower.
+When several sources have a song, Mint asks them all at once for a moment, takes the best one by the rules in **Admin portal → Plugins → Sources**, and goes on with the next if that one fails. `services/api-rs/src/sources` does this for all songs. Two tables keep what it learned: `source_days` has the sums of each source and volunteer for a day (answers, downloads, time until the first bytes, speed, quality, and files that were worse than announced) and is cleaned after 90 days; `song_choices` has the last choice for each song, which is what **Why this one?** shows, and when Mint looks for a better copy again. Quality is measured from the file, never taken from what a source says. With a single source nobody is asked and nothing is slower.
 
 ## Fixing an issue
 

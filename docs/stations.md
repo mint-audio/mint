@@ -22,7 +22,7 @@ A station lists songs by title and artist. The server looks each one up once, at
 
 Genres and moods come with every install and fill themselves. Each has a lineup of artists; the server lists their best known songs, mixes them and refreshes the list every week. A failed refresh keeps the old songs. Changing a station's songs by hand clears its lineup, so it stops updating.
 
-Charts have no stored songs. They read the live chart, and can be renamed, restyled or hidden, but not deleted. Every server starts with the global, United States and South Korea charts; charts for more countries come hidden, ready to publish under **Admin portal → Stations → Charts**.
+Charts have no stored songs. They read the live chart, and can be renamed, restyled or hidden, but not deleted. Every server starts with the global, United States and South Korea charts; charts for more countries come hidden, ready to publish under **Admin portal → More → Stations → Charts**.
 
 ## Where they show up
 
@@ -30,7 +30,7 @@ Search is a grid of station tiles, one group per shelf, charts included. Home ha
 
 ## Building one
 
-Open **Admin portal → Stations**.
+Open **Admin portal → More → Stations**.
 
 - **New station** is the hand builder: name, shelf, songs, and a cover with its own colours, pattern and optional photo.
 - Groups fold away. Ones that Mint updates by itself start closed.

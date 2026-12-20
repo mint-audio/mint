@@ -624,19 +624,19 @@ async fn look(state: &State, folder: &Folder, asked: &Asked) -> Result<Came, sql
     }
     order.sort_by_key(|&at| (std::cmp::Reverse(offers[at].proven()), offers[at].volunteer.is_some(), offers[at].past.start_ms.unwrap_or(u32::MAX), at));
     let old_bytes = bytes.or_else(|| std::fs::metadata(&path).ok().map(|meta| meta.len() as i64)).unwrap_or_default();
-    let mut worse = None;
+    let (mut worse, mut failed) = (None, None::<String>);
     for at in order.into_iter().take(TRIES) {
         let reason = choose::best_reason(&offers[at], if asked.server { "Used for every song it may improve" } else { "Picked in Versions" });
         match swap(state, folder, &wanted, &path, &offers, &answers, at, take, setup.highest, &reason).await? {
             Swap::Replaced(new) => return Ok(Came::Done(reason, old_bytes, new)),
             Swap::Worse => { worse.get_or_insert_with(|| offers[at].label()); }
-            Swap::Failed => {}
+            Swap::Failed(reason) => { failed.get_or_insert(reason); }
             Swap::Busy | Swap::Listened => return Ok(Came::Again),
         }
     }
     Ok(match worse {
         Some(label) => Came::Nothing(format!("The copy from {label} wasn’t really as good once it arrived, so Mint kept this one.")),
-        None => Came::Failed(format!("The copy from {name} failed to download, so Mint kept this one. Try again later.")),
+        None => Came::Failed(format!("The copy from {name} didn’t arrive, so Mint kept this one. {}", failed.map(|reason| reason.chars().take(200).collect::<String>()).filter(|reason| !reason.trim().is_empty()).unwrap_or_else(|| "Try again later.".into()))),
     })
 }
 

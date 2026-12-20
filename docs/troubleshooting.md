@@ -36,7 +36,7 @@ Start here. These three find most problems:
 | What you see | What to do |
 | --- | --- |
 | The library is empty | Check the folder with `mint config show`, and that your user may read it. Big libraries take a while |
-| Songs are gray | No plugin has the song. **Admin portal → Sources** shows how often each one worked |
+| Songs are gray | No plugin has the song. **Admin portal → Plugins → Sources** shows how often each one worked |
 | A plugin doesn't answer | `mint plugins` shows its state and `mint logs NAME` why. `mint restart NAME` often helps |
 | It stops with the screen off | Allow Mint to run in the background in Android's battery settings |
 | Songs take long to start | On **Sources**, choose **Balanced** or **Fastest** |

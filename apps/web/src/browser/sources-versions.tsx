@@ -1,4 +1,4 @@
-// Admin portal → Sources → Versions: what each plugin has proven, how many songs it would make better, and using it for all of them.
+// Admin portal → Plugins → Sources → Versions: what each plugin has proven, how many songs it would make better, and using it for all of them.
 import { useCallback, useEffect, useState } from "react";
 import { Layers, Loader2 } from "lucide-react";
 import {

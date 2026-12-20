@@ -4,6 +4,7 @@ import { X } from "lucide-react";
 import { readCompanion, raw, type Companion } from "@mint/client/feature-ui";
 import { featureCompanionPath, usedFeatures, type Feature } from "@mint/client/features";
 import { usePlayer } from "@/components/app/player";
+import { usePathname } from "../navigation";
 import { useFeatureLook, useFeatures } from "./api";
 import { ButtonView } from "./blocks";
 import { useFeatureData } from "./load";
@@ -26,8 +27,11 @@ export function Creature({ companion, happy, large }: { companion: Companion; ha
     style={companion.color ? { color: `color-mix(in oklab, ${companion.color} 72%, var(--color-fg))` } : undefined}>{frames[at % frames.length]}</pre>;
 }
 
-/** The creatures that plugins keep beside the player. */
-export const Companions = () => <>{usedFeatures(useFeatures()).filter(({ companion }) => companion).slice(0, 1).map((feature) => <Beside key={feature.id} feature={feature} />)}</>;
+/** The creatures that plugins keep beside the player. On the plugin's own pages it is there already, large. */
+export function Companions() {
+  const path = usePathname() ?? "";
+  return <>{usedFeatures(useFeatures()).filter(({ companion }) => companion).slice(0, 1).filter(({ id }) => !path.startsWith(`/app/plugin/${id}/`)).map((feature) => <Beside key={feature.id} feature={feature} />)}</>;
+}
 
 function Beside({ feature }: { feature: Feature }) {
   const [said, setSaid] = useState<string | null>(null);

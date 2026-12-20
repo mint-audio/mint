@@ -8,7 +8,7 @@ import { readPanel, readScreen } from "@mint/client/feature-ui";
 import { featuresOf, setFeatures, type Feature } from "@mint/client/features";
 import { THEMES } from "@mint/client/theme";
 import { ToastProvider } from "@/components/ui/toast";
-import { browserSettingsSections, resolveManageTab } from "@/lib/app-routes";
+import { adminPlaceOf, browserSettingsSections, resolveManageTab } from "@/lib/app-routes";
 import { redrawnSize } from "@/lib/covers";
 import { FeatureActions, featureAlbumItems } from "./features/actions";
 import { featureBrings, FeaturePacks } from "./features/admin";
@@ -127,6 +127,8 @@ test("pages have addresses, and those for administrators are in the admin portal
   assert.equal(at("/app/plugin/garden/../../x").kind, "not-found");
   assert.deepEqual(at("/app/manage", "tab=plugin:garden"), { kind: "admin-plugin", id: "garden" });
   assert.equal(resolveManageTab("plugin:garden"), "plugins");
+  // A plugin's own pages belong to Plugins, and what not every server uses to More.
+  assert.deepEqual([null, "plugin:garden", "dj", "sources", "jobs", "health", "stations", "wrapped", "more"].map(adminPlaceOf), ["requests", "plugins", "plugins", "plugins", "jobs", "health", "more", "more", "more"]);
   assert.ok((browserSettingsSections as readonly string[]).includes("plugins"));
   const mine = feature({ pages: [page("bed", { menu: true }), page("care", { admin: true })] });
   assert.equal(pageHref(mine, "bed", "x"), "/app/plugin/garden/bed/x");

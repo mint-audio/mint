@@ -135,6 +135,7 @@ it("keeps a creature beside the player that says each thing once and answers a t
   fireEvent.press(ui.getByRole("button", { name: "Visit" })); await settle();
   expect((screen.go as jest.Mock).mock.calls[0]![0]).toMatchObject({ kind: "plugin", page: "plant" });
   ui.unmount(); show(<Companions screen={screen} above={120} />); await settle(); expect(ui.queryByText("I like this one.")).toBeNull();
+  ui.unmount(); show(<Companions screen={screen} above={120} open="garden" />); await settle(); expect(ui.queryByText("(o.o)", { includeHiddenElements: true })).toBeNull();
   ui.unmount(); blocks([{ kind: "companion", companion: pet }]); ui.getByText("(o.o)", { includeHiddenElements: true }); ui.getByText("I like this one.");
 });
 

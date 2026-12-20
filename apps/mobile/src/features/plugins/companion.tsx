@@ -31,8 +31,9 @@ export function Creature({ companion, playing, happy, large }: { companion: Comp
 }
 
 /** `above` is how much of the page the player covers. */
-export function Companions({ screen, above }: { screen: ScreenProps; above: number }) {
-  return <>{usedFeatures(useFeatures()).filter(({ companion }) => companion).slice(0, 1).map(feature => <Beside key={feature.id} screen={screen} feature={feature} above={above} />)}</>;
+/** `open`: the plugin whose page is open, where its creature is there already, large. */
+export function Companions({ screen, above, open }: { screen: ScreenProps; above: number; open?: string }) {
+  return <>{usedFeatures(useFeatures()).filter(({ companion }) => companion).slice(0, 1).filter(({ id }) => id !== open).map(feature => <Beside key={feature.id} screen={screen} feature={feature} above={above} />)}</>;
 }
 
 function Beside({ screen, feature, above }: { screen: ScreenProps; feature: Feature; above: number }) {

@@ -206,7 +206,7 @@ export const tabLabels = { home: "Home", search: "Search", library: "Your Librar
 const DockHeight = React.createContext(0);
 
 /** Mini player dock above the web's MobileNav: three destinations. */
-export function Bar({ measure, ...props }: BottomTabBarProps & { measure(height: number): void }) {
+export function Bar({ measure, opened, ...props }: BottomTabBarProps & { measure(height: number): void; /** The plugin whose page is open. */ opened?(plugin?: string): void }) {
   const shell = useContext(Context)!;
   const { player, client, offline, liked, like } = shell;
   const insets = useSafeAreaInsets();
@@ -232,7 +232,8 @@ export function Bar({ measure, ...props }: BottomTabBarProps & { measure(height:
   const buttons = Platform.OS === "web" ? <Buttons client={client} go={go} back={back} /> : null;
   useEffect(() => { if (wide) measure(0); }, [wide, measure]);
   // A plugin with a place of its own in the sidebar is marked there, not at the tab it was opened over.
-  const pages = tab.state as { index?: number; routes: { params?: object }[] } | undefined, page = pages?.routes[pages.index ?? pages.routes.length - 1]?.params as Route | undefined;
+  const pages = tab.state as { index?: number; routes: { params?: object }[] } | undefined, page = pages?.routes[pages.index ?? pages.routes.length - 1]?.params as Route | undefined, plugin = page?.kind === "plugin" ? page.id : undefined;
+  useEffect(() => opened?.(plugin), [opened, plugin]);
   if (wide) return <>{buttons}<Sidebar shell={shell} go={go} open={page} places={props.state.routes.map((route, index) => {
     const name = route.name as TabName, on = props.state.index === index;
     return { name, label: tabLabels[name], icon: tabIcons[name], on, press: () => press(route, on) };
@@ -269,18 +270,18 @@ function Buttons(props: Pick<Parameters<typeof useDesktop>[0], "client" | "go" |
 }
 
 export function Listening() {
-  const [height, measure] = React.useState(140), wide = useWide();
-  return <DockHeight.Provider value={height}><Tab.Navigator tabBar={props => <Bar {...props} measure={measure} />}
+  const [height, measure] = React.useState(140), [open, opened] = React.useState<string>(), wide = useWide();
+  return <DockHeight.Provider value={height}><Tab.Navigator tabBar={props => <Bar {...props} measure={measure} opened={opened} />}
     screenOptions={{ headerShown: false, tabBarHideOnKeyboard: true, tabBarPosition: wide ? "left" : "bottom", sceneStyle: { backgroundColor: c.bg } }}>
     {(["home", "search", "library"] as const).map(name => <Tab.Screen key={name} name={name} component={Section}
       options={{ title: tabLabels[name] }} />)}
-  </Tab.Navigator><Beside above={height} /></DockHeight.Provider>;
+  </Tab.Navigator><Beside above={height} open={open} /></DockHeight.Provider>;
 }
 
 /** What a plugin keeps beside the player stands above the dock, over every page. */
-function Beside({ above }: { above: number }) {
+function Beside({ above, open }: { above: number; open?: string }) {
   const shell = useContext(Context)!, { push } = shell;
-  return <Companions above={above} screen={{ ...shell, route: { kind: "player" }, go: route => push.current(route), back: () => {}, actions: () => {} }} />;
+  return <Companions above={above} open={open} screen={{ ...shell, route: { kind: "player" }, go: route => push.current(route), back: () => {}, actions: () => {} }} />;
 }
 
 export default function Navigation({ screen }: { screen: Shared }) {

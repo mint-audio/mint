@@ -11,7 +11,7 @@ const libraryTabs: Record<string, string> = {
   playlists: "playlist",
 };
 
-export type ManageTab = "requests" | "reports" | "jobs" | "workers" | "analysis" | "matching" | "catalog" | "stations" | "health" | "wrapped" | "help" | "plans" | "plugins" | "sources";
+export type ManageTab = "requests" | "reports" | "jobs" | "workers" | "analysis" | "matching" | "catalog" | "stations" | "health" | "wrapped" | "help" | "plans" | "plugins" | "sources" | "more";
 export type ManageTabId = ManageTab;
 
 export const listeningDestinations = [
@@ -20,7 +20,7 @@ export const listeningDestinations = [
   { href: "/app/collection", label: "Your Library" },
 ] as const;
 
-const validManageTabs = new Set<ManageTab>(["requests", "reports", "jobs", "workers", "analysis", "matching", "catalog", "stations", "health", "wrapped", "help", "plans", "plugins", "sources"]);
+const validManageTabs = new Set<ManageTab>(["requests", "reports", "jobs", "workers", "analysis", "matching", "catalog", "stations", "health", "wrapped", "help", "plans", "plugins", "sources", "more"]);
 
 function withQuery(path: string, params: URLSearchParams) {
   const query = params.toString();
@@ -44,6 +44,13 @@ export function resolveManageTab(tab?: string | null): ManageTab {
   if (normalized?.startsWith("plugin:")) return "plugins";
   if (tab && ["spotify", "youtube"].includes(tab.toLowerCase())) return "plugins";
   return normalized && validManageTabs.has(normalized) ? normalized : "requests";
+}
+
+/** The place of the admin portal that a section belongs to, which is also where its way back leads. */
+export function adminPlaceOf(tab?: string | null): "requests" | "plugins" | "jobs" | "health" | "more" {
+  if (tab?.toLowerCase() === "dj") return "plugins";
+  const open = resolveManageTab(tab);
+  return open === "sources" ? "plugins" : open === "requests" || open === "plugins" || open === "jobs" || open === "health" ? open : "more";
 }
 
 export function legacyMusicHref(params: URLSearchParams) {

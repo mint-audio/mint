@@ -1,4 +1,4 @@
-// Admin portal → Plans: what is sold, to whom, under which terms. Without billing only the legal pages are here.
+// Admin portal → More → Plans: what is sold, to whom, under which terms. Without billing only the legal pages are here.
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { Check, Circle, CreditCard, ExternalLink, Gift, Loader2, Pencil, Plus } from "lucide-react";
 import { money, perksOf, qualityName, type Offer, type PerkInfo, type Plan, type Quality } from "@mint/client/billing";

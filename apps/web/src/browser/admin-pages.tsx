@@ -5,6 +5,7 @@ import { BrowserAcquisitionAdmin } from "./acquisition-admin";
 import { BrowserAnalysisAdmin } from "./analysis-admin";
 import { BrowserHealthAdmin } from "./health-admin";
 import { BrowserHelpAdmin } from "./help-admin";
+import { BrowserMoreAdmin } from "./more-admin";
 import { BrowserPlansAdmin } from "./plans-admin";
 import { BrowserPluginsAdmin } from "./plugins-admin";
 import { BrowserReportsAdmin } from "./reports-admin";
@@ -15,7 +16,7 @@ import { BrowserWrappedAdmin } from "./wrapped-admin";
 
 const pages = {
   "admin-accounts": BrowserAdminAccounts, "admin-analysis": BrowserAnalysisAdmin, "admin-health": BrowserHealthAdmin,
-  "admin-help": BrowserHelpAdmin, "admin-jobs": BrowserAcquisitionAdmin, "admin-plans": BrowserPlansAdmin, "admin-plugins": BrowserPluginsAdmin,
+  "admin-help": BrowserHelpAdmin, "admin-jobs": BrowserAcquisitionAdmin, "admin-more": BrowserMoreAdmin, "admin-plans": BrowserPlansAdmin, "admin-plugins": BrowserPluginsAdmin,
   "admin-reports": BrowserReportsAdmin, "admin-sources": BrowserSourcesAdmin, "admin-stations": BrowserStationsAdmin, "admin-workers": BrowserWorkersAdmin, "admin-wrapped": BrowserWrappedAdmin,
 };
 

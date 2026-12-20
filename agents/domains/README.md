@@ -19,7 +19,7 @@ Each domain is a bounded context an agent session can hold at once. Cards list o
 | [`devices`](devices.md) | Browser device registry, handoff, and playback commands | 8 | `api-contracts` `playback` `realtime` `web-shell` |
 | [`workers`](workers.md) | Volunteer acquisition and analysis worker protocol and integration | 29 | `acquisition` `api-contracts` `collections` `web-shell` |
 | [`realtime`](realtime.md) | WebSocket gateway, Redis events, and browser subscriptions | 14 | `acquisition` |
-| [`web-shell`](web-shell.md) | Static React shell, routes, account screens, and shared UI | 165 | `acquisition` `analysis` `api-contracts` `collections` `devices` `library` `mcp` `mix` `playback` `providers` `realtime` `workers` `wrapped` |
+| [`web-shell`](web-shell.md) | Static React shell, routes, account screens, and shared UI | 166 | `acquisition` `analysis` `api-contracts` `collections` `devices` `library` `mcp` `mix` `playback` `providers` `realtime` `workers` `wrapped` |
 | [`deploy`](deploy.md) | Launcher, Linux installer, standalone releases, and CI | 45 | — |
 | [`local-plugins`](local-plugins.md) | The contract Mint shares with its plugins, on the web and as programs on the server | 32 | — |
 | [`catalog`](catalog.md) | Catalog storage, search, MusicBrainz ingestion, and music search through plugins | 36 | — |

@@ -54,7 +54,7 @@ export function BrowserPluginsAdmin({ user }: { user: BrowserUser }) {
   };
   return <section className="@container mx-auto max-w-5xl space-y-6 pb-10">
     <AdminHeader icon={Blocks} title="Plugins" description="More music from other places, and new features for everybody. Their songs work like any other: mix them, sing along, keep them."
-      actions={<button type="button" className={primary} onClick={() => setAdding(true)}><Plus className="size-4" aria-hidden />Add a plugin</button>} />
+      actions={<>{plugins?.some(({ resources }) => resources.length > 0) && <Link href="/app/manage?tab=sources" className={secondary}>Sources</Link>}<button type="button" className={primary} onClick={() => setAdding(true)}><Plus className="size-4" aria-hidden />Add a plugin</button></>} />
     {error && <div role="alert" className={panel}><p>{error}</p><button type="button" className={`${secondary} mt-3`} onClick={() => void load()}>Try again</button></div>}
     {!plugins ? !error && <div aria-label="Loading" className="h-40 animate-pulse rounded-2xl bg-elevated" />
       : !plugins.length ? <div className={`${panel} grid justify-items-center gap-3 py-14 text-center`}><Blocks className="size-10 text-muted" aria-hidden /><h2 className="text-xl font-bold">No plugins yet</h2>

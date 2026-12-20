@@ -41,7 +41,7 @@ The launcher runs the Rust metadata catalog with Mint. Catalog and plugin outage
 
 ### Where songs come from
 
-When more than one source has a song, Mint asks them, compares what they offer and takes one. Sources are your plugins, and the plugins of volunteers. All settings are in **Admin portal → Sources**:
+When more than one source has a song, Mint asks them, compares what they offer and takes one. Sources are your plugins, and the plugins of volunteers. All settings are in **Admin portal → Plugins → Sources**:
 
 | How Mint chooses | |
 | --- | --- |
@@ -63,7 +63,7 @@ The same page shows how often each source worked, how quickly it answered and ho
 
 ### Volunteers
 
-Friends can help with their computers. A volunteer runs a small program, `mint-worker`, on Linux, Windows or macOS: make an invite under **Admin portal → Workers**. It can analyze songs (on Linux), and fetch them with plugins the volunteer installed:
+Friends can help with their computers. A volunteer runs a small program, `mint-worker`, on Linux, Windows or macOS: make an invite under **Admin portal → More → Workers**. It can analyze songs (on Linux), and fetch them with plugins the volunteer installed:
 
 ```sh
 mint-worker plugins add https://plugins.example.org/    # shows the source and its key, and asks

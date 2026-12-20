@@ -104,7 +104,8 @@ pub(super) enum Swap {
     Replaced(i64),
     /// What came wasn't what it was taken for after all, or the kept file couldn't be looked at, and the kept file stays.
     Worse,
-    Failed,
+    /// With the reason, in words for people.
+    Failed(String),
     /// Another copy of the song is being put in place right now; nothing was fetched.
     Busy,
     /// Somebody began to listen to the song meanwhile, so the kept file stays for now.
@@ -149,9 +150,21 @@ pub(super) async fn swap(state: &State, folder: &Folder, wanted: &Wanted, path: 
     let (offer, track, seconds) = (&offers[at], wanted.track.as_str(), wanted.song.duration_ms.unwrap_or_default() / 1000);
     let Some(_claim) = Claim::new(track) else { return Ok(Swap::Busy) };
     let outcome = Outcome { track, plan: None, at: Some(at), source: &offer.source, worker: offer.volunteer.as_deref(), start_ms: 0, fetch_ms: 0, saved: None, picked: false };
-    let Ok(supplied) = download(state, wanted, offer, Arc::new(|_| {})).await else { tried(&state.db, &outcome, None).await; return Ok(Swap::Failed) };
+    let supplied = match download(state, wanted, offer, Arc::new(|_| {})).await {
+        Ok(supplied) => supplied,
+        Err(reason) => {
+            tried(&state.db, &outcome, None).await;
+            return Ok(Swap::Failed(reason));
+        }
+    };
     let outcome = Outcome { start_ms: supplied.start_ms, fetch_ms: supplied.fetch_ms, ..outcome };
-    let Ok(new) = acquisition::keep(folder, supplied.file, supplied.bytes, track, &Uuid::new_v4().to_string(), &wanted.song.title, seconds).await else { tried(&state.db, &outcome, None).await; return Ok(Swap::Failed) };
+    let new = match acquisition::keep(folder, supplied.file, supplied.bytes, track, &Uuid::new_v4().to_string(), &wanted.song.title, seconds).await {
+        Ok(new) => new,
+        Err(reason) => {
+            tried(&state.db, &outcome, None).await;
+            return Ok(Swap::Failed(reason.to_string()));
+        }
+    };
     tried(&state.db, &Outcome { saved: Some((&new.quality, new.seconds)), ..outcome }, Some(&offer.said())).await;
     // What arrived counts, not only what was announced, next to the file that is there now. One that can't be looked at
     // stays, unless an administrator picked any copy.
@@ -179,7 +192,7 @@ pub(super) async fn swap(state: &State, folder: &Folder, wanted: &Wanted, path: 
     };
     if !moved {
         let _ = std::fs::remove_file(&new.path);
-        return Ok(Swap::Failed);
+        return Ok(Swap::Failed("The song changed meanwhile.".into()));
     }
     if Folder::new(path).parent() == Some(folder) && !used(&state.db, path).await.unwrap_or(true) { let _ = std::fs::remove_file(path); }
     plugins::supply::sent(state, track, &offer.source, offer.volunteer.as_deref(), &offer.name, Some(&offer.item), offer.source == wanted.source && offer.volunteer.is_none()).await;
