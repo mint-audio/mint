@@ -39,43 +39,6 @@ export function totalDuration(seconds: number) {
   return minutes ? `${minutes} min ${Math.floor(seconds % 60)} sec` : `${Math.floor(seconds)} sec`;
 }
 
-/** Click-to-edit text: Enter saves, Escape cancels. */
-function EditableText({ value, label, placeholder, multiline, maxLength, onSave, className, children, editable = true }: {
-  editable?: boolean; value: string; label: string; placeholder?: string; multiline?: boolean; maxLength: number;
-  onSave: (value: string) => Promise<void>; className?: string; children: React.ReactNode;
-}) {
-  const [draft, setDraft] = useState<string | null>(null);
-  const [error, setError] = useState("");
-  const save = async () => {
-    if (draft === null) return;
-    const next = draft.trim();
-    if ((!next && !multiline) || next === value) { setDraft(null); return; }
-    try { await onSave(next); setDraft(null); setError(""); } catch (failure) { setError(errorMessage(failure)); }
-  };
-  if (!editable) return <div className={className}>{children}</div>;
-  if (draft === null) return <div className={`group/edit flex max-w-full items-center gap-1 ${className ?? ""}`}>
-    <div className="min-w-0 cursor-text rounded-control decoration-muted/60 decoration-dashed underline-offset-8 group-hover/edit:underline" onClick={() => setDraft(value)}>{children}</div>
-    <button type="button" aria-label={`Edit ${label.toLowerCase()}`} title={`Edit ${label.toLowerCase()}`} onClick={() => setDraft(value)}
-      className="grid size-11 shrink-0 place-items-center rounded-full text-muted hover:bg-hover hover:text-fg focus-visible:outline-2 focus-visible:outline-mint opacity-60 group-hover/edit:opacity-100 focus-visible:opacity-100">
-      <Pencil className="size-4" aria-hidden />
-    </button>
-  </div>;
-  const props = {
-    autoFocus: true, value: draft, maxLength, "aria-label": label, placeholder,
-    onChange: (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setDraft(event.target.value),
-    onBlur: () => void save(),
-    onKeyDown: (event: React.KeyboardEvent) => {
-      if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); setDraft(null); setError(""); }
-      if (event.key === "Enter" && !(multiline && event.shiftKey)) { event.preventDefault(); void save(); }
-    },
-    className: `ui-field w-full rounded-control bg-elevated px-3 py-2 ${className ?? ""}`,
-  };
-  return <div className="w-full">
-    {multiline ? <textarea rows={2} {...props} /> : <input {...props} />}
-    {error && <p role="alert" className="mt-1 text-sm text-warn">{error}</p>}
-  </div>;
-}
-
 export function PlaylistDetailView({ initial, sort = "", onSort }: {
   initial: PlaylistPage; /** How `initial` is ordered; empty for the playlist's own order. */ sort?: SongSort | ""; onSort: (sort: SongSort | "") => Promise<void>;
 }) {
@@ -111,6 +74,7 @@ export function PlaylistDetailView({ initial, sort = "", onSort }: {
     ...(data.entries.length ? { keepOut } : {}),
   } } });
   const more = useActionMenu(data.title, menu.items);
+  const title = <h1 className={playlistTitle}>{data.title}</h1>;
   const playable = data.entries.some((entry) => ["ready", "analyzing"].includes(entry.track.stage));
   const seconds = first.durationTotal;
   const members = (data.members ?? []).filter((member) => member.userId !== data.ownerId);
@@ -143,14 +107,8 @@ export function PlaylistDetailView({ initial, sort = "", onSort }: {
   return <section className="mx-auto max-w-6xl">
     <CollectionHeader artworkUrl={cover[0]} artwork={<PlaylistCover urls={cover} icon={<ListMusic className="size-16" />} eager className="size-full rounded-none" />}
       eyebrow={<p className="text-sm font-semibold text-muted"><Link href="/app/collection" className="hover:underline">{playlistKind(data)}</Link></p>}
-      title={<EditableText editable={owner} value={data.title} label="Playlist name" maxLength={200} className="text-3xl font-extrabold tracking-tight sm:text-5xl"
-        onSave={(title) => change({ action: "update", title })}>
-        <h1 className={playlistTitle}>{data.title}</h1>
-      </EditableText>}
-      description={(canEdit || data.description) && <EditableText editable={canEdit} value={data.description ?? ""} label="Description" placeholder="Add a description" multiline maxLength={1000}
-        className="text-sm text-muted" onSave={(description) => change({ action: "update", description })}>
-        <p className="text-sm leading-relaxed text-muted">{data.description || "Add a description"}</p>
-      </EditableText>}
+      title={canEdit ? <button type="button" onClick={menu.edit} title="Edit details" className="max-w-full rounded-control text-left underline-offset-8 hover:underline focus-visible:outline-2 focus-visible:outline-mint">{title}</button> : title}
+      description={data.description && <p className="whitespace-pre-line text-sm leading-relaxed text-muted">{data.description}</p>}
       metadata={<PlaylistByline name={data.saved === undefined ? data.ownerName ?? (owner ? "You" : "Owner") : <Link href={memberPath(data.ownerId)} className="rounded hover:underline focus-visible:outline-2 focus-visible:outline-mint">{data.ownerName}</Link>} songs={total} duration={seconds > 0 ? totalDuration(seconds) : null}
         avatars={<span className="flex -space-x-2">
           <Avatar userId={data.ownerId} name={data.ownerName ?? "?"} size="row" ring="ring-bg" />
@@ -300,7 +258,7 @@ export function AddSongs({ onAdd, existing, inputRef, heading = "Let’s find so
             </div>
             {item.durationSec ? <span className="hidden text-sm text-muted sm:inline">{formatDuration(item.durationSec)}</span> : null}
             <button type="button" disabled={state === "adding"} onClick={() => void add(item)}
-              aria-label={state === "added" ? `Add ${item.title} again` : `Add ${item.title} to playlist`} className={pillButton}>
+              aria-label={state === "added" || state === "in" ? `Add ${item.title} again` : `Add ${item.title} to playlist`} className={pillButton}>
               {state === "adding" ? "Adding…" : state === "added" ? <><Check className="size-4 text-mint" aria-hidden />Added</>
                 : <><Plus className="size-4" aria-hidden />{state === "in" ? "Add again" : "Add"}</>}
             </button>

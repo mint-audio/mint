@@ -88,7 +88,7 @@ export function PeoplePage({ screen }: { screen: ScreenProps }) {
 export function PeopleStrip({ screen }: { screen: ScreenProps }) {
   const page = usePage<unknown>(screen.client, everyoneApi, true), others = page.data ? readPeople(page.data).people.filter(({ me }) => !me) : [];
   if (!others.length) return null;
-  return <View accessibilityLabel={PEOPLE.title}>
+  return <View accessibilityLabel={PEOPLE.title} style={{ marginBottom: 32 }}>
     <View style={{ flexDirection: "row", alignItems: "center" }}><Text accessibilityRole="header" style={st.section}>{PEOPLE.title}</Text>
       <Pressable accessibilityRole="button" accessibilityLabel="See everyone" hitSlop={10} onPress={() => screen.go({ kind: "people", title: PEOPLE.title })}><Text style={st.count}>See all</Text></Pressable></View>
     <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" style={{ marginHorizontal: -16 }} contentContainerStyle={{ paddingHorizontal: 16, gap: 14, paddingTop: 12 }}>

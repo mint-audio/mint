@@ -133,7 +133,7 @@ export function usePlaylistMenu(playlist: PlaylistRef | null, { onDeleted, page 
       title={title} confirmLabel={action} description={<>{text}{error && <span role="alert" className="mt-2 block text-warn">{error}</span>}</>}
       onConfirm={() => finish(() => way === "delete" ? changePlaylist(playlist.id, { action: "delete" }) : musicRequest(path, "PATCH", { action: "leave" })).then((ok) => { if (ok) removed(); })} />; })}
   </>;
-  return { items, dialogs };
+  return { items, dialogs, edit: () => setDialog("edit") };
 }
 
 export function RenameDialog({ heading, title, description, maxLength = 200, busy, error, onClose, onSave }: {
