@@ -60,7 +60,7 @@ pub(super) async fn ask(AxumState(state): AxumState<State>, Path(id): Path<Strin
     work.await.unwrap_or_else(|response: Response| response)
 }
 
-async fn private(db: &PgPool, user: Uuid) -> Result<bool, sqlx::Error> {
+pub(super) async fn private(db: &PgPool, user: Uuid) -> Result<bool, sqlx::Error> {
     Ok(sqlx::query_scalar("SELECT private_session FROM music_preferences WHERE user_id=$1").bind(user).fetch_optional(db).await?.unwrap_or(false))
 }
 

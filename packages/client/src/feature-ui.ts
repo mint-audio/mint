@@ -1,5 +1,6 @@
 /** The pages, cards and panels of plugins that are features of Mint, as the server sends them. Both apps draw the same
  * blocks with their own parts. Whatever this Mint doesn't know is left out, so a newer plugin never breaks a page. */
+import type { CreatureAct } from "./creature";
 import { featureIcon, type FeatureIcon } from "./feature-icons";
 import { pluginPicture } from "./picture";
 import { pluginAlbumId, pluginArtistId, pluginResults, type PluginRow } from "./plugins";
@@ -31,8 +32,8 @@ export type Field = FieldStart & (
   | { kind: "number" | "slider"; min: number; max: number; step: number; value?: number }
   | { kind: "time"; value?: string } | { kind: "secret"; saved?: boolean });
 /** A small creature made of letters. It shows its frames in turn. */
-export type Companion = { name: string; about?: string; color?: string; frames: string[]; /** While music plays. */ dance?: string[]; /** For a moment after it was tapped. */ happy?: string[]; /** Milliseconds for each frame. */ pace: number;
-  say?: { id: string; text: string }; tap?: Tap; buttons: FeatureButton[] };
+export type Companion = { name: string; about?: string; color?: string; frames: string[]; /** While music plays. */ dance?: string[]; /** For a moment after it was tapped. */ happy?: string[]; /** While somebody drags it. */ held?: string[]; /** Milliseconds for each frame. */ pace: number; /** The same while it dances: the beat of the song. */ beat?: number; /** What it does by itself now and then. */ acts?: CreatureAct[];
+  say?: { id: string; text: string; button?: FeatureButton }; tap?: Tap; buttons: FeatureButton[] };
 export type Block =
   | { kind: "companion"; companion: Companion }
   | { kind: "hero"; kicker?: string; title: string; text?: string; picture?: string; round?: boolean; buttons: FeatureButton[] }
@@ -139,11 +140,13 @@ function row(value: unknown, inside: boolean): FeatureRowInfo | undefined {
     tap: readTap(known.tap, inside), switch: does && typeof flip.on === "boolean" ? { on: flip.on, ...does } : undefined, menu: menu.length ? menu : undefined }) : undefined;
 }
 
-const drawings = (value: unknown) => { const known = some(value, (frame) => typeof frame === "string" && frame.trim() ? frame.slice(0, 200) : undefined, 8); return known.length ? known : undefined; };
+const drawings = (value: unknown, most = 8) => { const known = some(value, (frame) => typeof frame === "string" && frame.trim() ? frame.slice(0, 200) : undefined, most); return known.length ? known : undefined; };
 export function readCompanion(value: unknown, inside = false): Companion | undefined {
   const pet = raw(value), name = text(pet.name, 40), frames = drawings(pet.frames), say = raw(pet.say), said = text(say.text, 140);
-  return name && frames ? tidy({ name, about: text(pet.about, 200), color: typeof pet.color === "string" && /^#[\da-f]{6}$/i.test(pet.color) ? pet.color : undefined, frames, dance: drawings(pet.dance), happy: drawings(pet.happy),
-    pace: within(pet.pace, 250, 5000) ?? 600, say: said && typeof say.id === "string" ? { id: say.id, text: said } : undefined, tap: readTap(pet.tap, inside), buttons: some(pet.buttons, (item) => button(item, inside), 2) }) : undefined;
+  const acts = some(pet.acts, (item) => { const act = raw(item), shown = drawings(act.frames, 16); return shown && tidy({ frames: shown, pace: within(act.pace, 120, 5000), step: within(act.step, 0, 3) }); }, 12);
+  return name && frames ? tidy({ name, about: text(pet.about, 200), color: typeof pet.color === "string" && /^#[\da-f]{6}$/i.test(pet.color) ? pet.color : undefined, frames, dance: drawings(pet.dance), happy: drawings(pet.happy), held: drawings(pet.held),
+    beat: within(pet.beat, 200, 2000), acts: acts.length ? acts : undefined,
+    pace: within(pet.pace, 250, 5000) ?? 600, say: said && typeof say.id === "string" ? tidy({ id: say.id, text: said, button: button(say.button, inside) }) : undefined, tap: readTap(pet.tap, inside), buttons: some(pet.buttons, (item) => button(item, inside), 2) }) : undefined;
 }
 
 /** A field of a form or of a plugin's settings. */

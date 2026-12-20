@@ -406,12 +406,17 @@ async fn home(AxumState(state): AxumState<State>, RawQuery(query): RawQuery, hea
     reply(StatusCode::OK, json!({"cards": cards.into_iter().flatten().collect::<Vec<_>>()}))
 }
 
+/// `song` in the address: the one that plays.
+fn given_song(query: Option<&str>) -> Option<Uuid> {
+    url::form_urlencoded::parse(query.unwrap_or_default().as_bytes()).find(|(name, _)| name == "song").and_then(|(_, id)| Uuid::parse_str(&id).ok())
+}
+
 async fn panel(AxumState(state): AxumState<State>, Path(id): Path<String>, RawQuery(query): RawQuery, headers: HeaderMap) -> Response {
     let show = async {
         let session = member(&state, &headers, false).await?;
         let asker = admit(&state, session.user_id, &id, READS, |_| false).await?;
         if asker.kit.feature.panel.is_none() { return Err(gone()); }
-        let song = url::form_urlencoded::parse(query.as_deref().unwrap_or_default().as_bytes()).find(|(name, _)| name == "song").and_then(|(_, id)| Uuid::parse_str(&id).ok());
+        let song = given_song(query.as_deref());
         let songs = ask::songs(&state, &asker, &song.into_iter().collect::<Vec<_>>()).await.map_err(oops)?;
         let Some(song) = songs.first() else { return Err(fail(StatusCode::NOT_FOUND, "That song isn’t here any more.")) };
         let answer = asker.ask(&state, Question::Panel, json!({"song": song}), &App::read(query.as_deref())).await?;
@@ -448,7 +453,11 @@ async fn companion(AxumState(state): AxumState<State>, Path(id): Path<String>, R
         let session = member(&state, &headers, false).await?;
         let asker = admit(&state, session.user_id, &id, READS, |_| false).await?;
         if !asker.kit.feature.companion { return Err(gone()); }
-        let answer = asker.ask(&state, Question::Companion, json!({}), &App::read(query.as_deref())).await?;
+        // It may listen along if it hears what members play anyway, and never in a private session.
+        let song = given_song(query.as_deref()).filter(|_| asker.kit.feature.hears.contains("played"));
+        let song = if song.is_some() && hosting::private(&state.db, session.user_id).await.map_err(oops)? { None } else { song };
+        let song = ask::songs(&state, &asker, &song.into_iter().collect::<Vec<_>>()).await.map_err(oops)?.into_iter().next();
+        let answer = asker.ask(&state, Question::Companion, json!({"song": song}), &App::read(query.as_deref())).await?;
         let drawer = screen::Drawer::new(&state, &asker, &answer).await.map_err(oops)?;
         let drawn = drawer.companion(&answer["companion"]);
         if drawn.is_none() && !answer["companion"].is_null() { return Err(nonsense(&state, &asker, "its companion").await); }

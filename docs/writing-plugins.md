@@ -388,7 +388,7 @@ Then `mint source build ~/my-source --plugin ~/code/counter`, `mint source add ~
 | `home` | `true` for a card on Home |
 | `panel` | `name` and `icon` of its tab beside the lyrics and the queue |
 | `artist` | `true` for a part of artists’ pages, above the related artists. Mint asks `artist` with `{"artist": {"name"}}`, and your answer is `blocks`, or an empty list to take no room. Needs Mint 3.10 |
-| `companion` | `true` for a small creature beside the player. Mint asks `companion`, and your answer has its name and how it looks in letters ([all of it](feature-plugins.md#124-places)). Needs Mint 3.12 |
+| `companion` | `true` for a small creature beside the player. Mint asks `companion`, and your answer has its name and how it looks in letters ([all of it](feature-plugins.md#124-places)). Needs Mint 3.12. Since Mint 3.16 it can listen along, walk, act by itself and be picked up |
 | `actions` | up to 4 entries in menus: `id`, `name`, `icon`, and `on` with `song`, `album` or both |
 | `settings` | `member` and `server`, up to 20 [fields](#fields) each, with the first value as `default`. Only `server` can have a `secret` |
 | `hears` | `played`, `liked`, `unliked`: Mint tells it when members do that |

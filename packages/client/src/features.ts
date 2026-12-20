@@ -130,7 +130,8 @@ export const featureScreenPath = (id: string, page: string, item: string | undef
 export const featurePanelPath = (id: string, song: string, look: string) => path(id, `panel?song=${part(song)}&${look}`);
 /** The part of an artist's page, who is known by name whatever source they come from. */
 export const featureArtistPath = (id: string, name: string, look: string) => path(id, `artist?name=${part(name)}&${look}`);
-export const featureCompanionPath = (id: string, look: string) => path(id, `companion?${look}`);
+/** With the song that plays, for creatures that listen along. */
+export const featureCompanionPath = (id: string, look: string, song?: string) => path(id, `companion?${song && uuid(song) ? `song=${part(song)}&` : ""}${look}`);
 export const featureActPath = (id: string, look?: string) => path(id, look ? `act?${look}` : "act");
 export const featureSettingsPath = (id: string) => path(id, "settings");
 export const featureErasePath = (id: string) => path(id, "erase");

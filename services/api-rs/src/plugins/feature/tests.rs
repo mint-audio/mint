@@ -193,7 +193,7 @@ async fn buttons_menus_and_forms_reach_the_plugin_checked() -> Result<()> {
         ("home", _) => Told::Json(json!({"card": {"title": "Three in bloom", "tap": {"page": "garden"}}})),
         ("panel", _) => Told::Json(json!({"blocks": [{"kind": "text", "text": question["song"]["title"]}], "colors": ["#000000", "#FFFFFF"]})),
         ("artist", _) => Told::Json(json!({"blocks": [{"kind": "text", "text": question["artist"]["name"]}, {"kind": "rows", "rows": [{"title": "Oslo", "tap": {"web": "http://tickets.example/"}}]}]})),
-        ("companion", _) => Told::Json(json!({"companion": {"name": "Pip", "color": "#FFAA00", "frames": ["(o.o)\n ~", "\u{1b}(-.-)", 7], "dance": [], "pace": 1, "say": {"id": "1", "text": "Hi"}, "tap": {"act": "water"}, "buttons": [{"label": "Out", "tap": {"web": "http://bad.example"}}]}})),
+        ("companion", _) => Told::Json(json!({"companion": {"name": "Pip", "color": "#FFAA00", "frames": ["(o.o)\n ~", "\u{1b}(-.-)", 7], "dance": [], "pace": 1, "beat": 9, "held": ["(O.O)"], "acts": [{"frames": ["(._.)", "(.-.)"], "step": 9, "pace": 1}, {"frames": []}], "say": {"id": "1", "text": question["song"]["title"].as_str().unwrap_or("Hi"), "button": {"label": "Play it", "tap": {"play": [{"song": SONG}]}}}, "tap": {"act": "water"}, "buttons": [{"label": "Out", "tap": {"web": "http://bad.example"}}]}})),
         ("act", Some("water")) => Told::Json(json!({"say": "Watered", "refresh": true})),
         ("act", Some("rename")) => Told::Refused(json!({"error": "That name is taken.", "field": "name"})),
         ("act", Some("plant" | "plant_best" | "admin.rain" | "daily")) => Told::Json(json!({})),
@@ -253,6 +253,14 @@ async fn buttons_menus_and_forms_reach_the_plugin_checked() -> Result<()> {
 
     let (status, pet) = call(port, Some("ada"), "GET", "/api/features/acts/companion", None).await?;
     ensure!(status == 200 && pet["companion"]["frames"] == json!(["(o.o)\n ~   ", "(-.-)"]) && pet["companion"]["tap"]["act"] == "water" && pet["companion"]["pace"] == 250 && pet["companion"]["say"]["text"] == "Hi" && pet["companion"]["dance"].is_null(), "companion {status} {pet}");
+    let pet = &pet["companion"];
+    ensure!(pet["acts"] == json!([{"frames": ["(._.)", "(.-.)"], "step": 3, "pace": 120}]) && pet["beat"] == 200 && pet["held"] == json!(["(O.O)"]) && pet["say"]["button"]["tap"]["play"][0]["track"]["id"] == json!(SONG), "{pet}");
+    // It hears what plays, but nothing of a private session.
+    let listening = format!("/api/features/acts/companion?song={SONG}");
+    let (_, pet) = call(port, Some("ada"), "GET", &listening, None).await?;
+    ensure!(pet["companion"]["say"]["text"] == "Clair de Lune" && asked(&fake, "companion").pop().context("a question")?["song"]["id"] == json!(SONG), "{pet}");
+    sqlx::query("INSERT INTO music_preferences(user_id,private_session) VALUES($1,true) ON CONFLICT(user_id) DO UPDATE SET private_session=true").bind(uuid(1)).execute(&db).await?;
+    ensure!(call(port, Some("ada"), "GET", &listening, None).await?.1["companion"]["say"]["text"] == "Hi");
     ensure!(send("ada", tap("water", json!({"from": {"place": "companion"}}))).await?.0 == 200);
 
     // Down: a passing trouble of the plugin's, not of Mint's.

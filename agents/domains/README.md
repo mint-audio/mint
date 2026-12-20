@@ -8,7 +8,7 @@ Each domain is a bounded context an agent session can hold at once. Cards list o
 | --- | --- | ---: | --- |
 | [`desktop`](desktop.md) | The Electron program around the web build of the Expo listener: window, tray, media buttons, kept files, Discord, signed updates and the installer | 25 | — |
 | [`mobile`](mobile.md) | iOS and Android listening, mobile navigation, authenticated playback and offline storage | 262 | `api-contracts` `collections` `devices` `library` `mix` `playback` `providers` `realtime` `web-shell` `wrapped` |
-| [`api-contracts`](api-contracts.md) | Rust API routes, authorization, and browser request and response contracts | 217 | `collections` `mix` `playback` `providers` `wrapped` |
+| [`api-contracts`](api-contracts.md) | Rust API routes, authorization, and browser request and response contracts | 219 | `collections` `mix` `playback` `providers` `wrapped` |
 | [`platform`](platform.md) | Mint server composition, fresh database bootstrap, and application statistics | 84 | — |
 | [`playback`](playback.md) | Browser transport, queues, audio delivery, DSP, DJ timing, and lyrics | 65 | `acquisition` `analysis` `api-contracts` `collections` `devices` `library` `mix` `providers` `realtime` `web-shell` |
 | [`library`](library.md) | Read-only media indexing, library browsing, and artwork | 87 | `api-contracts` `collections` `platform` `playback` `providers` `realtime` `web-shell` `wrapped` |

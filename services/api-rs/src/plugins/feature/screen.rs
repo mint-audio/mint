@@ -345,14 +345,21 @@ impl<'a> Drawer<'a> {
 
     /// A creature made of letters. It moves by showing its `frames` in turn, or those of `dance` while music plays.
     pub fn companion(&self, given: &Value) -> Option<Value> {
-        let frames = |given: &Value| {
-            let frames: Vec<String> = given.as_array().into_iter().flatten().filter_map(|frame| drawing(frame.as_str()?)).take(8).collect();
+        let drawn = |given: &Value, most: usize| {
+            let frames: Vec<String> = given.as_array().into_iter().flatten().filter_map(|frame| drawing(frame.as_str()?)).take(most).collect();
             (!frames.is_empty()).then(|| json!(frames))
         };
+        let frames = |given: &Value| drawn(given, 8);
+        let pace = |given: &Value, low: u64, high: u64| given.as_u64().map(|pace| json!(pace.clamp(low, high)));
+        // What it does by itself now and then. With `step` it walks.
+        let acts: Vec<Value> = given["acts"].as_array().into_iter().flatten()
+            .filter_map(|act| Some(object([("frames", Some(drawn(&act["frames"], 16)?)), ("pace", pace(&act["pace"], 120, 5_000)), ("step", pace(&act["step"], 0, 3))]))).take(12).collect();
         let color = given["color"].as_str().filter(|color| colors(&json!([color, color])).is_some());
-        let says = text(&given["say"]["text"], 140).zip(given["say"]["id"].as_str().filter(|id| (1..=80).contains(&id.len()))).map(|(text, id)| json!({"id": id, "text": text}));
+        let says = text(&given["say"]["text"], 140).zip(given["say"]["id"].as_str().filter(|id| (1..=80).contains(&id.len())))
+            .map(|(text, id)| object([("id", Some(json!(id))), ("text", Some(text)), ("button", self.button(&given["say"]["button"], false))]));
         Some(object([("name", Some(text(&given["name"], 40)?)), ("about", text(&given["about"], 200)), ("color", color.map(|color| json!(color))), ("frames", Some(frames(&given["frames"])?)),
-            ("dance", frames(&given["dance"])), ("happy", frames(&given["happy"])), ("pace", given["pace"].as_u64().map(|pace| json!(pace.clamp(250, 5_000)))), ("say", says),
+            ("dance", frames(&given["dance"])), ("happy", frames(&given["happy"])), ("held", frames(&given["held"])), ("acts", (!acts.is_empty()).then(|| json!(acts))),
+            ("pace", pace(&given["pace"], 250, 5_000)), ("beat", pace(&given["beat"], 200, 2_000)), ("say", says),
             ("tap", self.tap(&given["tap"], false)), ("buttons", self.buttons(&given["buttons"], 2, false))]))
     }
 
