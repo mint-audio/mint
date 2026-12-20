@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { mkdir, readFile, readdir, unlink, writeFile } from "node:fs/promises";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -75,14 +76,16 @@ const css = await postcss([tailwind({ base: source, optimize: true })]).process(
   from: cssInput,
   to: join(assets, "app.css"),
 });
+/** Browsers and caches keep these files for a year, with the headers they came with, so a name belongs to one content. "2" since plugin pages may read them. */
+const typeFile = (path, name) => { const from = join(web, "../../node_modules", path); return { from, file: `app-font-${name}-${createHash("sha256").update("2").update(readFileSync(from)).digest("hex").slice(0, 10)}.woff2` }; };
 /** Type for themes. A browser only fetches the one that is in use. All are under the SIL Open Font License. */
 const fonts = [["Pixelify Sans", "pixelify-sans", 400, 700], ["VT323", "vt323", 400], ["Monocraft", "monocraft", 400, 700], ["JetBrains Mono", "jetbrains-mono", 400, 700], ["Lora", "lora", 400, 700],
   ["Nunito", "nunito", 400, 700], ["Orbitron", "orbitron", 400, 700], ["Patrick Hand", "patrick-hand", 400]]
-  .flatMap(([family, name, ...weights]) => weights.flatMap((weight) => (["orbitron", "monocraft"].includes(name) ? ["latin"] : ["latin", "latin-ext"]).map((subset) => ({ family, name, weight, subset, file: `app-font-${name}-${subset}-${weight}.woff2` }))));
+  .flatMap(([family, name, ...weights]) => weights.flatMap((weight) => (["orbitron", "monocraft"].includes(name) ? ["latin"] : ["latin", "latin-ext"]).map((subset) => ({ family, weight, subset, ...typeFile(`@fontsource/${name}/files/${name}-${subset}-${weight}-normal.woff2`, `${name}-${subset}-${weight}`) }))));
 const ranges = { latin: "U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD", "latin-ext": "U+0100-02BA,U+1E00-1E9F,U+1EF2-1EFF,U+20A0-20AB" };
 const fontCss = fonts.map(({ family, weight, subset, file }) => `@font-face{font-family:"${family}";font-weight:${weight};font-display:swap;src:url(/assets/${file}) format("woff2");unicode-range:${ranges[subset]}}`).join("");
 /** Mint's own type, the same as in the apps. One file for every weight. */
-const figtree = ["latin", "latin-ext"].map((subset) => ({ subset, file: `app-font-figtree-${subset}.woff2` }));
+const figtree = ["latin", "latin-ext"].map((subset) => ({ subset, ...typeFile(`@fontsource-variable/figtree/files/figtree-${subset}-wght-normal.woff2`, `figtree-${subset}`) }));
 const figtreeCss = figtree.map(({ subset, file }) => `@font-face{font-family:Figtree;font-weight:300 900;font-display:swap;src:url(/assets/${file}) format("woff2");unicode-range:${ranges[subset]}}`).join("");
 const cssText = `:root{--font-figtree:Figtree}${figtreeCss}${fontCss}\n${css.css}`;
 const cssName = `app-${createHash("sha256").update(cssText).digest("hex").slice(0, 16)}.css`;
@@ -104,8 +107,7 @@ await Promise.all(previousAssets.filter((name) => /^(?:app-[a-zA-Z0-9-]+\.(?:js|
 await Promise.all([
   ...result.outputFiles.map((file) => writeFile(file.path, file.contents)),
   writeFile(voiceFile.path, voiceFile.contents),
-  ...figtree.map(async ({ subset, file }) => writeFile(join(assets, file), await readFile(join(web, `../../node_modules/@fontsource-variable/figtree/files/figtree-${subset}-wght-normal.woff2`)))),
-  ...fonts.map(async ({ name, weight, subset, file }) => writeFile(join(assets, file), await readFile(join(web, `../../node_modules/@fontsource/${name}/files/${name}-${subset}-${weight}-normal.woff2`)))),
+  ...[...figtree, ...fonts].map(async ({ from, file }) => writeFile(join(assets, file), await readFile(from))),
   writeFile(join(assets, cssName), cssText),
   ...(await readdir(join(web, "public/looks"))).map(async (name) => writeFile(join(assets, `look-${name}`), await readFile(join(web, "public/looks", name)))),
   ...(await readdir(join(web, "public/landing"))).filter((name) => name.endsWith(".webp")).map(async (name) => writeFile(join(assets, `landing-${name}`), await readFile(join(web, "public/landing", name)))),

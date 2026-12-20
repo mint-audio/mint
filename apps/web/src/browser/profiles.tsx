@@ -12,13 +12,13 @@ import { usePlayer } from "@/components/app/player";
 import { ArtistCard, Card } from "@/components/app/shelf";
 import { artistPath } from "@mint/client/links";
 import { Dialog, Switch } from "@/components/ui/interactive";
-import { Button, Skeleton } from "@/components/ui/primitives";
+import { Skeleton } from "@/components/ui/primitives";
 import { useToast } from "@/components/ui/toast";
 import { musicRequest, type CollectionList } from "@/lib/music-client";
 import { albumGrid, BackButton, LoadError, Section } from "./catalog-pages";
 import Link from "./link";
 import { ask, Avatar, ListeningNow } from "./people";
-import { errorMessage, playlistHref } from "./playlist-actions";
+import { errorMessage, pillButton, playlistHref, primaryButton } from "./playlist-actions";
 import { useCopy } from "./use-copy";
 
 const changed = "mint:people-changed";
@@ -44,7 +44,7 @@ function useAsked<T>(path: string, read: (body: unknown) => T | null) {
   return { value: mine?.value, error: mine?.error, retry: () => { setState(undefined); setAttempt((value) => value + 1); } };
 }
 
-export function FollowPerson({ person, size = "md" }: { person: Pick<Member, "userId" | "name" | "following">; size?: "sm" | "md" }) {
+export function FollowPerson({ person }: { person: Pick<Member, "userId" | "name" | "following"> }) {
   const { showToast } = useToast();
   const [wanted, setWanted] = useState<boolean | null>(null), [busy, setBusy] = useState(false);
   const on = wanted ?? person.following;
@@ -54,9 +54,9 @@ export function FollowPerson({ person, size = "md" }: { person: Pick<Member, "us
     catch (failure) { setWanted(on); showToast(errorMessage(failure), "error"); }
     finally { setBusy(false); }
   };
-  return <Button type="button" size={size} variant={on ? "secondary" : "primary"} aria-pressed={on} disabled={busy} aria-label={`${on ? "Unfollow" : "Follow"} ${person.name}`} onClick={() => void press()}>
+  return <button type="button" aria-pressed={on} disabled={busy} aria-label={`${on ? "Unfollow" : "Follow"} ${person.name}`} onClick={() => void press()} className={on ? pillButton : primaryButton}>
     {on && <Check className="size-4" aria-hidden />}{on ? "Following" : "Follow"}
-  </Button>;
+  </button>;
 }
 
 function PersonRow({ person }: { person: Member }) {
@@ -66,7 +66,7 @@ function PersonRow({ person }: { person: Member }) {
       <Link href={memberPath(person.userId)} className="block truncate font-semibold focus-visible:outline-2 focus-visible:outline-mint"><span className="absolute inset-0" aria-hidden />{person.name}</Link>
       <span className="block truncate text-sm text-muted">{person.me ? "You" : followersText(person.followers)}</span>
     </span>
-    {!person.me && <span className="relative"><FollowPerson person={person} size="sm" /></span>}
+    {!person.me && <span className="relative"><FollowPerson person={person} /></span>}
   </li>;
 }
 
@@ -114,12 +114,12 @@ export function ProfilePage({ id }: { id: string }) {
   if (!profile) return error ? <><BackButton /><LoadError message={error} onRetry={retry} /></> : <div role="status" aria-label="Loading the profile" className="flex flex-col items-center gap-6 sm:flex-row">
     <Skeleton className="size-40 rounded-full" /><div className="grid gap-3"><Skeleton className="h-10 w-56 rounded" /><Skeleton className="h-4 w-40 rounded" /></div></div>;
   const { me, name, playlists, artists } = profile;
-  const choose = <Button type="button" variant={playlists.length ? "secondary" : "primary"} onClick={() => setChoosing(true)}><ListPlus className="size-4" aria-hidden />Choose playlists</Button>;
+  const choose = <button type="button" className={playlists.length ? pillButton : `${primaryButton} gap-2`} onClick={() => setChoosing(true)}><ListPlus className="size-4" aria-hidden />Choose playlists</button>;
   return <section className="mx-auto max-w-6xl" aria-label={`${name}’s profile`}>
     <Head profile={profile}>
-      {me ? <>{!!playlists.length && choose}<Link href="/app/settings" className="inline-flex min-h-11 items-center gap-2 rounded-full bg-elevated px-5 text-sm font-semibold hover:bg-hover focus-visible:outline-2 focus-visible:outline-mint"><UserRound className="size-4" aria-hidden />Edit profile</Link></>
+      {me ? <>{!!playlists.length && choose}<Link href="/app/settings" className={pillButton}><UserRound className="size-4" aria-hidden />Edit profile</Link></>
         : <FollowPerson key={String(profile.following)} person={profile} />}
-      <Button type="button" variant="quiet" onClick={() => void copy(`${window.location.origin}${memberPath(id)}`)}><Link2 className="size-4" aria-hidden />Copy link</Button>
+      <button type="button" className={pillButton} onClick={() => void copy(`${window.location.origin}${memberPath(id)}`)}><Link2 className="size-4" aria-hidden />Copy link</button>
     </Head>
     {!me && <ListeningNow only={profile.userId} />}
     {playlists.length ? <Section title="Playlists"><ul className={albumGrid}>{playlists.map((playlist) => <ShownCard key={playlist.id} playlist={playlist} />)}</ul></Section>

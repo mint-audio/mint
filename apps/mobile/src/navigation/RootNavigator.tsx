@@ -76,7 +76,7 @@ export const theme = () => ({ ...DarkTheme, colors: { ...DarkTheme.colors, prima
 export const titles: Partial<Record<Route["kind"], string>> = {
   imports: "Import music", likes: "Liked Songs", settings: "Settings", sources: "Where songs come from", plan: "Your plan", help: "Help",
   downloads: "Downloads", devices: "Devices", playlists: "Playlists", history: "Listening history",
-  plugins: "Plugins", social: "Jams & Blends", member: "Profile", report: "Report a problem",
+  plugins: "Plugins", social: "Jams & Blends", member: "Profile", search: "Search", report: "Report a problem",
 };
 
 export const roots: string[] = ["home", "search", "library"];
