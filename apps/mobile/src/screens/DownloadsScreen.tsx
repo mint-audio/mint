@@ -2,6 +2,7 @@
 import { HERE } from "../desktop/bridge";
 import { useEffect, useMemo, useState } from "react";
 import { Alert, FlatList, Pressable, StyleSheet, View } from "react-native";
+import { Image } from "expo-image";
 import { Switch } from "../ui/switch";
 import { Text } from "../ui/text";
 import Ionicons from "@expo/vector-icons/Ionicons";
@@ -52,7 +53,7 @@ export function Downloads(screen: ScreenProps) {
 }
 
 /** Space used, Remove all, songs kept by themselves, and whether downloads wait for Wi-Fi. */
-function Storage({ downloads, downloadSize, removeDownloads, notify, lists }: ScreenProps) {
+function Storage({ client, downloads, downloadSize, removeDownloads, notify, lists }: ScreenProps) {
   const [size, setSize] = useState<number>();
   const [busy, setBusy] = useState(false);
   useEffect(() => {
@@ -60,6 +61,14 @@ function Storage({ downloads, downloadSize, removeDownloads, notify, lists }: Sc
     downloadSize().then(bytes => { if (live) setSize(bytes); }, () => { if (live) setSize(undefined); });
     return () => { live = false; };
   }, [downloads, downloadSize]);
+  const [saved, setSaved] = useState<number>();
+  useEffect(() => { client.saved?.size().then(setSaved, () => {}); }, [client]);
+  async function clearSaved() {
+    setSaved(0);
+    await client.saved!.clear();
+    await Image.clearDiskCache().catch(() => false);
+    notify("Cleared");
+  }
   const some = downloads.length > 0 || lists.lists().length > 0;
   function remove() {
     Alert.alert("Remove all downloads?", `Your playlists and Liked Songs stay. Only the copies on this ${HERE} go.`, [
@@ -92,6 +101,14 @@ function Storage({ downloads, downloadSize, removeDownloads, notify, lists }: Sc
       </View>
       <Switch accessibilityLabel="Keep music ready offline" trackColor={{ true: c.mint }} value={!!auto} onValueChange={keepReady} />
     </View>
+    {!!client.saved && <View style={s.row}>
+      <View style={[s.grow, s.about]}>
+        <Text style={s.label}>{`Saved as you listen${saved ? ` · ${sizeText(saved)}` : ""}`}</Text>
+        <Text style={s.note}>Recent songs, covers and pages, so they open faster</Text>
+      </View>
+      <Pressable accessibilityRole="button" accessibilityLabel="Clear what was saved as you listen" onPress={() => void clearSaved().catch(() => notify("Couldn't clear everything. Try again."))} hitSlop={8}
+        style={({ pressed }) => pressed && { opacity: 0.5 }}><Text style={s.clear}>Clear</Text></Pressable>
+    </View>}
     <View style={s.row}>
       <Text style={[s.label, s.grow]}>Download on Wi-Fi only</Text>
       <Switch accessibilityLabel="Download on Wi-Fi only" trackColor={{ true: c.mint }} value={lists.wifiOnly()} onValueChange={lists.setWifiOnly} />
@@ -109,6 +126,7 @@ const s = themed(() => ({
   label: { color: c.text, fontSize: 15, fontWeight: "600" },
   about: { paddingVertical: 6, gap: 2 },
   note: { color: c.muted, fontSize: 13 },
+  clear: { color: c.mint, fontSize: 15, fontWeight: "700" },
   remove: { color: c.danger, fontSize: 15, fontWeight: "700" },
   play: { marginHorizontal: -16 },
   empty: { alignItems: "center", gap: 16, padding: 24 },

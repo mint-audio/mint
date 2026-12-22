@@ -19,6 +19,7 @@ import { useTheme } from "@/lib/theme";
 import { useToast } from "@/components/ui/toast";
 import { ListeningHeader } from "@/components/app/sidebar-nav";
 import { musicRequest } from "@/lib/music-client";
+import { recall, rememberLater } from "@/lib/recent";
 import type { PlayerCollection, PlayerItem } from "@/lib/player-protocol";
 import { AlsoMark, ExplicitMark } from "@/components/ui/primitives";
 import { FeatureBell } from "./features/bell";
@@ -332,13 +333,15 @@ export function HomeEmpty({ saved = false }: { saved?: boolean }) {
   </section>;
 }
 
+/** Where `recent` keeps this page. */
+const HOME = "home";
 type HomeState = { data?: HomeData; error?: string };
 const refreshDelayMs = 1200;
 const focusStaleMs = 30_000;
 
 /** Member Home: greeting, quick picks and shelves, refreshed quietly when the library or likes change. */
 export function BrowserHome({ loader = loadHome }: { loader?: typeof loadHome }) {
-  const [state, setState] = useState<HomeState>({});
+  const [state, setState] = useState<HomeState>(() => ({ data: loader === loadHome ? recall<HomeData>(HOME) : undefined }));
   const [retry, setRetry] = useState(0);
   const controller = useRef<AbortController | null>(null);
   const loadedAt = useRef(0);
@@ -351,16 +354,18 @@ export function BrowserHome({ loader = loadHome }: { loader?: typeof loadHome })
     controller.current?.abort();
     const current = new AbortController();
     controller.current = current;
-    if (!silent) setState({});
+    if (!silent) setState((previous) => previous.data ? previous : {});
+    const remember = rememberLater();
     void loader(current.signal).then((data) => {
       if (current.signal.aborted) return;
+      if (loader === loadHome) remember(HOME, data);
       loadedAt.current = Date.now();
       rememberListening(data.quickPicks.flatMap((tile) => tile.imageUrl ? [tile.imageUrl] : []));
       setState({ data });
     }).catch((error: unknown) => {
       if (current.signal.aborted) return;
       // A failed background refresh keeps the shelves already on screen.
-      setState((previous) => previous.data && silent ? previous : { error: error instanceof Error ? error.message : "Home couldn’t load. Try again." });
+      setState((previous) => previous.data ? previous : { error: error instanceof Error ? error.message : "Home couldn’t load. Try again." });
     });
   }, [loader]);
 

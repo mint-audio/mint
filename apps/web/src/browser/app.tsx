@@ -48,7 +48,7 @@ import { addPick } from "./search-recents";
 import { filterKind, findPlaylists, lyricMatches, lyricsSearchPath, songSearch, type LyricMatch, type SearchFilter } from "@mint/client/search";
 import { PagesFooter, useNearEnd } from "./infinite-pages";
 import { useLive } from "./library-home";
-import { musicRequest, type CollectionList } from "@/lib/music-client";
+import { lastMusic, musicRequest, type CollectionList } from "@/lib/music-client";
 import { ImportStoreProvider, useImportStore } from "./imports";
 import { RadioHost } from "./radio-host";
 import { SmartShuffleHost } from "./smart-shuffle-host";
@@ -65,6 +65,7 @@ import { BrowserJamJoin } from "./jam-join";
 import { FeatureActionsHost } from "./features/actions";
 import { noticeToast } from "./features/bell";
 import { featuresFor } from "./features/load";
+import { recentFor } from "@/lib/recent";
 import { featuresLive, tellFeatures } from "@mint/client/features";
 import { JamChip } from "@/components/app/jam-button";
 
@@ -94,6 +95,7 @@ export function BrowserApp() {
   const protectedRoute = pathname === "/app" || pathname.startsWith("/app/") || pathname === "/oauth/authorize";
   const member = session.kind === "member" ? session.user : null;
   featuresFor(member?.id);
+  recentFor(member?.id);
   const route = browserRoute(pathname, params, member?.role === "admin");
 
   const refresh = useCallback(async () => {
@@ -434,7 +436,7 @@ function MemberSearch() {
   const [more, setMore] = useState<MoreResults | null>(null);
   const [lyrics, setLyrics] = useState<{ query: string; matches: LyricMatch[] }>({ query: "", matches: [] });
   const sources = useSources();
-  const { data: library, error: libraryError, retry: retryLibrary } = useLive(() => musicRequest<CollectionList>("collections"));
+  const { data: library, error: libraryError, retry: retryLibrary } = useLive(() => musicRequest<CollectionList>("collections"), () => lastMusic("collections"));
   const store = useImportStore();
   const sourceGeneration = useRef(0);
   const selection = useRef<{ query: string; results: ProviderSearchResults | null }>({ query: query.trim(), results: null });

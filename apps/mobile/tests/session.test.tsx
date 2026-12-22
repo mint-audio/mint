@@ -53,8 +53,8 @@ jest.mock("expo-sqlite", () => ({
     return {
       execSync() {},
       getFirstSync: (_sql: string, scope: string, name: string) => records.get(`${scope}:${name}`),
-      runSync(sql: string, scope: string, name?: string, value?: string) {
-        if (!sql.startsWith("DELETE")) records.set(`${scope}:${name}`, { value: value! });
+      runSync(sql: string, scope: string, name?: string, value?: string, at?: number, used?: number) {
+        if (!sql.startsWith("DELETE")) records.set(`${scope}:${name}`, { value: value!, at, used } as { value: string });
         else for (const id of [...records.keys()]) if (name ? id === `${scope}:${name}` : id.startsWith(`${scope}:`)) records.delete(id);
       },
     };
@@ -292,4 +292,48 @@ test("the app goes offline when Mint stops while it is open", async () => {
   expect(await screen.findByText("Offline with Test recording")).toBeTruthy();
   expect(await restore()).toHaveProperty("token");
   screen.unmount();
+});
+
+/** A server whose answers wait until the test gives them. */
+async function waiting() {
+  const { account } = await enter("ada");
+  const calls: { path: string; method: string; reply(body: unknown): Promise<void> }[] = [];
+  global.fetch = jest.fn((url: string, init: { method: string }) => new Promise(resolve => calls.push({
+    path: new URL(url).pathname, method: init.method, reply: async body => { resolve(answer(200, body)); await new Promise(done => setImmediate(done)); },
+  }))) as never;
+  return { client: account.client, calls };
+}
+
+test("parts of a page share one question, but not across a change", async () => {
+  const { client, calls } = await waiting(), path = "/api/music/albums";
+  const first = client.request(path), second = client.request(path);
+  expect(calls).toHaveLength(1);
+  const change = client.request(`${path}/1`, "PUT");
+  const after = client.request(path);
+  expect(calls).toHaveLength(3);
+  await calls[2].reply({ albums: [1] });
+  // The first question is answered last: whoever asked gets it, but it isn't kept.
+  await calls[0].reply({ albums: [] });
+  expect(await Promise.all([first, second, after])).toEqual([{ albums: [] }, { albums: [] }, { albums: [1] }]);
+  expect(client.read(`get:${path}`)).toEqual({ albums: [1] });
+  await calls[1].reply({ saved: true });
+  await change;
+  // The kept list is asked for again by itself.
+  await new Promise(done => setTimeout(done, 600));
+  expect(calls).toHaveLength(4);
+  await calls[3].reply({ albums: [1, 2] });
+  expect(client.read(`get:${path}`)).toEqual({ albums: [1, 2] });
+});
+
+test("found lyrics aren't asked for again, missing ones are", async () => {
+  const { client, calls } = await waiting(), path = "/api/player/lyrics/1";
+  const none = client.request(path);
+  await calls[0].reply({ lyrics: null });
+  await none;
+  const some = client.request(path);
+  expect(calls).toHaveLength(2);
+  await calls[1].reply({ lyrics: "La" });
+  await some;
+  expect(await client.request(path)).toEqual({ lyrics: "La" });
+  expect(calls).toHaveLength(2);
 });

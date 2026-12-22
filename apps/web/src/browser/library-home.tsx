@@ -5,7 +5,7 @@ import { Artwork, PlaylistCover } from "@/components/artwork";
 import { useActionMenu } from "@/components/app/action-menu";
 import { usePlayer } from "@/components/app/player";
 import { Skeleton } from "@/components/ui/primitives";
-import { musicRequest, type CollectionList } from "@/lib/music-client";
+import { lastMusic, musicRequest, type CollectionList } from "@/lib/music-client";
 import { useBrowserActions } from "@/lib/browser-actions";
 import { useBlends } from "./blend-store";
 import { BlendCover } from "./blend-ui";
@@ -29,8 +29,9 @@ type Layout = "grid" | "list";
 const focus = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-mint";
 const layoutKey = "mint:library-layout";
 
-export function useLive<T>(load: () => Promise<T>) {
-  const [data, setData] = useState<T | null>(null);
+/** `last` is what it showed the time before. */
+export function useLive<T>(load: () => Promise<T>, last?: () => T | undefined) {
+  const [data, setData] = useState<T | null>(() => last?.() ?? null);
   const [error, setError] = useState("");
   const [retry, setRetry] = useState(0);
   useEffect(() => {
@@ -58,7 +59,7 @@ function useExtras() {
 }
 
 export function LibraryHome() {
-  const { data, error, retry } = useLive(() => musicRequest<CollectionList>("collections"));
+  const { data, error, retry } = useLive(() => musicRequest<CollectionList>("collections"), () => lastMusic("collections"));
   const { albums, artists, stations } = useExtras();
   const { blends } = useBlends();
   const { showToast } = useToast();

@@ -58,12 +58,14 @@ export type Client = {
   offline?(): boolean;
   /** `again` skips a copy that just failed to play. */
   audio(track: Track, again?: boolean): Promise<{ uri: string; headers?: Record<string,string> }>;
-  /** Keeps `songs` on the phone until they have played, beside the one `playing`, and drops any others. */
+  /** Gets `songs` onto the phone, which play after `playing`. The ones that played longest ago make room. */
   /** Copies of songs with the singer apart. Missing where this phone can't play one. */
   sing?: { want(id: string): Promise<SingCopy>; source(id: string): { uri: string; headers: Record<string, string> }; forget(id: string): void };
   prepare?(songs: Track[], playing: Track): void;
   /** True when `prepare` has this song, so it plays without a connection. */
   prepared?(track: Track): boolean;
+  /** Pages, and songs that played lately: what this phone kept by itself. Clearing it takes nothing from downloads. */
+  saved?: { size(): Promise<number>; clear(): Promise<void> };
   /** A line that a plugin of the server speaks, by its address. */
   speech(path: string): Promise<Spoken>;
   /** Fetches a line before it is said. */

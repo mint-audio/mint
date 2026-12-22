@@ -13,6 +13,8 @@ import { singCopies, singCopy, singFile, type SingCopy } from "@mint/client/sing
 import AudioModule from "expo-audio/build/AudioModule";
 import { desktop } from "../desktop/bridge";
 import { metered } from "./network";
+import { answers } from "./answers";
+import { openAnswers } from "./answerStore";
 import { HttpError, send, unreachable, upgrades, type Session } from "./transport";
 
 /** The app keeps covers for good. A new number lets go of the old ones: 2 is without black bars. */
@@ -31,10 +33,26 @@ export const database = SQLite.openDatabaseSync("listener.db");
 // "NORMAL" saves without waiting for the disk each time. Only a power cut can lose the last moments.
 database.execSync(`PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL;
   CREATE TABLE IF NOT EXISTS records(scope TEXT, name TEXT, value TEXT, PRIMARY KEY(scope,name));`);
+const answerStore = openAnswers(database);
 
 const uuid = /^[\da-f-]{36}$/i;
-/** The next songs of the queue, see `prepare`. */
+/** The answers of Mint that are kept, for the next time and for offline. */
+const KEPT = /^\/api\/(music\/|wrapped$|blends(\/[\da-f-]{36})?$|player\/(catalog|metadata|lyrics|credits|analysis|info)|library|catalog\/|ytmusic\/|people\/|themes(\/server)?$|help(\/|$)|features\/(home|[^/]+\/(screen|panel|artist|companion)))/;
+/** Says nothing about anybody's music, so what is being read stays true. */
+const ASIDE = /^\/api\/(devices|telemetry|realtime|player\/(items|queue))(\/|$)/;
+/** The same for days once it is there, and lyrics are limited to 30 a minute. */
+const SETTLED = /^\/api\/player\/(lyrics|analysis)\/[^/?]+$/;
+const DAY = 86_400_000;
+/** Songs that played or are up next may take this much, in bytes, and always leave the other free. */
+const SONGS_LIMIT = 500e6, SONGS_SPARE = 1e9;
+/** A song can get a better copy on the server, so an old one isn't kept for good. */
+const SONGS_AGE = 3 * DAY;
+type KeptSong = { id: string; bytes: number; at: number; /** The small copy, for mobile data. */ small?: boolean };
+
+/** Songs on their way to `songsFolder`. */
 const aheadFolder = (scope: string) => `${FS.cacheDirectory}ahead-${scope}/`;
+/** Songs that played lately and the next ones of the queue, see `prepare`. */
+const songsFolder = (scope: string) => `${FS.cacheDirectory}songs-${scope}/`;
 const clearAhead = (scope: string) => FS.deleteAsync(aheadFolder(scope), { idempotent: true }).catch(() => {});
 const folder = (scope: string) => `${FS.documentDirectory}mint-${scope}/`;
 const save = (entry: SavedEntry) =>
@@ -47,11 +65,13 @@ function clearCache(name: string) {
 
 async function purge(scope: string) {
   database.runSync("DELETE FROM records WHERE scope=?", scope);
+  try { answerStore.clear(scope); } catch { /* The rest still has to go. */ }
   clearCache(`voice-${scope}`);
   // Covers and lists for a car (plugins/car/MintCarArt.kt and MintCarLists.kt).
   clearCache("car-art");
   clearCache("car-lists");
   await clearAhead(scope);
+  await FS.deleteAsync(songsFolder(scope), { idempotent: true }).catch(() => {});
   await FS.deleteAsync(folder(scope), { idempotent: true });
 }
 
@@ -87,14 +107,28 @@ export function connect(session: SavedSession, expire: () => void) {
   const pendingPlays = () => read<Play[]>("pendingPlays") ?? [];
   const privateSession = () => read<{ privateSession: boolean }>("get:/api/music/preferences")?.privateSession;
   let replay: Promise<void> | undefined;
+  /** What downloads show without a connection, and what the app opens with. */
+  function needed() {
+    const own = new Set(downloads().map(track => track.id)), lists = read<{ kind: string; id?: string }[]>("downloadLists") ?? [];
+    return (path: string) => {
+      if (/^\/api\/music\/(home|preferences|collections)$/.test(path)) return true;
+      const [, song] = /^\/api\/player\/(?:lyrics|analysis|metadata|credits|info)\/([^/?]+)/.exec(path) ?? [];
+      if (song) return own.has(song);
+      return lists.some(({ kind, id }) => kind === "likes" ? path.startsWith("/api/music/likes") : !!id && path.includes(encodeURIComponent(id)));
+    };
+  }
+  const kept = answers(answerStore, scope, { needed });
+  /** `get:` and an address is what Mint last answered there. */
   function read<T>(name: string): T | undefined {
     if (closed) return;
+    if (name.startsWith("get:")) return kept.read<T>(name.slice(4));
     const row = database.getFirstSync<{value: string}>("SELECT value FROM records WHERE scope=? AND name=?", scope, name);
     if (row) return JSON.parse(row.value);
   }
   function write(name: string, value: unknown) {
     if (closed) return;
-    if (value === undefined) database.runSync("DELETE FROM records WHERE scope=? AND name=?", scope, name);
+    if (name.startsWith("get:")) kept.write(name.slice(4), value);
+    else if (value === undefined) database.runSync("DELETE FROM records WHERE scope=? AND name=?", scope, name);
     else database.runSync("INSERT OR REPLACE INTO records VALUES(?,?,?)", scope, name, JSON.stringify(value));
   }
   /** Only the server ends a session: it renews them, and this phone's clock may be wrong. */
@@ -103,17 +137,54 @@ export function connect(session: SavedSession, expire: () => void) {
   }
   // A late answer to an old connection must not end the next one.
   function expired() { if (!closed) expire(); }
+  /** Reads under way, which several parts of a page share. */
+  const reads = new Map<string, Promise<unknown>>();
+  /** Which question the kept answer is to, because an earlier one can be answered later. */
+  const answered = new Map<string, number>();
+  let asked = 0;
   async function request<T>(path: string, method = "GET", data?: unknown, signal?: AbortSignal): Promise<T> {
     check();
-    const cache = method === "GET" && /^\/api\/(music\/|wrapped$|blends(\/[\da-f-]{36})?$|player\/(catalog|metadata|lyrics|credits|analysis)|library|catalog\/|ytmusic\/|features\/(home|[^/]+\/(screen|panel|artist|companion)))/.test(path)
+    if (method !== "GET") {
+      if (ASIDE.test(path)) return ask<T>(path, method, data, signal);
+      // What was asked before a change doesn't answer for after it.
+      reads.clear();
+      const result = await ask<T>(path, method, data, signal).finally(() => reads.clear());
+      renewLists(path);
+      return result;
+    }
+    const known = SETTLED.test(path) ? kept.fresh<{ lyrics?: unknown; result?: unknown }>(path, DAY) : undefined;
+    if (known?.lyrics || known?.result) return known as T;
+    // One that can be stopped is nobody else's.
+    if (signal) return ask<T>(path, method, data, signal);
+    const running = reads.get(path) as Promise<T> | undefined;
+    if (running) return running;
+    const mine = ask<T>(path, method, data).finally(() => { if (reads.get(path) === mine) reads.delete(path); });
+    reads.set(path, mine);
+    return mine;
+  }
+  const renewing = new Map<string, ReturnType<typeof setTimeout>>();
+  /** After a change to one album, artist or playlist, the kept list it is in is asked for again, so it is right the next time. */
+  function renewLists(path: string) {
+    const [, list] = /^(\/api\/music\/(?:albums|artist-follows|collections)|\/api\/blends)\/./.exec(path) ?? [];
+    if (!list) return;
+    clearTimeout(renewing.get(list));
+    renewing.set(list, setTimeout(() => {
+      renewing.delete(list);
+      if (!closed && !offline && read(`get:${list}`) !== undefined) request(list).catch(() => {});
+    }, 500));
+  }
+  async function ask<T>(path: string, method: string, data?: unknown, signal?: AbortSignal): Promise<T> {
+    const turn = ++asked;
+    const cache = method === "GET" && KEPT.test(path)
       && !/[?&]q=[^&]/.test(path); // What somebody typed is rarely asked for again, and every answer would stay.
     try {
       if (offline && path !== "/api/browser-auth/session") throw new Error("Connect to Mint to do this.");
       const result = await send<T>(server, path, method, data, token, signal);
-      if (cache) write(`get:${path}`, result);
+      if (cache && turn > (answered.get(path) ?? 0)) { answered.set(path, turn); write(`get:${path}`, result); }
       if (path === "/api/music/preferences" && method === "PATCH") {
         const prefs = read<object>(`get:${path}`) ?? {};
         write(`get:${path}`, { ...prefs, ...data as object });
+        answered.set(path, ++asked);
       }
       if ((path === history && method === "DELETE" && !data) ||
           (path === "/api/music/preferences" && privateSession())) write("pendingPlays", undefined);
@@ -174,7 +245,7 @@ export function connect(session: SavedSession, expire: () => void) {
   const setDownloads = (next: Track[]) => { write("downloads", next); saved = next; };
   const fileName = (id: string) => `${id}${Platform.OS === "ios" ? ".mp3" : ".media"}`;
   const local = (id: string) => `${dir}${fileName(id)}`;
-  /** Moves a finished download into place, if it really is a song. */
+  /** Moves a finished download into place, if it really is a song. Gives its size. */
   async function keep(result: FS.FileSystemDownloadResult, temp: string, to: string) {
     if (result.status === 401) expired();
     check();
@@ -184,6 +255,7 @@ export function connect(session: SavedSession, expire: () => void) {
       throw new Error("Audio unavailable. Try again later.");
     }
     await FS.moveAsync({ from: temp, to });
+    return info.size;
   }
   /** Saved covers by the address Mint gives, so every `url()` shows them without a connection. */
   const covers = new Map(Object.entries(read<Record<string, string>>("covers") ?? {}));
@@ -312,15 +384,38 @@ export function connect(session: SavedSession, expire: () => void) {
     } finally { setDownloads(downloads().filter(t => !gone.has(t.id))); }
     await tidyCovers();
   }
-  const ahead = aheadFolder(scope);
-  const ready = new Set<string>();
+  const ahead = aheadFolder(scope), songs = songsFolder(scope);
+  /** Songs on this phone that aren't downloads, longest unplayed first. */
+  const ready = new Map((read<KeptSong[]>("keptSongs") ?? []).map(song => [song.id, song]));
+  /** A full phone must not keep a song from playing. */
+  const saveReady = () => { try { write("keptSongs", [...ready.values()]); } catch { /* Saved with the next change. */ } };
+  let playingId = "";
   let wanted: string[] = [];
   let fetching: { id: string; job: FS.DownloadResumable } | undefined;
   // Left behind when the app was closed.
   void clearAhead(scope);
   function drop(id: string) {
-    ready.delete(id);
-    void FS.deleteAsync(`${ahead}${fileName(id)}`, { idempotent: true }).catch(() => {});
+    if (ready.delete(id)) saveReady();
+    void FS.deleteAsync(`${songs}${fileName(id)}`, { idempotent: true }).catch(() => {});
+  }
+  /** Not too old, and not the small copy when the song itself costs nothing. */
+  function good(id: string) {
+    const song = ready.get(id);
+    return !!song && (offline || Math.abs(Date.now() - song.at) < SONGS_AGE && !(song.small && !metered()));
+  }
+  /** Lets go of what played longest ago, until the rest fits. */
+  async function tidySongs() {
+    const full = await FS.getFreeDiskStorageAsync().catch(() => Infinity) < SONGS_SPARE;
+    let size = [...ready.values()].reduce((sum, { bytes }) => sum + bytes, 0);
+    for (const { id, bytes } of [...ready.values()]) {
+      if (id === playingId || wanted.includes(id) || !full && size <= SONGS_LIMIT && good(id)) continue;
+      size -= bytes;
+      drop(id);
+    }
+  }
+  /** The phone may have made room by itself. */
+  async function checkSongs() {
+    for (const id of wanted) if (ready.has(id) && id !== playingId && (!good(id) || !(await FS.getInfoAsync(`${songs}${fileName(id)}`)).exists)) drop(id);
   }
   async function fetchAhead() {
     const missing = () => closed || offline || !wanted.length ? undefined
@@ -335,8 +430,12 @@ export function connect(session: SavedSession, expire: () => void) {
         // Nothing comes back from a cancelled one.
         if (result) {
           if (small && result.status >= 400 && result.status !== 401) { plain.add(id); continue; }
-          await keep(result, temp, `${ahead}${fileName(id)}`);
-          if (wanted.includes(id)) ready.add(id); else drop(id);
+          await FS.makeDirectoryAsync(songs, { intermediates: true });
+          const bytes = await keep(result, temp, `${songs}${fileName(id)}`);
+          ready.delete(id);
+          ready.set(id, { id, bytes, at: Date.now(), ...small && { small } });
+          saveReady();
+          await tidySongs();
         }
       } catch {
         if (small) plain.add(id);
@@ -401,14 +500,24 @@ export function connect(session: SavedSession, expire: () => void) {
       return saved ? `${dir}cover-${saved}` : remote(path);
     },
     offline: () => offline,
-    prepare(songs, playing) {
+    prepare(next, playing) {
       if (closed) return;
-      wanted = songs.map(song => song.id).filter(id => uuid.test(id));
-      for (const id of ready) if (id !== playing.id && !wanted.includes(id)) drop(id);
-      if (!fetching) void fetchAhead();
+      wanted = next.map(song => song.id).filter(id => uuid.test(id));
+      playingId = playing.id;
+      if (!fetching) void checkSongs().then(() => { if (!fetching) return fetchAhead(); }).catch(() => {});
       else if (!wanted.includes(fetching.id)) void fetching.job.cancelAsync().catch(() => {});
     },
     prepared: track => ready.has(track.id),
+    saved: {
+      async size() {
+        const info = await FS.getInfoAsync(songs);
+        return (info.exists ? info.size : 0) + kept.size();
+      },
+      async clear() {
+        for (const id of [...ready.keys()]) if (id !== playingId) drop(id);
+        kept.clear();
+      },
+    },
     // The player's own sound stage mixes the singer back in (plugins/dsp/MintDspProcessor.java).
     ...((desktop || Platform.OS === "android" && "setMintVoice" in (AudioModule?.AudioPlayer?.prototype ?? {})) && { sing: {
       ...singCopies(id => request<{ state: SingCopy }>(singCopy(id), "POST")),
@@ -421,10 +530,16 @@ export function connect(session: SavedSession, expire: () => void) {
         if ((await FS.getInfoAsync(uri)).exists) return { uri };
       }
       if (again) drop(track.id);
-      if (ready.has(track.id)) {
-        const uri = `${ahead}${fileName(track.id)}`;
-        if ((await FS.getInfoAsync(uri)).exists) return { uri };
-        ready.delete(track.id);
+      const song = ready.get(track.id);
+      if (song && good(track.id)) {
+        const uri = `${songs}${fileName(track.id)}`;
+        if ((await FS.getInfoAsync(uri)).exists) {
+          ready.delete(track.id);
+          ready.set(track.id, song);
+          saveReady();
+          return { uri };
+        }
+        drop(track.id);
       }
       // Needed now, so it is streamed instead of fetched twice.
       wanted = wanted.filter(id => id !== track.id);

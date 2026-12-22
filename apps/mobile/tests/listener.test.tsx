@@ -126,7 +126,7 @@ test("after asking to join, the phone signs in by itself once approved", async (
   } finally { jest.useRealTimers(); }
 });
 
-test("prepared songs play from the phone, only while wanted, and never when they just failed", async () => {
+test("prepared songs play from the phone, stay for the next time, and never play when they just failed", async () => {
   const id = (n: number) => `10000000-0000-4000-8000-00000000000${n}`;
   const [one, two, three] = [1, 2, 3].map(n => ({ ...song, id: id(n) }));
   const jobs: { id: string; finish(ok: boolean): void; cancelled?: boolean }[] = [];
@@ -148,15 +148,22 @@ test("prepared songs play from the phone, only while wanted, and never when they
   expect(client.prepared!(two)).toBe(true);
   expect(jobs[1].id).toBe(three.id);
   account.setOffline(true);
-  expect((await client.audio(two)).uri).toMatch(/^file:\/\/\/cache\/ahead-/);
+  expect((await client.audio(two)).uri).toMatch(/^file:\/\/\/cache\/songs-/);
   account.setOffline(false);
   // The listener skips to the one still on its way: it is streamed, not fetched twice.
   expect((await client.audio(three)).uri).toMatch(/^https:/);
   await settle();
   expect(jobs[1].cancelled).toBe(true);
   expect(jobs).toHaveLength(2);
-  client.prepare!([], two);
+  client.prepare!([], one);
+  await settle();
   expect(client.prepared!(two)).toBe(true);
+  // Also after the app was closed, but not for good: the server may have a better copy by then.
+  const later = connect(session, jest.fn()).client;
+  expect((await later.audio(two)).uri).toMatch(/^file:/);
+  const now = jest.spyOn(Date, "now").mockReturnValue(Date.now() + 4 * 86_400_000);
+  expect((await later.audio(two)).uri).toMatch(/^https:/);
+  now.mockRestore();
   expect((await client.audio(two, true)).uri).toMatch(/^https:/);
   expect(client.prepared!(two)).toBe(false);
 });
