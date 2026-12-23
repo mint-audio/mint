@@ -19,11 +19,18 @@ pub struct Settings {
     pub features: Features,
     pub assistant: Assistant,
     pub billing: Billing,
+    #[serde(skip_serializing_if = "is_unset")]
+    pub stem: crate::stem::Settings,
     pub updates: Updates,
     pub backups: Backups,
     pub github: Github,
     pub tunnel: Tunnel,
     pub tools: Tools,
+}
+
+/// Not in the file before somebody connects, so that a launcher from before can read it too.
+fn is_unset(stem: &crate::stem::Settings) -> bool {
+    *stem == crate::stem::Settings::default()
 }
 
 /// Selling memberships through the owner's Stripe account. `mint billing login` turns it on; its keys are in mint.env.
@@ -536,6 +543,7 @@ impl Settings {
                 }
             }
         }
+        self.stem.check()?;
         let game = self.features.game_textures.trim();
         if !matches!(game, "" | "auto") && !Path::new(game).is_absolute() {
             bail!("features.game_textures must be auto, the full path of a .minecraft folder, or empty");

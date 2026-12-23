@@ -799,6 +799,7 @@ fn draw_wizard(frame: &mut Frame, app: &App, area: Rect) {
         "Network",
         "Port",
         "Dependencies",
+        "Stem",
         "Confirm",
         "Build",
         "Done",
@@ -809,9 +810,10 @@ fn draw_wizard(frame: &mut Frame, app: &App, area: Rect) {
         WizardStep::Mode => 2,
         WizardStep::Port => 3,
         WizardStep::Deps => 4,
-        WizardStep::Confirm => 5,
-        WizardStep::Building => 6,
-        WizardStep::Done => 7,
+        WizardStep::Stem => 5,
+        WizardStep::Confirm => 6,
+        WizardStep::Building => 7,
+        WizardStep::Done => 8,
     };
     let [top, body, error_area, footer] = Layout::vertical([
         Constraint::Length(2),
@@ -940,6 +942,17 @@ fn draw_wizard(frame: &mut Frame, app: &App, area: Rect) {
             }
             Text::from(lines)
         }
+        WizardStep::Stem => Text::from(vec![
+            Line::from("Do you use Stem, a server of your own that signs people in to several apps?"),
+            Line::from(""),
+            Line::from(vec![
+                Span::raw("Its address: "),
+                Span::styled(format!("{}▏", wizard.stem), Style::new().fg(ACCENT)),
+            ]),
+            Line::from(""),
+            Line::from("Leave this empty to go on without. Mint has accounts of its own either way,"),
+            Line::from("and you can connect it at any time: mint stem connect"),
+        ]),
         WizardStep::Confirm => {
             let draft = &wizard.draft;
             keys.insert(0, ("p", if wizard.starter { "without the plugin" } else { "with the plugin" }));
@@ -951,7 +964,8 @@ fn draw_wizard(frame: &mut Frame, app: &App, area: Rect) {
                 Line::from(format!("  Channel    {}", draft.updates.channel.as_str())),
                 Line::from(format!("  Admin      {}", draft.admin.email)),
                 Line::from(format!("  Plugin     {}", if wizard.starter { "Free music: songs under open licenses, from the internet" } else { "none; Mint plays your own music" })),
-                Line::from(""),
+                Line::from(format!("  Stem       {}", if wizard.stem.trim().is_empty() { "without" } else { wizard.stem.trim() })),
+                Line::from(if wizard.stem.trim().is_empty() { "" } else { "             First comes a code, for an administrator of Stem to type in a browser." }),
                 Line::from("Press Enter to start (build output is shown live)."),
             ])
         }
@@ -1023,9 +1037,10 @@ pub mod tests {
     use crate::builder::ReleaseInfo;
     use crate::paths::Home;
     use crate::services::{Status, Svc};
-    use crate::tui::app::Snapshot;
+    use crate::config::Settings;
+    use crate::tui::app::{Snapshot, Wizard};
     use crate::update::UpdateInfo;
-    use crossterm::event::{KeyCode, KeyEvent};
+    use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
     use ratatui::backend::TestBackend;
     use ratatui::Terminal;
 
@@ -1103,6 +1118,25 @@ pub mod tests {
         let screen = render(&app, 100, 24);
         assert!(screen.contains("none; Mint plays your own music") && screen.contains("with the plugin"), "{screen}");
         assert!(!app.wizard.unwrap().starter);
+    }
+
+    #[test]
+    fn the_wizard_asks_about_stem_and_goes_on_without() {
+        let mut app = test_app();
+        let mut draft = Settings::default();
+        draft.server.domain = "music.example.org".into();
+        app.wizard = Some(Wizard { step: WizardStep::Stem, draft, domain_mode: true, input: String::new(), error: None, starter: true, stem: String::new() });
+        assert!(render(&app, 100, 24).contains("Do you use Stem, a server of your own"));
+        let press = |app: &mut App, key| app.on_key(KeyEvent::new(key, KeyModifiers::NONE));
+        press(&mut app, KeyCode::Enter);
+        assert!(render(&app, 100, 24).contains("Stem       without"));
+        press(&mut app, KeyCode::Esc);
+        "http://stem.example.org".chars().for_each(|c| press(&mut app, KeyCode::Char(c)));
+        press(&mut app, KeyCode::Enter);
+        assert!(render(&app, 100, 24).contains("needs https://"));
+        app.wizard.as_mut().unwrap().stem = "stem.example.org".into();
+        press(&mut app, KeyCode::Enter);
+        assert!(render(&app, 100, 24).contains("First comes a code"));
     }
 
     #[test]

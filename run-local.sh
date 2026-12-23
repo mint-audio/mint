@@ -14,6 +14,7 @@
 # Environment: MINT_HOME, MINT_CHANNEL (develop|dev|main|release, default develop), MINT_REPO,
 #              (another repository may be private: then it uses the login of the GitHub CLI, `gh`;
 #              both are saved to mint.toml when the home is first created),
+#              MINT_STEM_ADDRESS (a Stem server to sign in with, see docs/stem.md; empty: don't ask about one),
 #              MINT_LAUNCHER_SRC (build the launcher from this directory),
 #              MINT_CARGO_TARGET_DIR (reuse a cargo target dir)
 set -euo pipefail
@@ -282,6 +283,9 @@ if ((needs_build)); then
   install -m 0755 "$target/release/mint" "$launcher.new"
   mv -f "$launcher.new" "$launcher"
 fi
+
+# --yes also means that nobody wants to be asked whether to connect with Stem.
+if ((ASSUME_YES)); then export MINT_STEM_ADDRESS="${MINT_STEM_ADDRESS-}"; fi
 
 trap - EXIT
 exec "$launcher" --home "$MINT_HOME" ${args[@]+"${args[@]}"}

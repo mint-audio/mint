@@ -19,6 +19,7 @@ mod services;
 mod source_build;
 mod sources;
 mod starter;
+mod stem;
 mod supervisor;
 mod systemd;
 mod tui;
@@ -67,6 +68,9 @@ enum Cmd {
         /// On a new server: begin without the Free music plugin
         #[arg(long)]
         no_plugin: bool,
+        /// Do not ask anything
+        #[arg(short, long)]
+        yes: bool,
     },
     /// Stop every service (or just one)
     Stop { service: Option<String> },
@@ -143,6 +147,11 @@ enum Cmd {
     Billing {
         #[command(subcommand)]
         action: Option<BillingCmd>,
+    },
+    /// Sign in with Stem, a server of your own that signs people in to several apps (optional)
+    Stem {
+        #[command(subcommand)]
+        action: Option<stem::StemCmd>,
     },
     /// Check dependencies and optionally install missing ones
     Doctor {
@@ -368,7 +377,8 @@ fn run(cli: Cli, home: &Home) -> Result<ExitCode> {
     match command {
         Cmd::Tui => tui::run(home)?,
         Cmd::Dj => println!("The DJ is in Mint itself now, on every device: press DJ in the player. It is a plugin; to add it: mint plugins install dj"),
-        Cmd::Start { no_build, no_plugin } => {
+        Cmd::Start { no_build, no_plugin, yes } => {
+            stem::offer(home, yes, &reporter);
             if no_plugin {
                 starter::decline(home)?;
             }
@@ -535,6 +545,7 @@ fn run(cli: Cli, home: &Home) -> Result<ExitCode> {
             Some(BillingCmd::Logout) => billing::logout(home)?,
             None | Some(BillingCmd::Status) => billing::status(home)?,
         },
+        Cmd::Stem { action } => stem::run(home, action.unwrap_or(stem::StemCmd::Status), &reporter)?,
         Cmd::Doctor { install, yes } => {
             let ok = doctor(home, install, yes)?;
             return Ok(if ok {
@@ -551,9 +562,13 @@ fn run(cli: Cli, home: &Home) -> Result<ExitCode> {
             }
             Some(ConfigCmd::Set { key, value }) => {
                 home.ensure_layout()?;
-                let settings = config::set_value(&Settings::load_or_default(home)?, &key, &value)?;
+                let before = Settings::load_or_default(home)?;
+                let settings = config::set_value(&before, &key, &value)?;
                 settings.save(home)?;
                 println!("{key} = {value} (run `mint restart` to apply)");
+                if let Some(text) = stem::after_moving(&before.public_origin(), &settings) {
+                    eprintln!("{text}");
+                }
             }
             Some(ConfigCmd::Caddyfile) => {
                 print!("{}", services::caddyfile(&Settings::load_or_default(home)?));
@@ -884,6 +899,9 @@ fn restore(
     if moved {
         let now = Ctx::load(home)?.settings;
         println!("Mint's address is {}", now.public_origin());
+        if let Some(text) = stem::after_moving(&ctx.settings.public_origin(), &now) {
+            println!("{text}");
+        }
         if let Some(Some(old)) = theirs.filter(|old| {
             old.as_ref().is_some_and(|old| {
                 !old.music.library_dir.trim().is_empty() && old.music != now.music
@@ -970,6 +988,9 @@ pub fn start(home: &Home, no_build: bool, reporter: &Reporter) -> Result<Option<
     }
     let ctx = Ctx::load(home)?;
     let generated = ctx.ensure_admin_password()?;
+    if let Err(error) = stem::environment(home, &ctx.settings.stem) {
+        reporter.line(format!("Mint starts without Stem: {error:#}"));
+    }
     ctx.start_all(reporter)?;
     drop(lock);
     if let Err(error) = starter::install_now(home, reporter) {
@@ -1140,17 +1161,27 @@ fn doctor(home: &Home, install: bool, yes: bool) -> Result<bool> {
             }
         );
     }
+    let stem = stem::doctor(home, &settings.stem, &settings.public_origin());
+    for (level, text) in &stem {
+        let mark = match level {
+            stem::Level::Good => "ok  ",
+            stem::Level::Warning => "warn",
+            stem::Level::Bad => "BAD ",
+        };
+        println!("[{mark}] {text}");
+    }
+    let well = stem.iter().all(|(level, _)| *level != stem::Level::Bad);
     let wanted = deps::missing(&statuses, true);
     let required_missing = deps::missing(&statuses, false);
     if wanted.is_empty() {
         println!("All dependencies are installed.");
-        return Ok(true);
+        return Ok(well);
     }
     let distro = deps::detect_distro();
     let plan = deps::install_plan(distro, &wanted, home);
     if plan.is_empty() {
         println!("No automatic install for this system ({distro:?}); install the missing items manually.");
-        return Ok(required_missing.is_empty());
+        return Ok(well && required_missing.is_empty());
     }
     println!("\nInstall commands ({distro:?}):");
     for command in &plan {
@@ -1158,7 +1189,7 @@ fn doctor(home: &Home, install: bool, yes: bool) -> Result<bool> {
     }
     if !install {
         println!("\nRun `mint doctor --install` to run them.");
-        return Ok(required_missing.is_empty());
+        return Ok(well && required_missing.is_empty());
     }
     if !yes && !confirm("Run these commands now?")? {
         return Ok(false);
@@ -1188,7 +1219,7 @@ fn doctor(home: &Home, install: bool, yes: bool) -> Result<bool> {
     }) {
         println!("Import upload check: {}", status.note);
     }
-    Ok(after.is_empty())
+    Ok(well && after.is_empty())
 }
 
 fn confirm(question: &str) -> Result<bool> {

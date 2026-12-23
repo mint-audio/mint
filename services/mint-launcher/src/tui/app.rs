@@ -257,6 +257,7 @@ pub enum WizardStep {
     Mode,
     Port,
     Deps,
+    Stem,
     Confirm,
     Building,
     Done,
@@ -270,6 +271,8 @@ pub struct Wizard {
     pub error: Option<String>,
     /// Begin with the Free music plugin.
     pub starter: bool,
+    /// The address of Stem to connect with, or nothing.
+    pub stem: String,
 }
 
 pub struct App {
@@ -305,6 +308,21 @@ pub struct App {
     account: usize,
 }
 
+/// Keeps a connection with Stem that was made elsewhere meanwhile. Returns what to say if Stem knows another address.
+fn save_form(draft: &mut Settings, home: &Home) -> anyhow::Result<Option<String>> {
+    let before = Settings::load_or_default(home)?;
+    draft.stem = before.stem.clone();
+    draft.save(home)?;
+    Ok(crate::stem::after_moving(&before.public_origin(), draft))
+}
+
+fn start_all(home: &Home, reporter: &Reporter, tx: &Sender<Event>) -> anyhow::Result<String> {
+    if let Some(password) = crate::start(home, false, reporter)? {
+        let _ = tx.send(Event::Password(password));
+    }
+    Ok("All services are up".into())
+}
+
 impl App {
     pub fn new(home: Home) -> Self {
         let (tx, rx) = channel();
@@ -320,6 +338,7 @@ impl App {
             input: String::new(),
             error: None,
             starter: true,
+            stem: std::env::var(crate::stem::ADDRESS_VARIABLE).unwrap_or_default(),
         });
         Self {
             update: update::load_state(&home),
@@ -475,12 +494,7 @@ impl App {
 
     pub fn job_start(&mut self, svc: Option<Svc>) {
         match svc {
-            None => self.run_job("Start all services", |home, reporter, tx| {
-                if let Some(password) = crate::start(home, false, reporter)? {
-                    let _ = tx.send(Event::Password(password));
-                }
-                Ok("All services are up".into())
-            }),
+            None => self.run_job("Start all services", start_all),
             Some(svc) => self.run_job(
                 &format!("Start {}", svc.name()),
                 move |home, reporter, _| {
@@ -1023,10 +1037,10 @@ impl App {
                     }
                 }
             },
-            KeyCode::Char('w') => match form.draft.save(&self.home) {
-                Ok(()) => {
+            KeyCode::Char('w') => match save_form(&mut form.draft, &self.home) {
+                Ok(moved) => {
                     form.dirty = false;
-                    form.error = None;
+                    form.error = moved;
                     self.confirm = Some(Confirm::SaveRestart);
                     self.refresh_deps();
                 }
@@ -1133,7 +1147,8 @@ impl App {
                 WizardStep::Port => WizardStep::Mode,
                 WizardStep::Deps if wizard.domain_mode => WizardStep::Mode,
                 WizardStep::Deps => WizardStep::Port,
-                WizardStep::Confirm => WizardStep::Deps,
+                WizardStep::Stem => WizardStep::Deps,
+                WizardStep::Confirm => WizardStep::Stem,
                 other => other,
             };
             return;
@@ -1229,7 +1244,7 @@ impl App {
                     KeyCode::Char('r') => self.refresh_deps(),
                     KeyCode::Enter if deps_loaded && required_missing.is_empty() => {
                         wizard.error = None;
-                        wizard.step = WizardStep::Confirm;
+                        wizard.step = WizardStep::Stem;
                     }
                     KeyCode::Enter => {
                         wizard.error =
@@ -1238,12 +1253,31 @@ impl App {
                     _ => {}
                 }
             }
+            WizardStep::Stem => match key.code {
+                KeyCode::Backspace => {
+                    wizard.stem.pop();
+                }
+                KeyCode::Char(c) => wizard.stem.push(c),
+                KeyCode::Enter => {
+                    let typed = wizard.stem.trim();
+                    match if typed.is_empty() { Ok(()) } else { crate::stem::possible(&wizard.draft.public_origin(), typed) } {
+                        Ok(()) => {
+                            wizard.error = None;
+                            wizard.step = WizardStep::Confirm;
+                        }
+                        Err(error) => wizard.error = Some(format!("{error:#}")),
+                    }
+                }
+                _ => {}
+            },
             WizardStep::Confirm => {
                 if key.code == KeyCode::Char('p') {
                     wizard.starter = !wizard.starter;
                 }
                 if key.code == KeyCode::Enter && !job_running {
-                    let draft = wizard.draft.clone();
+                    let mut draft = wizard.draft.clone();
+                    // Connected already, if the build failed the last time.
+                    draft.stem = Settings::load_or_default(&self.home).unwrap_or_default().stem;
                     let declined = if wizard.starter { Ok(()) } else { crate::starter::decline(&self.home) };
                     if let Err(error) = declined.and_then(|()| draft.save(&self.home)) {
                         wizard.error = Some(format!("{error:#}"));
@@ -1252,7 +1286,11 @@ impl App {
                     wizard.error = None;
                     wizard.step = WizardStep::Building;
                     self.settings.draft = draft;
-                    self.job_start(None);
+                    let stem = wizard.stem.trim().to_owned();
+                    self.run_job("Start all services", move |home, reporter, tx| {
+                        crate::stem::begin(home, &stem, false, reporter);
+                        start_all(home, reporter, tx)
+                    });
                 }
             }
             WizardStep::Building => {

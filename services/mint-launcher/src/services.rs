@@ -463,6 +463,10 @@ impl Ctx {
             env.retain(|(k, _)| k != key);
             env.push((key.clone(), value.clone()));
         }
+        // Only `mint stem connect` sets these. Half a connection is none: mintd would refuse to start with it, and
+        // `start` says what is missing.
+        env.retain(|(name, _)| !crate::stem::FOR_THE_SERVER.contains(&name.as_str()));
+        env.extend(crate::stem::environment(home, &s.stem).unwrap_or_default().into_iter().map(|(name, value)| (name.into(), value)));
         if let Some((_, roles)) = env.iter_mut().find(|(key, _)| key == "MINTD_ROLES") {
             let mut configured: Vec<_> = roles
                 .split(',')
@@ -1353,6 +1357,16 @@ mod tests {
             .unwrap()
             .into_iter()
             .collect()
+    }
+
+    #[test]
+    fn only_a_whole_connection_with_stem_reaches_the_server() {
+        let mut ctx = ctx(Settings::default());
+        ctx.secrets.values.insert("MINT_STEM_ISSUER".into(), "https://stem.example.org".into());
+        assert!(!env_map(&ctx).keys().any(|key| key.starts_with("MINT_STEM_")), "one from mint.env alone would stop mintd");
+        ctx.settings.stem.issuer = "https://stem.example.org".into();
+        ctx.settings.stem.client_id = "mint".into();
+        assert!(!env_map(&ctx).keys().any(|key| key.starts_with("MINT_STEM_")), "its secret is missing");
     }
 
     #[test]
