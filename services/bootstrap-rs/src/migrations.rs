@@ -317,4 +317,10 @@ const MIGRATIONS: &[Migration] = &[
         checksum: "26d88ad7a4b26791c4d2a4222699a7e620b621803474baa81b1fef7ebad0965d",
         sql: include_str!("../migrations/0052_public_by_default.sql"),
     },
+    Migration {
+        version: 53,
+        name: "0053_stem",
+        checksum: "7a85d25383b81199d6d5edc418ebbcbf148d5ab58acd3dc111bbd69bf205ae61",
+        sql: include_str!("../migrations/0053_stem.sql"),
+    },
 ];
