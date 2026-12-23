@@ -78,7 +78,8 @@ test("records and settings come back", t => {
   records.write([["u", "get:/api/library?q=", "5"], ["u", "get:/api/lyrics/q", "6"]]);
   records.close(); records = createRecords(file);
   assert.equal(records.all().length, 4);
-  records.write([["u", null]]);
+  assert.deepEqual(records.all().slice(2), [["answers:u", "/api/library?q=", "0|5"], ["answers:u", "/api/lyrics/q", "0|6"]], "answers from before 3.17 are kept apart");
+  records.write([["answers:u", null]]);
   records.write([["s", null]]);
   assert.equal(records.all().length, 1);
   records.close();

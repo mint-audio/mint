@@ -12,7 +12,7 @@ Keep browser code static-buildable, accessibility intact, and admin actions enfo
 - **Imported by:** [`acquisition`](acquisition.md), [`analysis`](analysis.md), [`collections`](collections.md), [`devices`](devices.md), [`library`](library.md), [`mix`](mix.md), [`mobile`](mobile.md), [`playback`](playback.md), [`providers`](providers.md), [`workers`](workers.md), [`wrapped`](wrapped.md)
 - **Live detail:** `npm run agents -- map web-shell` (exports, line counts, cross-domain import edges).
 
-### Owned files (170)
+### Owned files (172)
 
 - `apps/web/` `tsconfig.browser.json`
 - `apps/web/scripts/` `build-static.mjs`, `draw-looks.py`
@@ -21,16 +21,16 @@ Keep browser code static-buildable, accessibility intact, and admin actions enfo
 - `apps/web/src/components/` `form.tsx`, `install-app.tsx`, `logo.tsx`
 - `apps/web/src/components/app/` `action-menu.tsx`, `feature-card.tsx`, `jam-button.tsx`, `jam-reactions.tsx`, `lyric-card-dialog.tsx`, `page-wash.tsx`, `player-keys.ts`, `reorder.tsx`, `report-issue.tsx`, `save-queue.tsx`, `search-extras.tsx`, `sidebar-nav.tsx`, `song-origin.tsx`, `song-shape.tsx`
 - `apps/web/src/components/ui/` `confirm-dialog.tsx`, `interactive.tsx`, `primitives.tsx`, `toast.tsx`
-- `apps/web/src/lib/` `app-routes.ts`, `browser-actions.ts`, `cast.ts`, `copy-text.ts`, `covers.ts`, `described-artist.ts`, `format.ts`, `game-pack.ts`, `id.ts`, `issue-report-client.ts`, `issue-report-model.ts`, `jam-bridge.ts`, `look.ts`, `outage.ts`, `play-along.ts`, `save-file.ts`, `share-link.ts`, `share-picture.ts`, `shortcuts.ts`, `theme.ts`
-- `apps/web/tests/` `browser-analysis-admin.test.ts`, `browser-app-page.e2e.mjs`, `browser-features.e2e.mjs`, `browser-origin.e2e.mjs`, `described-artist.test.ts`, `device-name.test.ts`, `likes-store.test.ts`, `outage.test.ts`, `public-home.test.ts`, `remote-queue.e2e.mjs`, `routes.test.ts`, `server-health.test.ts`, `shortcuts.test.ts`, `sound-settings.test.ts`, `static-browser.e2e.mjs`, `static-browser.test.ts`
+- `apps/web/src/lib/` `app-routes.ts`, `browser-actions.ts`, `cast.ts`, `copy-text.ts`, `covers.ts`, `described-artist.ts`, `format.ts`, `game-pack.ts`, `id.ts`, `issue-report-client.ts`, `issue-report-model.ts`, `jam-bridge.ts`, `look.ts`, `outage.ts`, `play-along.ts`, `recent.ts`, `save-file.ts`, `share-link.ts`, `share-picture.ts`, `shortcuts.ts`, `theme.ts`
+- `apps/web/tests/` `browser-analysis-admin.test.ts`, `browser-app-page.e2e.mjs`, `browser-features.e2e.mjs`, `browser-origin.e2e.mjs`, `described-artist.test.ts`, `device-name.test.ts`, `likes-store.test.ts`, `outage.test.ts`, `public-home.test.ts`, `recent.test.ts`, `remote-queue.e2e.mjs`, `routes.test.ts`, `server-health.test.ts`, `shortcuts.test.ts`, `sound-settings.test.ts`, `static-browser.e2e.mjs`, `static-browser.test.ts`
 
 ### Validate
 
-Owned tests: 27.
+Owned tests: 28.
 
 ```bash
 npm run typecheck -w @mint/web
-npm exec -w @mint/web -- tsx --test --test-force-exit src/browser/admin-accounts.test.tsx src/browser/blend-state.test.ts src/browser/features.test.tsx src/browser/home.test.tsx src/browser/install-app.test.tsx src/browser/jam-state.test.ts src/browser/library-rail.test.ts src/browser/links-admin.test.tsx src/browser/music-video.test.ts src/browser/other-apps.test.ts src/browser/profiles.test.tsx src/browser/song-admin.test.ts src/browser/song-sources.test.tsx src/browser/song-versions.test.tsx src/browser/sources.test.tsx src/browser/stem.test.tsx tests/browser-analysis-admin.test.ts tests/described-artist.test.ts tests/device-name.test.ts tests/likes-store.test.ts tests/outage.test.ts tests/public-home.test.ts tests/routes.test.ts tests/server-health.test.ts tests/shortcuts.test.ts tests/sound-settings.test.ts tests/static-browser.test.ts
+npm exec -w @mint/web -- tsx --test --test-force-exit src/browser/admin-accounts.test.tsx src/browser/blend-state.test.ts src/browser/features.test.tsx src/browser/home.test.tsx src/browser/install-app.test.tsx src/browser/jam-state.test.ts src/browser/library-rail.test.ts src/browser/links-admin.test.tsx src/browser/music-video.test.ts src/browser/other-apps.test.ts src/browser/profiles.test.tsx src/browser/song-admin.test.ts src/browser/song-sources.test.tsx src/browser/song-versions.test.tsx src/browser/sources.test.tsx src/browser/stem.test.tsx tests/browser-analysis-admin.test.ts tests/described-artist.test.ts tests/device-name.test.ts tests/likes-store.test.ts tests/outage.test.ts tests/public-home.test.ts tests/recent.test.ts tests/routes.test.ts tests/server-health.test.ts tests/shortcuts.test.ts tests/sound-settings.test.ts tests/static-browser.test.ts
 npm run build
 ```
 

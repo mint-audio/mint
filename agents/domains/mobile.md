@@ -11,6 +11,7 @@ The phone's Reduce Motion setting is read with `src/hooks/useReduceMotion.ts`; R
 ## Invariants
 
 - Keep sessions in SecureStore. Scope SQLite records and downloaded audio to one person on one server. A session that ends by itself (HTTP 401) drops only the token; purge on sign-out or when someone else signs in. Reject cross-origin API calls and never turn an HTTP refusal into a cached success.
+- What can be asked for again (answers, songs that played lately) goes through `src/services/answers.ts` and `songsFolder`, which have limits, and never fails a page. What can't be lost stays in the `records` of `client.ts`. Give an answer a place in `KEPT` to show it offline, and in `needed` if downloads depend on it.
 
 ## Entry points and gotchas
 
@@ -30,7 +31,7 @@ The phone's Reduce Motion setting is read with `src/hooks/useReduceMotion.ts`; R
 - **Imported by:** [`mix`](mix.md), [`wrapped`](wrapped.md)
 - **Live detail:** `npm run agents -- map mobile` (exports, line counts, cross-domain import edges).
 
-### Owned files (262)
+### Owned files (266)
 
 - `apps/mobile/` `.gitignore`, `App.tsx`, `README.md`, `app.json`, `build-apk.sh`, `eas.json`, `icon.png`, `metro.config.js`, `package.json`, `tsconfig.json`
 - `apps/mobile/assets/` `icon-background.png`, `icon-leaf.png`, `icon-themed.png`
@@ -66,16 +67,16 @@ The phone's Reduce Motion setting is read with `src/hooks/useReduceMotion.ts`; R
 - `apps/mobile/src/hooks/` `useLook.tsx`, `useQuiet.ts`, `useReduceMotion.ts`, `useRequest.ts`, `useRoom.ts`
 - `apps/mobile/src/navigation/` `RootNavigator.tsx`, `Wide.tsx`, `linkRoute.ts`, `links.tsx`, `live.ts`
 - `apps/mobile/src/screens/` `AlbumScreen.tsx`, `ArtistScreen.tsx`, `BlendScreen.tsx`, `CollectionScreen.tsx`, `DevicesScreen.tsx`, `DownloadsScreen.tsx`, `FeatureScreen.tsx`, `HelpScreen.tsx`, `HomeScreen.tsx`, `ImportsScreen.tsx`, `LibraryScreen.tsx`, `LinkScreen.tsx`, `MixScreen.tsx`, `NowPlayingScreen.tsx`, `PlanScreen.tsx`, `PlaylistsScreen.tsx`, `ProfileScreen.tsx`, `ReleaseScreen.tsx`, `ReportScreen.tsx`, `SavedAlbumsScreen.tsx`, `SearchScreen.tsx`, `SettingsScreen.tsx`, `SocialScreen.tsx`, `SourcesScreen.tsx`, `StationScreen.tsx`, `WelcomeScreen.tsx`, `index.tsx`
-- `apps/mobile/src/services/` `catalog.ts`, `client.ts`, `health.tsx`, `network.ts`, `polyfills.ts`, `transport.ts`
+- `apps/mobile/src/services/` `answerStore.ts`, `answerStore.web.ts`, `answers.ts`, `catalog.ts`, `client.ts`, `health.tsx`, `network.ts`, `polyfills.ts`, `transport.ts`
 - `apps/mobile/src/ui/` `backdrop.tsx`, `cards.tsx`, `cover.tsx`, `headers.tsx`, `icons.tsx`, `letters.tsx`, `likeButton.tsx`, `looks.tsx`, `origin.tsx`, `pageHeader.tsx`, `player.tsx`, `playerSheet.tsx`, `primitives.tsx`, `reorder.tsx`, `richText.tsx`, `rows.tsx`, `share.ts`, `sheets.tsx`, `swipe.tsx`, `switch.tsx`, `text.tsx`, `theme.ts`, `trackActions.tsx`, `versions.tsx`, `wash.tsx`
-- `apps/mobile/tests/` `Car.test.mjs`, `Discover.test.mjs`, `Downloads.test.mjs`, `Extras.test.mjs`, `Jam.test.mjs`, `Library.test.mjs`, `MintDspTest.c`, `MintDspTest.java`, `Player.test.mjs`, `along.test.tsx`, `assistant.test.tsx`, `car.test.tsx`, `cast.test.tsx`, `choosing.test.tsx`, `describedArtist.test.tsx`, `deviceQueue.test.tsx`, `devices.test.tsx`, `features.test.tsx`, `history.test.tsx`, `host.test.tsx`, `imports.test.tsx`, `jam.test.tsx`, `jest.setup.js`, `links.test.tsx`, `listener.test.tsx`, `lockScreen.test.tsx`, `mixes.test.tsx`, `picture.js`, `plan.test.tsx`, `plugins.test.mjs`, `profile.test.tsx`, `quiet.test.tsx`, `session.test.tsx`, `slideSong.test.tsx`, `sound.test.tsx`, `sources.test.tsx`, `starters.test.tsx`, `theme.test.tsx`, `transport.test.mjs`, `update.test.tsx`, `versions.test.tsx`, `worklets.test.mjs`, `wrapped.test.tsx`
+- `apps/mobile/tests/` `Car.test.mjs`, `Discover.test.mjs`, `Downloads.test.mjs`, `Extras.test.mjs`, `Jam.test.mjs`, `Library.test.mjs`, `MintDspTest.c`, `MintDspTest.java`, `Player.test.mjs`, `along.test.tsx`, `answers.test.mjs`, `assistant.test.tsx`, `car.test.tsx`, `cast.test.tsx`, `choosing.test.tsx`, `describedArtist.test.tsx`, `deviceQueue.test.tsx`, `devices.test.tsx`, `features.test.tsx`, `history.test.tsx`, `host.test.tsx`, `imports.test.tsx`, `jam.test.tsx`, `jest.setup.js`, `links.test.tsx`, `listener.test.tsx`, `lockScreen.test.tsx`, `mixes.test.tsx`, `picture.js`, `plan.test.tsx`, `plugins.test.mjs`, `profile.test.tsx`, `quiet.test.tsx`, `session.test.tsx`, `slideSong.test.tsx`, `sound.test.tsx`, `sources.test.tsx`, `starters.test.tsx`, `theme.test.tsx`, `transport.test.mjs`, `update.test.tsx`, `versions.test.tsx`, `worklets.test.mjs`, `wrapped.test.tsx`
 
 ### Validate
 
-Owned tests: 39.
+Owned tests: 40.
 
 ```bash
-node --test apps/mobile/tests/Car.test.mjs apps/mobile/tests/Discover.test.mjs apps/mobile/tests/Downloads.test.mjs apps/mobile/tests/Extras.test.mjs apps/mobile/tests/Jam.test.mjs apps/mobile/tests/Library.test.mjs apps/mobile/tests/Player.test.mjs apps/mobile/tests/along.test.tsx apps/mobile/tests/assistant.test.tsx apps/mobile/tests/car.test.tsx apps/mobile/tests/cast.test.tsx apps/mobile/tests/choosing.test.tsx apps/mobile/tests/describedArtist.test.tsx apps/mobile/tests/deviceQueue.test.tsx apps/mobile/tests/devices.test.tsx apps/mobile/tests/features.test.tsx apps/mobile/tests/history.test.tsx apps/mobile/tests/host.test.tsx apps/mobile/tests/imports.test.tsx apps/mobile/tests/jam.test.tsx apps/mobile/tests/links.test.tsx apps/mobile/tests/listener.test.tsx apps/mobile/tests/lockScreen.test.tsx apps/mobile/tests/mixes.test.tsx apps/mobile/tests/plan.test.tsx apps/mobile/tests/plugins.test.mjs apps/mobile/tests/profile.test.tsx apps/mobile/tests/quiet.test.tsx apps/mobile/tests/session.test.tsx apps/mobile/tests/slideSong.test.tsx apps/mobile/tests/sound.test.tsx apps/mobile/tests/sources.test.tsx apps/mobile/tests/starters.test.tsx apps/mobile/tests/theme.test.tsx apps/mobile/tests/transport.test.mjs apps/mobile/tests/update.test.tsx apps/mobile/tests/versions.test.tsx apps/mobile/tests/worklets.test.mjs apps/mobile/tests/wrapped.test.tsx
+node --test apps/mobile/tests/Car.test.mjs apps/mobile/tests/Discover.test.mjs apps/mobile/tests/Downloads.test.mjs apps/mobile/tests/Extras.test.mjs apps/mobile/tests/Jam.test.mjs apps/mobile/tests/Library.test.mjs apps/mobile/tests/Player.test.mjs apps/mobile/tests/along.test.tsx apps/mobile/tests/answers.test.mjs apps/mobile/tests/assistant.test.tsx apps/mobile/tests/car.test.tsx apps/mobile/tests/cast.test.tsx apps/mobile/tests/choosing.test.tsx apps/mobile/tests/describedArtist.test.tsx apps/mobile/tests/deviceQueue.test.tsx apps/mobile/tests/devices.test.tsx apps/mobile/tests/features.test.tsx apps/mobile/tests/history.test.tsx apps/mobile/tests/host.test.tsx apps/mobile/tests/imports.test.tsx apps/mobile/tests/jam.test.tsx apps/mobile/tests/links.test.tsx apps/mobile/tests/listener.test.tsx apps/mobile/tests/lockScreen.test.tsx apps/mobile/tests/mixes.test.tsx apps/mobile/tests/plan.test.tsx apps/mobile/tests/plugins.test.mjs apps/mobile/tests/profile.test.tsx apps/mobile/tests/quiet.test.tsx apps/mobile/tests/session.test.tsx apps/mobile/tests/slideSong.test.tsx apps/mobile/tests/sound.test.tsx apps/mobile/tests/sources.test.tsx apps/mobile/tests/starters.test.tsx apps/mobile/tests/theme.test.tsx apps/mobile/tests/transport.test.mjs apps/mobile/tests/update.test.tsx apps/mobile/tests/versions.test.tsx apps/mobile/tests/worklets.test.mjs apps/mobile/tests/wrapped.test.tsx
 npm --prefix apps/mobile run typecheck
 npm --prefix apps/mobile test
 ```

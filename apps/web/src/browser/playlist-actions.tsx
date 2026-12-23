@@ -14,7 +14,7 @@ import type { SongSort } from "@mint/client/playback";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Dialog } from "@/components/ui/interactive";
 import { useToast } from "@/components/ui/toast";
-import { musicRequest, type CollectionDetail, type CollectionList } from "@/lib/music-client";
+import { lastMusic, musicRequest, type CollectionDetail, type CollectionList } from "@/lib/music-client";
 import { openingItems } from "./features/actions";
 import { useFeatures } from "./features/api";
 import { navigate } from "./navigation";
@@ -38,9 +38,12 @@ export function errorMessage(error: unknown) {
 
 export const playlistHref = (id: string) => `/app/collection/${encodeURIComponent(id)}`;
 
+const pagePath = (id: string, page: number, sort: SongSort | "") => `collections/${encodeURIComponent(id)}?page=${page}${sort && `&sort=${sort}`}`;
 export function loadPlaylistPage(id: string, page: number, sort: SongSort | "" = "") {
-  return musicRequest<PlaylistPage>(`collections/${encodeURIComponent(id)}?page=${page}${sort && `&sort=${sort}`}`);
+  return musicRequest<PlaylistPage>(pagePath(id, page, sort));
 }
+/** The start of a playlist as it was the last time. */
+export const lastPlaylistPage = (id: string, sort: SongSort | "") => lastMusic<PlaylistPage>(pagePath(id, 0, sort));
 
 const sortKey = (list: string) => `mint:sort:${list}`;
 /** The order last chosen here for a playlist, or for "likes". */
