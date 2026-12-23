@@ -1291,6 +1291,7 @@ mod tests {
             public_library: false,
             trust_proxy: false,
             programs: Default::default(),
+            stem: None,
         };
         let app = router(state);
         for (method, uri) in [

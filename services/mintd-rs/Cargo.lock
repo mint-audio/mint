@@ -1982,6 +1982,7 @@ dependencies = [
  "redis",
  "regex",
  "reqwest",
+ "rsa",
  "serde",
  "serde_json",
  "sha2",
@@ -4282,6 +4283,7 @@ dependencies = [
  "idna",
  "percent-encoding",
  "serde",
+ "serde_derive",
 ]
 
 [[package]]

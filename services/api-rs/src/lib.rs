@@ -114,6 +114,7 @@ mod spotify_import;
 mod spotify_import_upload;
 mod starters;
 mod static_web;
+mod stem;
 mod subsonic;
 mod subsonic_apps;
 mod taste;
@@ -208,6 +209,8 @@ pub struct State {
     trust_proxy: bool,
     /// The plugins that run next to Mint.
     programs: Arc<mint_plugin::Local>,
+    /// The server that people may sign in with, if this Mint is connected with one.
+    stem: Option<Arc<stem::Stem>>,
 }
 
 impl State {
@@ -316,6 +319,11 @@ impl State {
             public_library: config.public_library,
             trust_proxy: config.trust_proxy,
             programs: Arc::default(),
+            stem: match config.browser_auth {
+                // Said here: whoever starts this may only learn that it failed. No setting's value is in it.
+                true => stem::Stem::from_env().inspect_err(|error| eprintln!("Sign in with Stem: {error:#}"))?,
+                false => None,
+            },
         })
     }
 
@@ -359,6 +367,7 @@ pub fn router(state: State) -> Router {
     billing::connection::spawn(state.db.clone());
     lyrics_search::spawn(state.clone());
     listenbrainz::spawn(state.clone());
+    stem::spawn(state.clone());
     let browser_audio_enabled = state.browser_audio;
     let browser_queue_enabled = state.browser_queue;
     let browser_auth_enabled = state.browser_auth;
@@ -678,6 +687,7 @@ pub fn router(state: State) -> Router {
                 )
                 .route("/api/app-auth/login", axum::routing::post(app_auth::login))
                 .route(app_auth::STUDIO, get(app_auth::studio))
+                .merge(stem::routes())
                 .layer(axum::Extension(browser_auth_policy))
                 .layer(middleware::from_fn(private_transport)),
         )

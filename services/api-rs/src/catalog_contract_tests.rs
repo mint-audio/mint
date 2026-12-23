@@ -45,6 +45,7 @@ fn fixture_state(db: PgPool, acquired: bool) -> State {
         public_library: false,
         trust_proxy: false,
         programs: Default::default(),
+        stem: None,
     }
 }
 

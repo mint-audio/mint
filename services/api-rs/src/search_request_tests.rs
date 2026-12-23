@@ -316,6 +316,7 @@ fn state(pool: PgPool, redis: redis::Client) -> State {
         public_library: false,
         trust_proxy: false,
         programs: Default::default(),
+        stem: None,
     }
 }
 

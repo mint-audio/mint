@@ -123,7 +123,7 @@ fn response_cookie(response: &HttpResponse) -> Result<String> {
         .to_owned())
 }
 
-struct Process(Child);
+pub(crate) struct Process(Child);
 
 impl Drop for Process {
     fn drop(&mut self) {
@@ -140,7 +140,7 @@ impl Drop for Server {
     }
 }
 
-async fn redis_fixture() -> Result<(Process, redis::Client, u16)> {
+pub(crate) async fn redis_fixture() -> Result<(Process, redis::Client, u16)> {
     let listener = std::net::TcpListener::bind("127.0.0.1:0")?;
     let port = listener.local_addr()?.port();
     drop(listener);
@@ -242,6 +242,7 @@ fn test_state(db: PgPool, redis: redis::Client, phc: String, trusted: bool, auth
         public_library: false,
         trust_proxy: trusted,
         programs: Default::default(),
+        stem: None,
     }
 }
 

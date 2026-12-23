@@ -159,6 +159,7 @@ pub(super) fn test_state() -> State {
         public_library: false,
         trust_proxy: false,
         programs: Default::default(),
+        stem: None,
     }
 }
 

@@ -256,7 +256,7 @@ async fn signed_in(state: &State, user: serde_json::Value) -> serde_json::Value 
     json!({"user": user, "sources": sources, "features": features, "voice": voice, "host": host})
 }
 
-fn set_session_cookie(
+pub(super) fn set_session_cookie(
     response: &mut Response,
     policy: BrowserAuthPolicy,
     token: &str,
@@ -272,6 +272,17 @@ fn set_session_cookie(
     }
 }
 
+/// What the browser calls itself, for the list of devices.
+pub(super) fn user_agent(headers: &HeaderMap) -> Option<String> {
+    let agent = headers.get(header::USER_AGENT)?.to_str().ok()?;
+    let mut used = 0;
+    let short = agent.chars().take_while(|c| {
+        used += c.len_utf16();
+        used <= 300
+    });
+    Some(short.collect())
+}
+
 pub(super) struct SignedIn {
     pub user: serde_json::Value,
     pub token: String,
@@ -283,19 +294,7 @@ pub(super) struct SignedIn {
 pub(super) async fn authenticate(state: &State, request: Request) -> Result<SignedIn, Response> {
     let settings = policy(&request);
     let ip = client_ip(&request, settings);
-    let agent = request
-        .headers()
-        .get(header::USER_AGENT)
-        .and_then(|v| v.to_str().ok())
-        .map(|s| {
-            let mut used = 0;
-            s.chars()
-                .take_while(|c| {
-                    used += c.len_utf16();
-                    used <= 300
-                })
-                .collect::<String>()
-        });
+    let agent = user_agent(request.headers());
     let input: LoginInput = match json_body(request).await.and_then(|v| {
         serde_json::from_value(v)
             .map_err(|_| fail(StatusCode::BAD_REQUEST, "Enter your email and password."))
@@ -332,9 +331,11 @@ pub(super) async fn authenticate(state: &State, request: Request) -> Result<Sign
             Err(_) => return Err(unavailable_reply()),
         }
     }
-    let row = match timeout(IO_TIMEOUT, sqlx::query("SELECT id, CASE WHEN octet_length(password_hash)<=1024 THEN password_hash END AS password_hash FROM users WHERE lower(email)=$1")
+    let row = match timeout(IO_TIMEOUT, sqlx::query("SELECT id, CASE WHEN octet_length(password_hash)<=1024 THEN password_hash END AS password_hash, password_hash IS NULL AS no_password FROM users WHERE lower(email)=$1")
         .bind(&lower).fetch_optional(&state.db)).await {
-        Ok(Ok(row)) => row, _ => return Err(unavailable_reply()),
+        // Somebody without a password only comes in through Stem; here they are nobody.
+        Ok(Ok(row)) => row.filter(|row| !matches!(row.try_get("no_password"), Ok(true))),
+        _ => return Err(unavailable_reply()),
     };
     let phc: String = match &row {
         Some(row) => match row.try_get::<Option<String>, _>("password_hash") {

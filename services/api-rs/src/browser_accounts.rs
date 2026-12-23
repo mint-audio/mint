@@ -31,7 +31,7 @@ fn allowed_origin(state: &State, headers: &HeaderMap, required: bool) -> bool {
         })
 }
 
-fn browser_request(
+pub(super) fn browser_request(
     state: &State,
     headers: &HeaderMap,
     origin_required: bool,
@@ -51,7 +51,7 @@ fn browser_request(
     Ok(())
 }
 
-async fn json_body<T: DeserializeOwned>(request: Request, limit: usize) -> Result<T, Response> {
+pub(super) async fn json_body<T: DeserializeOwned>(request: Request, limit: usize) -> Result<T, Response> {
     if !browser_auth::json_content_type(request.headers()) {
         return Err(browser_auth::fail(
             StatusCode::UNSUPPORTED_MEDIA_TYPE,
@@ -211,7 +211,7 @@ async fn hash_password(slots: Arc<Semaphore>, password: String) -> Result<String
 }
 
 /// `requested` marks a new request, which alerts admins; anything else only updates their count.
-async fn publish_pending(state: &State, requested: bool) -> Result<(), ()> {
+pub(super) async fn publish_pending(state: &State, requested: bool) -> Result<(), ()> {
     let pending = timeout(
         IO_TIMEOUT,
         sqlx::query_scalar::<_, i64>("SELECT count(*) FROM users WHERE status='pending'")
@@ -340,8 +340,20 @@ pub(super) async fn request_access(
     browser_auth::reply(StatusCode::OK, json!({"ok":true}))
 }
 
+pub(super) const INVITE_OVER: &str = "This invite was already used or has run out. Ask for a new one.";
+
 /// An invite stands in for an admin's approval, so it only counts while the person who made it is
-/// still an active admin. Using it up and opening the account happen together.
+/// still an active admin. Using it up and opening the account happen together, in this transaction.
+pub(super) async fn use_invite(tx: &mut Transaction<'_, Postgres>, invite: &str) -> sqlx::Result<Option<Uuid>> {
+    sqlx::query_scalar(
+        "DELETE FROM invites i USING users u WHERE i.token_hash=$1 AND i.expires_at>clock_timestamp() \
+         AND u.id=i.created_by AND u.role='admin' AND u.status='active' RETURNING u.id",
+    )
+    .bind(hash(invite))
+    .fetch_optional(&mut **tx)
+    .await
+}
+
 async fn accept_invite(
     state: &State,
     invite: &str,
@@ -356,26 +368,17 @@ async fn accept_invite(
         )
         .execute(&mut *tx)
         .await?;
-        let admin = sqlx::query_scalar::<_, Uuid>(
-            "DELETE FROM invites i USING users u WHERE i.token_hash=$1 AND i.expires_at>clock_timestamp() \
-             AND u.id=i.created_by AND u.role='admin' AND u.status='active' RETURNING u.id",
-        )
-        .bind(hash(invite))
-        .fetch_optional(&mut *tx)
-        .await?;
-        let Some(admin) = admin else {
-            return Ok(Err((
-                StatusCode::GONE,
-                "This invite was already used or has run out. Ask for a new one.",
-            )));
+        let Some(admin) = use_invite(&mut tx, invite).await? else {
+            return Ok(Err((StatusCode::GONE, INVITE_OVER)));
         };
         // Someone waiting for approval, or turned down, may use an invite instead. Any other account stays as it is.
+        // An equal email doesn't prove that it's the same person, so whoever asked through Stem has no way in here.
         let joined = sqlx::query(
             "INSERT INTO users(name,email,password_hash,status,approved_at,approved_by) \
              VALUES($1,$2,$3,'active',clock_timestamp(),$4) \
              ON CONFLICT (lower(email)) DO UPDATE SET name=excluded.name,role='user',password_hash=excluded.password_hash,\
              status=excluded.status,approved_at=excluded.approved_at,approved_by=excluded.approved_by,\
-             updated_at=clock_timestamp() WHERE users.status IN ('pending','denied')",
+             stem_issuer=NULL,stem_sub=NULL,updated_at=clock_timestamp() WHERE users.status IN ('pending','denied')",
         )
         .bind(name)
         .bind(email)
@@ -406,7 +409,7 @@ async fn accept_invite(
 }
 
 #[derive(Debug)]
-enum AdminError {
+pub(super) enum AdminError {
     Unauthenticated,
     Forbidden,
     Missing,
@@ -426,7 +429,7 @@ impl From<sqlx::Error> for AdminError {
 }
 
 impl AdminError {
-    fn response(self) -> Response {
+    pub(super) fn response(self) -> Response {
         let (status, message) = match self {
             Self::Unauthenticated => (StatusCode::UNAUTHORIZED, "Sign in again."),
             Self::Forbidden => (StatusCode::FORBIDDEN, "Admin access required."),
@@ -458,7 +461,7 @@ impl AdminError {
     }
 }
 
-fn session_hash(headers: &HeaderMap) -> Result<String, Response> {
+pub(super) fn session_hash(headers: &HeaderMap) -> Result<String, Response> {
     match browser_auth::cookie_token(headers) {
         Ok(Some(token)) => Ok(hash(token)),
         Ok(None) => Err(AdminError::Unauthenticated.response()),
@@ -478,12 +481,12 @@ async fn transaction_limits(tx: &mut Transaction<'_, Postgres>) -> Result<(), Ad
     Ok(())
 }
 
-struct LockedAdmin {
+pub(super) struct LockedAdmin {
     actor: Uuid,
     target_status: Option<String>,
 }
 
-async fn locked_admin(
+pub(super) async fn locked_admin(
     tx: &mut Transaction<'_, Postgres>,
     token_hash: &str,
     target: Option<Uuid>,
@@ -817,7 +820,7 @@ async fn change(state: State, id: String, request: Request, change_type: ChangeT
                     MemberRole::Admin => "admin",
                 };
                 sqlx::query(
-                    "UPDATE users SET role=$2::role,updated_at=clock_timestamp() WHERE id=$1",
+                    "UPDATE users SET role=$2::role,stem_admin=false,stem_asked_at=NULL,updated_at=clock_timestamp() WHERE id=$1",
                 )
                 .bind(target)
                 .bind(role)
@@ -1081,15 +1084,15 @@ fn field_errors(errors: Map<String, Value>) -> Response {
     browser_auth::reply(StatusCode::BAD_REQUEST, json!({"fieldErrors": errors}))
 }
 
-/// The signed-in member and their password hash.
-async fn caller(
+/// The signed-in member and their password hash, if they ever chose a password.
+pub(super) async fn caller(
     state: &State,
     token_hash: &str,
     trouble: &'static str,
-) -> Result<(Uuid, String), Response> {
+) -> Result<(Uuid, Option<String>), Response> {
     let row = timeout(
         IO_TIMEOUT,
-        sqlx::query_as::<_, (Uuid, String)>(
+        sqlx::query_as::<_, (Uuid, Option<String>)>(
             "SELECT u.id,u.password_hash FROM sessions s JOIN users u ON u.id=s.user_id \
              WHERE s.id=$1 AND s.expires_at>clock_timestamp() AND u.status='active'",
         )
@@ -1104,14 +1107,32 @@ async fn caller(
     }
 }
 
-/// Asks for the password again before something big. Guesses are limited.
-async fn check_current(
+/// Asks for the password again before something big. Guesses are limited. Whoever has none has to have
+/// proved at Stem just now that it's them.
+pub(super) async fn check_current(
     state: &State,
+    token_hash: &str,
     user: Uuid,
-    phc: &str,
+    phc: Option<&str>,
     password: String,
     trouble: &'static str,
 ) -> Result<(), Response> {
+    let Some(phc) = phc else {
+        let proved = sqlx::query_scalar::<_, bool>(
+            "SELECT coalesce(stem_proved_at>now()-interval '10 minutes',false) FROM sessions WHERE id=$1 AND user_id=$2",
+        )
+        .bind(token_hash)
+        .bind(user)
+        .fetch_optional(&state.db);
+        return match timeout(IO_TIMEOUT, proved).await {
+            Ok(Ok(Some(true))) => Ok(()),
+            Ok(Ok(_)) => Err(browser_auth::reply(
+                StatusCode::FORBIDDEN,
+                json!({"error":"Confirm with Stem that it's you, then try again.","confirm":true}),
+            )),
+            _ => Err(unavailable(trouble)),
+        };
+    };
     match limit(state, &format!("password:user:{user}"), 8, 900).await {
         Ok(true) => {}
         Ok(false) => {
@@ -1167,7 +1188,7 @@ pub(super) async fn change_password(
         return field_errors(errors);
     }
     if let Err(response) =
-        check_current(&state, user, &old_hash, input.current, PASSWORD_UNAVAILABLE).await
+        check_current(&state, &token_hash, user, old_hash.as_deref(), input.current, PASSWORD_UNAVAILABLE).await
     {
         return response;
     }
@@ -1181,7 +1202,7 @@ pub(super) async fn change_password(
         // suspended after the check above, so the old session no longer counts.
         let changed = sqlx::query(
             "UPDATE users SET password_hash=$3,updated_at=clock_timestamp() \
-             WHERE id=$1 AND password_hash=$2 AND status='active'",
+             WHERE id=$1 AND password_hash IS NOT DISTINCT FROM $2 AND status='active'",
         )
         .bind(user)
         .bind(&old_hash)
@@ -1290,7 +1311,7 @@ pub(super) async fn delete_own(
         Err(response) => return response,
     };
     if let Err(response) =
-        check_current(&state, user, &phc, input.current, DELETE_UNAVAILABLE).await
+        check_current(&state, &token_hash, user, phc.as_deref(), input.current, DELETE_UNAVAILABLE).await
     {
         return response;
     }
@@ -1304,7 +1325,7 @@ pub(super) async fn delete_own(
         // Holding every admin too means two of them can't both leave thinking the other stays.
         let held: Vec<(Uuid, bool)> = sqlx::query_as(
             "SELECT id,role='admin' FROM users WHERE status='active' AND (id=$1 OR role='admin') \
-             AND (id<>$1 OR password_hash=$2) ORDER BY id FOR UPDATE",
+             AND (id<>$1 OR password_hash IS NOT DISTINCT FROM $2) ORDER BY id FOR UPDATE",
         )
         .bind(user)
         .bind(&phc)
@@ -1371,4 +1392,4 @@ pub(super) async fn sign_out_others(
 
 #[cfg(test)]
 #[path = "browser_accounts_tests.rs"]
-mod tests;
+pub(crate) mod tests;
