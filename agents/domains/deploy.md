@@ -8,6 +8,8 @@ The launcher is the only supported installation. Keep service listeners private 
 
 The terminal screens draw from `App` only. Long work goes through `run_job`; a question that comes back from it waits on its own tab, so keys typed elsewhere never answer it.
 
+`stem.rs` connects Mint with Stem, for [docs/stem.md](../../docs/stem.md). Its secret is in `config/stem-secret.json`, never in `mint.toml`, `mint.env`, a backup, an argument or a log. Only a whole connection reaches mintd, which refuses to start with half of one. A new Mint is asked once; one that ran before never is. Whatever saves settings has to keep `[stem]` as it is on disk.
+
 <!-- agents:generated:start — do not edit below; run `npm run agents:sync` -->
 
 ## Generated map
@@ -18,7 +20,7 @@ The terminal screens draw from `App` only. Long work goes through `run_job`; a q
 - **Imported by:** none
 - **Live detail:** `npm run agents -- map deploy` (exports, line counts, cross-domain import edges).
 
-### Owned files (45)
+### Owned files (47)
 
 - `./` `.gitleaks.toml`, `run-local.sh`
 - `.github/workflows/` `ci.yml`, `ios-eas.yml`, `worker-release.yml`
@@ -28,8 +30,9 @@ The terminal screens draw from `App` only. Long work goes through `run_job`; a q
 - `scripts/` `check-core.sh`
 - `services/mint-launcher/` `.gitignore`, `Cargo.lock`, `Cargo.toml`
 - `services/mint-launcher/examples/` `fake-plugin.rs`
-- `services/mint-launcher/src/` `android.rs`, `apps.rs`, `assistant.rs`, `backup.rs`, `billing.rs`, `builder.rs`, `config.rs`, `deps.rs`, `game.rs`, `github.rs`, `health.rs`, `installs.rs`, `lib.rs`, `main.rs`, `moved.rs`, `paths.rs`, `plugins.rs`, `proc.rs`, `report.rs`, `services.rs`, `source_build.rs`, `sources.rs`, `starter.rs`, `supervisor.rs`, `systemd.rs`, `tunnel.rs`, `update.rs`
+- `services/mint-launcher/src/` `android.rs`, `apps.rs`, `assistant.rs`, `backup.rs`, `billing.rs`, `builder.rs`, `config.rs`, `deps.rs`, `game.rs`, `github.rs`, `health.rs`, `installs.rs`, `lib.rs`, `main.rs`, `moved.rs`, `paths.rs`, `plugins.rs`, `proc.rs`, `report.rs`, `services.rs`, `source_build.rs`, `sources.rs`, `starter.rs`, `stem.rs`, `supervisor.rs`, `systemd.rs`, `tunnel.rs`, `update.rs`
 - `services/mint-launcher/src/tui/` `app.rs`, `mod.rs`, `plugins.rs`, `ui.rs`
+- `services/mint-launcher/tests/` `stem.rs`
 
 ### Validate
 

@@ -35,6 +35,7 @@
     ("writing-plugins", concat!("---\ntitle: Writing a plugin\nsummary: The format, with examples\ntopic: Running Mint\nadmin: yes\n---\n", include_str!("../../../docs/writing-plugins.md"))),
     ("mcp", concat!("---\ntitle: AI agents and Mint\nsummary: Connecting an agent of your own\ntopic: Running Mint\nadmin: yes\n---\n", include_str!("../../../docs/mcp.md"))),
     ("sign-in-with-mint", concat!("---\ntitle: Sign in with Mint\nsummary: Let other apps use Mint accounts\ntopic: Running Mint\nadmin: yes\n---\n", include_str!("../../../docs/sign-in-with-mint.md"))),
+    ("stem", concat!("---\ntitle: Sign in with Stem\nsummary: One sign-in for Mint and your other apps\ntopic: Running Mint\nadmin: yes\n---\n", include_str!("../../../docs/stem.md"))),
     ("developer-api", concat!("---\ntitle: The developer API\nsummary: Tokens, endpoints and limits\ntopic: Running Mint\nadmin: yes\n---\n", include_str!("../../../docs/developer-api.md"))),
     ("how-themes-work", concat!("---\ntitle: How themes work\nsummary: Their format, textures and fonts\ntopic: Running Mint\nadmin: yes\n---\n", include_str!("../../../docs/themes.md"))),
     ("how-mix-works", concat!("---\ntitle: How Mix works\nsummary: From the songs to the finished set\ntopic: Running Mint\nadmin: yes\n---\n", include_str!("../../../docs/mix.md"))),

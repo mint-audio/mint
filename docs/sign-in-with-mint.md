@@ -2,6 +2,8 @@
 
 Your Mint can sign people in to other apps, like "Sign in with Google" does. It is an OAuth 2 and OpenID Connect provider, so most software only needs three values: the discovery address, a client ID and a client secret.
 
+For the other way around, coming into Mint with an account from another server, see [Sign in with Stem](stem.md).
+
 ## Set it up
 
 1. In Mint, open **Settings → Apps & API → New app**.

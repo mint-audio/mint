@@ -102,6 +102,8 @@ An assistant that members can ask for anything is off until you connect an AI se
 
 **Selling memberships** is off by default. If you own or license everything in your library, Mint can charge for accounts through Stripe: see [Selling memberships](billing.md).
 
+**One sign-in for several apps** is there if you run Stem, a server that speaks OpenID Connect: see [Sign in with Stem](stem.md). Mint's own accounts and passwords stay.
+
 Lyrics can be translated if you run a [LibreTranslate](https://github.com/LibreTranslate/LibreTranslate) server; no account is needed. Put its address in **Lyrics translation** in the launcher's Settings, or set `translate_url = "http://127.0.0.1:5000"` under `[features]`, then run `mint restart`. Only the words of the lyrics are sent to it. Without an address the Translate button does not appear. Reading Korean, Cyrillic and Greek lyrics in Latin letters works without it.
 
 Listeners can also play the library in apps that speak the Subsonic API, such as Symfonium or Feishin. This is off by default: turn on **Other music apps** in the launcher's Settings, or set `other_apps = true` under `[features]`, then run `mint restart`. Each listener then finds **Connect an app** under Settings → Devices, which makes a separate password for that app; their Mint password never works there. These apps can browse, play, like songs, edit playlists and add to the listening history. They don't have Jams, Blends, stations or the DJ, and Mint has no genres or track numbers to give them. Use HTTPS, because such apps send their sign-in with every request.
@@ -162,7 +164,7 @@ The data of [plugins that are a feature](plugins.md#plugins-that-are-a-feature) 
 
 2. Copy what the backup leaves out, if you have it: your own music folder (put it in the same place), the phone and Windows apps in `data/app`, and the keys that sign them, in `~/.config/mint`. The key of [your own plugin source](writing-plugins.md#making-a-source) is there too, if you make plugins. Put the keys back before step 4, so the new computer doesn't make its own.
 3. On the new computer, [install Mint](#install-with-the-mint-launcher) and let it start once.
-4. Run `~/mint-server/bin/mint restore /mnt/drive/mint --settings`. Accounts, playlists, history, downloaded songs, settings and keys come back; ports and tool locations stay the new computer's. It says so if your own music folder isn't there. Say yes when it offers to install your plugins again. If one came from a folder on the old computer, copy that folder to the same place first. Sign-ins of plugins come back too; `mint plugins status` shows any that have expired since.
+4. Run `~/mint-server/bin/mint restore /mnt/drive/mint --settings`. Accounts, playlists, history, downloaded songs, settings and keys come back; ports and tool locations stay the new computer's. It says so if your own music folder isn't there. Say yes when it offers to install your plugins again. If one came from a folder on the old computer, copy that folder to the same place first. Sign-ins of plugins come back too; `mint plugins status` shows any that have expired since. If Mint was connected with [Stem](stem.md), run `mint stem connect` again: its secret isn't in backups.
 5. Open the address it prints and sign in as before. If the address changed, everybody signs in there again. Then run `mint service install`.
 
 Keep the old computer's Mint folder until you have checked the new one, but don't run both: what people do on one never reaches the other.
