@@ -5,6 +5,7 @@ export interface FormState {
   error?: string;
   fieldErrors?: Record<string, string>;
   ok?: boolean;
+  confirm?: boolean;
   /** The account is ready, but signing in to it did not work. */
   joined?: boolean;
   /** Kept in memory only, to sign in by itself once approved. */

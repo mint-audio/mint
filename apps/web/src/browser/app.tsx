@@ -15,7 +15,7 @@ import { PageWash } from "@/components/app/page-wash";
 import { useTheme } from "@/lib/theme";
 import { health } from "./health";
 import type { TrackView } from "@mint/core/events";
-import { LoginForm } from "./login-form";
+import { SignIn } from "./stem";
 import RequestAccessPage from "./request-access";
 import { alertJoinRequest } from "./join-alerts";
 import { Logo } from "@/components/logo";
@@ -255,14 +255,12 @@ function JoinLink() {
 
 function PublicPage({ route, user }: { route: BrowserRoute; user: BrowserUser | null }) {
   if (route.kind === "login") {
-    const next = new URLSearchParams(window.location.search).get("next") ?? undefined;
     return <div className="mx-auto w-full max-w-sm px-5 py-20">
       <OpenInApp className="mb-8 rounded-surface" />
-      <h1 className="text-4xl font-bold tracking-tight">Welcome back.</h1>
-      <p className="mt-3 text-muted">Sign in to your listening room.</p>
-      <div className="mt-10"><LoginForm next={next} /></div>
-      <p className="mt-8 text-sm text-muted">No account yet? <JoinLink /></p>
-      <p className="mt-4 text-sm text-muted">Forgot your password? <Link href="/support/sign-in" className="font-semibold text-fg hover:underline">Get back in</Link></p>
+      <SignIn>
+        <p className="mt-8 text-sm text-muted">No account yet? <JoinLink /></p>
+        <p className="mt-4 text-sm text-muted">Forgot your password? <Link href="/support/sign-in" className="font-semibold text-fg hover:underline">Get back in</Link></p>
+      </SignIn>
     </div>;
   }
   if (route.kind === "request-access") return <RequestAccessPage user={user} />;

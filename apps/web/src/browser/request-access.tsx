@@ -5,6 +5,7 @@ import Link from "./link";
 import { navigate } from "./navigation";
 import { usePublicHome } from "./public-home";
 import { RequestForm } from "./request-form";
+import { JoinWithStem } from "./stem";
 import { useSearchParams } from "./navigation";
 import { offerFor, priceOf } from "@mint/client/billing";
 
@@ -48,7 +49,10 @@ export default function RequestAccessPage({ user }: { user: BrowserUser | null }
           </Link>
         </p>
       </div>
-      <RequestForm key={invite} invite={invite} onDropInvite={dropInvite} legal={home?.legal ?? []} selling={selling} pick={plan?.id} every={every} />
+      <div>
+        <JoinWithStem key={invite} />
+        <RequestForm key={`form ${invite}`} invite={invite} onDropInvite={dropInvite} legal={home?.legal ?? []} selling={selling} pick={plan?.id} every={every} />
+      </div>
     </div>
   );
 }

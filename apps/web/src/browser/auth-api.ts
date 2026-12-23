@@ -14,7 +14,7 @@ const successSchema = z.object({ ok: z.literal(true) });
 export type BrowserUser = z.infer<typeof userSchema>;
 
 type FieldErrors = Partial<Record<"current" | "name" | "email" | "password" | "confirm" | "note" | "website" | "agree", string>>;
-export type FormResult = { ok: true; /** The account is open at once. */ joined?: boolean } | { error?: string; fieldErrors?: FieldErrors };
+export type FormResult = { ok: true; /** The account is open at once. */ joined?: boolean } | { error?: string; fieldErrors?: FieldErrors; /** Whoever has no password proves at Stem that it’s them. */ confirm?: boolean };
 
 function errorText(body: unknown, fallback: string) {
   const result = z.object({ error: z.string().min(1).max(500) }).safeParse(body);
@@ -126,6 +126,7 @@ async function formResult(response: Response, fallback: string): Promise<FormRes
       agree: z.string().max(500).optional(), note: z.string().max(500).optional(), website: z.string().max(500).optional(),
     }).optional(),
     error: z.string().min(1).max(500).optional(),
+    confirm: z.boolean().optional(),
   }).safeParse(body);
   if (errors.success && (errors.data.error || errors.data.fieldErrors)) return errors.data;
   return { error: fallback };

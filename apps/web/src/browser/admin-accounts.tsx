@@ -14,6 +14,7 @@ import { AdminAccountsState, type AccountsState } from "./admin-accounts-state";
 import { alertsAvailable } from "./join-alerts";
 import { useOptionalRealtime } from "@/components/realtime";
 import { JamQr } from "./jam-qr";
+import { StemJoinRule } from "./stem";
 import { inviteLink } from "@mint/client/joining";
 
 import { AdminHeader, Badge, danger, focus, primary, secondary } from "./stations-admin/shared";
@@ -60,7 +61,7 @@ function AdminAccounts({ userId }: { userId: string }) {
         account, change, title: label === "Let in" ? `Let ${account.name} in?` : `${label} account`,
         description: change.status === "disabled"
           ? `Suspend ${account.name}? Their existing sessions will be revoked.`
-          : label === "Let in" ? "They can sign in with the email and password they asked with."
+          : label === "Let in" ? "They can sign in the way they asked: with their email and password, or with Stem."
           : `Allow ${account.name} to sign in again?`,
         label, danger: change.status === "disabled",
       });
@@ -112,6 +113,7 @@ function AdminAccounts({ userId }: { userId: string }) {
       })}><Bell className="size-4" aria-hidden />Alert me about requests</button>}
       {state.pending !== null && <Badge tone={pending ? "warn" : "action"}>{pending ? `${pending} awaiting approval` : "No requests waiting"}</Badge>}
     </AdminHeader>
+    <StemJoinRule />
 
     <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
       <div role="tablist" aria-label="Account status" className="inline-flex max-w-full overflow-x-auto rounded-full bg-surface p-1 ring-1 ring-line/50 [scrollbar-width:none]">

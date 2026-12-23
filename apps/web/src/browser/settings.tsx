@@ -22,6 +22,7 @@ import { MySourcesSettings, useMySources } from "./song-sources";
 import { importReturnState } from "@/lib/spotify-import-model";
 import { changePassword, deleteAccount, type FormState } from "./auth-actions";
 import { browserExport, type BrowserUser } from "./auth-api";
+import { StemRow, confirmHref, useStem } from "./stem";
 import { ConnectedApps, OwnApps } from "./connected-apps";
 import { AgentAccessSettings } from "./agent-access";
 import { BrowserDeviceSettings } from "./devices";
@@ -181,6 +182,7 @@ function BrowserImports({ importId, error }: { importId: string | null; error: s
 
 function AccountSettings({ user, onSignOut }: { user: BrowserUser; onSignOut: () => Promise<void> }) {
   const { billing } = useBilling();
+  const { stem, load } = useStem(), me = stem?.me, bare = me?.password === false;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
@@ -216,9 +218,10 @@ function AccountSettings({ user, onSignOut }: { user: BrowserUser; onSignOut: ()
           <ChevronRight className="size-5 text-muted" aria-hidden />
         </Link>
       </li>}
+      {me && <li><StemRow me={me} row={row} onChanged={load} /></li>}
       <li>
-        <AccountForm email={user.email} icon={KeyRound} label="Change password" pending="Changing password" done="Password changed"
-          change={changePassword} note="This signs you out on your other devices.">
+        <AccountForm email={user.email} icon={KeyRound} label={bare ? "Choose a password" : "Change password"} pending={bare ? "Saving password" : "Changing password"} done={bare ? "Password saved" : "Password changed"}
+          bare={bare} change={changePassword} onDone={() => void load()} note={bare ? "Then you can also sign in with your email, and in apps that need a password." : "This signs you out on your other devices."}>
           {(errors) => <>
             <Field label="New password" name="password" type="password" autoComplete="new-password" required minLength={10} hint="At least 10 characters." error={errors.password} />
             <Field label="Confirm new password" name="confirm" type="password" autoComplete="new-password" required error={errors.confirm} />
@@ -234,11 +237,12 @@ function AccountSettings({ user, onSignOut }: { user: BrowserUser; onSignOut: ()
       </li>
       <li>
         <button type="button" onClick={() => void signOut()} disabled={busy} className={`${row} disabled:opacity-40`}>
-          <LogOut className="size-5 text-muted" aria-hidden /><span className="flex-1">{busy ? "Signing out…" : "Sign out"}</span>
+          <LogOut className="size-5 text-muted" aria-hidden /><span className="flex-1">{busy ? "Signing out…" : "Sign out"}
+            {me?.linked && <span className="block text-xs font-normal text-muted">Of Mint. You stay signed in at Stem.</span>}</span>
         </button>
       </li>
       <li>
-        <AccountForm email={user.email} icon={Trash2} label="Delete account" pending="Deleting account" danger change={deleteAccount} onDone={onDeleted}
+        <AccountForm email={user.email} icon={Trash2} label="Delete account" pending="Deleting account" danger bare={bare} change={deleteAccount} onDone={onDeleted}
           note="Your likes, playlists and listening history are deleted for good. Playlists you share stay with the people in them." />
       </li>
     </ul>
@@ -246,9 +250,9 @@ function AccountSettings({ user, onSignOut }: { user: BrowserUser; onSignOut: ()
   </div>;
 }
 
-/** A row that opens a short form asking for the current password. */
-function AccountForm({ email, icon: Icon, label, pending, done, danger, note, change, onDone, children }: {
-  email: string; icon: LucideIcon; label: string; pending: string; done?: string; danger?: boolean; note: string;
+/** A row that opens a short form asking for the current password. `bare`: there is none yet. */
+function AccountForm({ email, icon: Icon, label, pending, done, danger, bare, note, change, onDone, children }: {
+  email: string; icon: LucideIcon; label: string; pending: string; done?: string; danger?: boolean; bare?: boolean; note: string;
   change: typeof changePassword; onDone?: () => void; children?: (errors: Record<string, string>) => ReactNode;
 }) {
   const [open, setOpen] = useState(false);
@@ -269,9 +273,10 @@ function AccountForm({ email, icon: Icon, label, pending, done, danger, note, ch
       {/* Lets password managers update the right saved sign-in. */}
       <input type="email" name="username" autoComplete="username" defaultValue={email} readOnly hidden />
       {danger && <p className="text-sm text-muted">{note}</p>}
-      <Field label="Current password" name="current" type="password" autoComplete="current-password" required error={errors.current} />
+      {!bare && <Field label="Current password" name="current" type="password" autoComplete="current-password" required error={errors.current} />}
       {children?.(errors)}
-      {state.error && <p className="rounded-lg bg-danger/10 px-4 py-3 text-sm text-danger" role="alert">{state.error}</p>}
+      {state.confirm ? <p className="rounded-lg bg-elevated px-4 py-3 text-sm" role="alert">First confirm with Stem that it’s you. Then you have ten minutes. <a href={confirmHref} className="inline-flex min-h-11 items-center font-semibold text-mint underline-offset-4 hover:underline">Confirm with Stem</a></p>
+        : state.error && <p className="rounded-lg bg-danger/10 px-4 py-3 text-sm text-danger" role="alert">{state.error}</p>}
       {!danger && <p className="text-xs text-muted">{note}</p>}
       <SubmitButton pendingLabel={pending} className="self-start" variant={danger ? "danger" : "primary"}>{label}</SubmitButton>
     </form>}
