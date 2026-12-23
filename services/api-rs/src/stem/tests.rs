@@ -276,7 +276,7 @@ async fn an_account_is_found_by_sub_and_connected_by_its_password() -> Result<()
 
     // Somebody at Stem with Ada's email doesn't get into her account, but is asked.
     ensure!(browser.through(stem, person("ada", "s1", &[]), "/app/search?q=a").await? == "/login?next=%2Fapp%2Fsearch%3Fq%3Da");
-    ensure!(browser.me().await?.is_null() && browser.stem().await?["waiting"] == json!({"name": "ada Example", "email": "ada@example.test", "open": false}));
+    ensure!(browser.me().await?.is_null() && browser.stem().await?["waiting"] == json!({"name": "ada Example", "email": "ada@example.test", "open": false, "asked": false}));
     ensure!(browser.post("/api/auth/stem/join", json!({})).await?.status == 409);
     ensure!(browser.post("/api/auth/stem/link", json!({"email": "ada@example.test", "password": "wrong"})).await?.status == 401);
     ensure!(browser.post("/api/auth/stem/link", json!({"email": "ada@example.test", "password": PASSWORD})).await?.status == 200);
@@ -361,7 +361,11 @@ async fn somebody_new_comes_in_as_the_server_s_rule_says() -> Result<()> {
     ben.through(stem, person("ben", "b1", &["admin"]), "/app").await?;
     ensure!(ben.post("/api/auth/stem/join", json!({"note": "Hello"})).await?.body["joined"] == false && ben.me().await?.is_null());
     ensure!(status("ben").await?.as_deref() == Some("pending"));
-    ensure!(ben.through(stem, person("ben", "b1", &["admin"]), "/app").await? == "/login?stem=waits&next=%2Fapp");
+    ensure!(ben.through(stem, person("ben", "b1", &["admin"]), "/app").await? == "/login?stem=waits&next=%2Fapp" && ben.stem().await?["waiting"]["asked"] == true);
+    // Let in meanwhile, they aren't somebody unknown any more.
+    sqlx::query("UPDATE users SET status='active' WHERE stem_sub='ben'").execute(&world.db).await?;
+    ensure!(ben.stem().await?["waiting"].is_null());
+    sqlx::query("UPDATE users SET status='pending' WHERE stem_sub='ben'").execute(&world.db).await?;
 
     // An invite lets them in after all, once.
     let mut root = Browser::signed_in(world.port, "root");

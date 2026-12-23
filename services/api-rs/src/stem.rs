@@ -679,6 +679,13 @@ async fn show(AxumState(state): AxumState<State>, Extension(policy): Extension<B
     }
     let read = async {
         let waits = waiting(&state, policy, &headers).await.map_err(|()| sqlx::Error::WorkerCrashed)?;
+        // They may have an account by now, or have asked for one.
+        let status: Option<String> = match &waits {
+            Some((_, who)) => sqlx::query_scalar("SELECT status::text FROM users WHERE stem_issuer=$1 AND stem_sub=$2")
+                .bind(&stem.provider.settings.issuer).bind(&who.sub).fetch_optional(&state.db).await?,
+            None => None,
+        };
+        let waits = waits.filter(|_| !matches!(status.as_deref(), Some("active" | "disabled")));
         let open = joins_at_once(&state).await?;
         let me: Option<(bool, bool, bool)> = match browser_session(&state, &headers, "").await {
             Ok(session) => sqlx::query_as("SELECT coalesce(stem_issuer=$2,false),password_hash IS NOT NULL,role='admin' FROM users WHERE id=$1")
@@ -688,7 +695,7 @@ async fn show(AxumState(state): AxumState<State>, Extension(policy): Extension<B
         let sells = billing::joining(&state.db).await?.open;
         Ok::<_, sqlx::Error>(json!({
             "connected": true,
-            "waiting": waits.map(|(_, who)| json!({"name": who.name, "email": who.email, "open": open || sells})),
+            "waiting": waits.map(|(_, who)| json!({"name": who.name, "email": who.email, "open": open || sells, "asked": status.is_some()})),
             "me": me.map(|(linked, password, _)| json!({"linked": linked, "password": password, "address": stem.provider.settings.issuer})),
             "join": me.filter(|(.., admin)| *admin).map(|_| open),
         }))

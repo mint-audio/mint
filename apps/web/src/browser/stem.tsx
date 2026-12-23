@@ -1,6 +1,6 @@
 // Signing in through Stem, a server that speaks OpenID Connect. Nothing of it shows on a Mint that isn't connected with one.
 import { useActionState, useEffect, useState, type ReactNode } from "react";
-import { CheckCircle2, Link2, Waypoints } from "lucide-react";
+import { CheckCircle2, ChevronRight, Link2, Waypoints } from "lucide-react";
 import clsx from "clsx";
 import * as z from "zod";
 import { readInvite } from "@mint/client/joining";
@@ -16,8 +16,8 @@ import { usePublicHome } from "./public-home";
 
 const shape = z.object({
   connected: z.literal(true),
-  /** Somebody came back from Stem whom no account here belongs to. `open`: they may join without asking. */
-  waiting: z.object({ name: z.string(), email: z.string(), open: z.boolean() }).nullable(),
+  /** Somebody came back from Stem whom no account here belongs to. `open`: they may join without asking. `asked`: they asked before, and only an invite gets them further. */
+  waiting: z.object({ name: z.string(), email: z.string(), open: z.boolean(), asked: z.boolean() }).nullable(),
   me: z.object({ linked: z.boolean(), password: z.boolean(), address: z.string() }).nullable(),
   /** Whether people from Stem may join without asking. Only administrators see it. */
   join: z.boolean().nullable(),
@@ -100,7 +100,7 @@ const heading = "text-4xl font-bold tracking-tight", under = "mt-3 text-muted";
 export function SignIn({ children }: { children: ReactNode }) {
   const params = useSearchParams(), next = params.get("next") ?? undefined, trouble = stemTrouble(params.get("stem"));
   const { stem, load } = useStem();
-  if (stem?.waiting) return <Arrived who={stem.waiting} next={next} onGone={load} />;
+  if (stem?.waiting && (!stem.waiting.asked || invited())) return <Arrived who={stem.waiting} next={next} onGone={load} />;
   return <>
     <h1 className={heading}>Welcome back.</h1>
     <p className={under}>Sign in to your listening room.</p>
@@ -210,6 +210,7 @@ export function StemRow({ me, row, onChanged }: { me: NonNullable<StemState["me"
       <Link2 className="size-5 text-muted" aria-hidden />
       <span className="min-w-0 flex-1">{me.linked ? "Connected with Stem" : "Connect with Stem"}
         <span className="block break-words text-xs font-normal text-muted">{me.linked ? `You can sign in through ${at}.` : `One sign-in for all your apps, at ${at}.`}</span></span>
+      <ChevronRight className={`size-5 text-muted transition-transform ${open ? "rotate-90" : ""}`} aria-hidden />
     </button>
     {trouble && !open && <div className="px-4 pb-4 sm:px-5"><Trouble>{trouble}</Trouble></div>}
     {open && <form action={action} noValidate className="flex max-w-md flex-col gap-4 px-4 pb-5 pt-1 sm:px-5">
