@@ -407,6 +407,30 @@ async fn nothing_is_told_where_it_cannot_be_written_down() -> Result<()> {
     Ok(())
 }
 
+#[tokio::test]
+async fn the_session_of_an_act_ends_with_it_also_when_it_is_cut_off() -> Result<()> {
+    let world = world(&[], &["player.now"], false).await?;
+    let open = async || sqlx::query_scalar::<_, i64>("SELECT count(*) FROM sessions WHERE user_agent='mint-mcp'").fetch_one(&world.db).await;
+    let (began, begins) = tokio::sync::oneshot::channel();
+    let act = tokio::spawn({
+        let db = world.db.clone();
+        async move {
+            mint_mcp::as_member(Router::new(), &db, ORIGIN, uuid(1), |_| async {
+                let _ = began.send(());
+                std::future::pending::<()>().await
+            }).await.is_ok()
+        }
+    });
+    begins.await?;
+    ensure!(open().await? == 1);
+    act.abort();
+    for _ in 0..50 {
+        if open().await? == 0 { return Ok(()); }
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+    anyhow::bail!("the session is still there")
+}
+
 // ---- Devices ----------------------------------------------------------------------------------------------------
 
 /// A device with Mint open. It does what it is told.
