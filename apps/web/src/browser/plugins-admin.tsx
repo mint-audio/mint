@@ -16,7 +16,7 @@ import { AdminHeader, dangerFill, Field, field, panel, primary, secondary } from
 type About = { key: string; name: string; version: string; description: string; logo: string | null; host: string; url: string; /** On the owner's own network. */ private: boolean;
   /** Those of a plugin that the launcher runs are "music", "download" and "video". */ resources: ("catalog" | "meta" | "stream" | "lyrics" | "music" | "download" | "video")[]; shelves: string[]; search: boolean };
 /** A program runs next to Mint and has no address; the launcher installs and removes it. */
-type Plugin = Omit<About, "host" | "url"> & { host: string | null; program?: boolean; /** It adds pages and more of its own. */ feature?: { id: string } | null; /** "launcher": it isn't in Mint's own list. */ managed?: string | null; id: string; enabled: boolean; songs: number; trouble: string | null; troubleAt: string | null };
+type Plugin = Omit<About, "host" | "url"> & { host: string | null; program?: boolean; /** It adds pages and more of its own. */ feature?: { id: string } | null; /** "launcher": it isn't in Mint's own list. */ managed?: string | null; /** It brings playlists and likes from elsewhere. */ import?: boolean; id: string; enabled: boolean; songs: number; trouble: string | null; troubleAt: string | null };
 const at = "/api/admin/plugins";
 /** Search and the rest show or hide themselves by what the plugins offer. */
 const noticed = () => void browserSession().catch(() => undefined);
@@ -40,6 +40,19 @@ function Logo({ plugin }: { plugin: Pick<Plugin, "logo" | "name" | "feature"> })
 
 const Brings = ({ plugin }: { plugin: Pick<About, "resources" | "shelves" | "search"> }) => <ul aria-label="Brings" className="mt-3 flex flex-wrap gap-2">{brings(plugin).map((text) => <li key={text} className="flex items-center gap-1.5 rounded-full bg-hover px-3 py-1 text-xs font-semibold"><Check className="size-3.5 text-mint" aria-hidden />{text}</li>)}</ul>;
 
+/** The shelves of this page, by what a plugin does, so that everybody's plugins find their place. The first that fits counts. */
+const SHELVES: { title: string; text: string; fits(plugin: Pick<Plugin, "resources" | "feature" | "import">): boolean }[] = [
+  { title: "Where music comes from", text: "Songs to find and play.", fits: ({ resources }) => ["catalog", "stream", "music", "download", "video"].some((name) => (resources as string[]).includes(name)) },
+  { title: "Bring what you have", text: "Playlists and likes from other services.", fits: ({ import: brings }) => !!brings },
+  { title: "New things to do", text: "Pages and features of their own.", fits: ({ feature }) => !!feature },
+  { title: "Lyrics and details", text: "What there is to know about a song.", fits: ({ resources }) => resources.includes("lyrics") || resources.includes("meta") },
+  { title: "Other", text: "", fits: () => true },
+];
+export function shelved<T extends Pick<Plugin, "resources" | "feature" | "import" | "name">>(plugins: T[]) {
+  const left = [...plugins].sort((a, b) => a.name.localeCompare(b.name));
+  return SHELVES.map(({ title, text, fits }) => ({ title, text, plugins: left.filter(fits).map((plugin) => left.splice(left.indexOf(plugin), 1)[0]!) })).filter(({ plugins }) => plugins.length);
+}
+
 const command = "rounded-md bg-hover px-2 py-1 font-mono text-[0.8em] whitespace-nowrap text-fg select-all";
 
 export function BrowserPluginsAdmin({ user }: { user: BrowserUser }) {
@@ -61,15 +74,16 @@ export function BrowserPluginsAdmin({ user }: { user: BrowserUser }) {
         <p className="max-w-md text-muted">Mint plays the music on this server. For free and open music from the web too, run this on the server:</p>
         <p><code className={command}>mint plugins install free-music</code></p>
         <p className="max-w-md text-muted">Other plugins are one web address: add it here and it’s there for everyone. Or <Link href="/support/plugins" className="underline">write your own</Link> in a few lines.</p></div>
-      : <ul className="grid grid-cols-1 gap-4 @3xl:grid-cols-2">{plugins.map((plugin) => <li key={plugin.id} className={`${panel} flex min-w-0 flex-col`}>
-        <div className="flex items-start gap-4"><Logo plugin={plugin} /><div className="min-w-0 flex-1"><h2 className="truncate text-lg font-bold">{plugin.name}</h2><p className="truncate text-sm text-muted">{plugin.program || plugin.managed === "launcher" ? "Runs on this server" : plugin.host}{plugin.private && !plugin.program && plugin.managed !== "launcher" ? " · Your network" : ""}{plugin.version ? ` · ${plugin.version}` : ""}</p></div>
+      : <div className="space-y-9">{shelved(plugins).map((shelf) => <section key={shelf.title} aria-label={shelf.title}><h2 className="text-xl font-bold">{shelf.title}</h2>{shelf.text && <p className="text-muted">{shelf.text}</p>}
+      <ul className="mt-4 grid grid-cols-1 gap-4 @3xl:grid-cols-2">{shelf.plugins.map((plugin) => <li key={plugin.id} className={`${panel} flex min-w-0 flex-col`}>
+        <div className="flex items-start gap-4"><Logo plugin={plugin} /><div className="min-w-0 flex-1"><h3 className="truncate text-lg font-bold">{plugin.name}</h3><p className="truncate text-sm text-muted">{plugin.program || plugin.managed === "launcher" ? "Runs on this server" : plugin.host}{plugin.private && !plugin.program && plugin.managed !== "launcher" ? " · Your network" : ""}{plugin.version ? ` · ${plugin.version}` : ""}</p></div>
           {listed(plugin) && <Switch checked={plugin.enabled} label={`Use ${plugin.name}`} disabled={busy === plugin.id} onCheckedChange={(enabled) => void run(plugin, "PUT", { enabled }, enabled ? `${plugin.name} is on` : `${plugin.name} is off`)} />}</div>
         {plugin.description && <p className="mt-3 text-sm text-muted">{plugin.description}</p>}
         {brings(plugin).length > 0 && <Brings plugin={plugin} />}
         {plugin.feature && <FeatureAdminLine id={plugin.feature.id} />}
         {plugin.trouble && plugin.enabled && <p role="status" className="mt-3 flex items-start gap-2 text-sm text-warn"><AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden /><span>{plugin.trouble}{plugin.troubleAt ? ` (${ago(Date.parse(plugin.troubleAt))})` : ""}</span></p>}
         <div className="mt-auto flex items-center justify-between gap-3 pt-4"><p className="text-sm text-muted tabular-nums">{plugin.songs ? `${plugin.songs.toLocaleString()} ${plugin.songs === 1 ? "song" : "songs"} kept here` : plugin.feature && !plugin.resources.length ? "" : listed(plugin) ? "No songs kept yet" : ""}</p>
-          {!listed(plugin) ? <p className="text-right text-sm text-muted">Managed in the launcher</p> : plugin.program ? <p className="text-right text-sm text-muted">Remove it in the launcher</p> : <button type="button" aria-label={`Remove ${plugin.name}`} title="Remove" className="grid size-11 place-items-center rounded-full text-muted hover:bg-hover hover:text-fg" onClick={() => setLeaving(plugin)}><Trash2 className="size-4" aria-hidden /></button>}</div></li>)}</ul>}
+          {!listed(plugin) ? <p className="text-right text-sm text-muted">Managed in the launcher</p> : plugin.program ? <p className="text-right text-sm text-muted">Remove it in the launcher</p> : <button type="button" aria-label={`Remove ${plugin.name}`} title="Remove" className="grid size-11 place-items-center rounded-full text-muted hover:bg-hover hover:text-fg" onClick={() => setLeaving(plugin)}><Trash2 className="size-4" aria-hidden /></button>}</div></li>)}</ul></section>)}</div>}
     {adding && <Adder close={() => setAdding(false)} added={(name) => { setAdding(false); showToast(`${name} is on. Its music is on Home.`, "success"); void load().then(noticed); }} />}
     {leaving && <Dialog open title={`Remove ${leaving.name}?`} onOpenChange={() => setLeaving(null)}><p className="text-muted">Its shelves and search results go away. The {leaving.songs ? `${leaving.songs.toLocaleString()} ` : ""}songs people already added stay in Mint.</p>
       <div className="mt-5 flex justify-end gap-2"><button type="button" className={secondary} onClick={() => setLeaving(null)}>Keep it</button><button type="button" className={dangerFill} disabled={!!busy} onClick={() => void run(leaving, "DELETE", undefined, `${leaving.name} is gone`)}>Remove</button></div></Dialog>}

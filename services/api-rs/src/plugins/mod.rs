@@ -582,6 +582,7 @@ async fn list(AxumState(state): AxumState<State>, headers: HeaderMap) -> Respons
         let mut view = about(&plugin.place, &plugin.manifest, logo);
         view["id"] = json!(plugin.id);
         view["managed"] = json!(if plugin.is_program() { "launcher" } else { "plugins" });
+        view["import"] = json!(plugin.place.program.as_ref().is_some_and(|program| program.does(mint_plugin::IMPORT)));
         view["enabled"] = json!(row.try_get::<bool, _>("enabled").ok()?);
         view["songs"] = json!(row.try_get::<i64, _>("songs").ok()?);
         view["trouble"] = json!(row.try_get::<Option<String>, _>("trouble").ok()?);
@@ -607,7 +608,7 @@ async fn helpers(state: &State) -> Vec<Value> {
         let trouble = silent.or(said.filter(|(_, at)| *at > Utc::now() - chrono::Duration::days(1)).map(|(message, at)| (message, Some(at))));
         let does: Vec<&str> = [mint_plugin::MUSIC, mint_plugin::DOWNLOAD, mint_plugin::VIDEO].into_iter().filter(|what| program.does(what)).collect();
         json!({"id": program.key(), "key": program.key(), "name": about.as_ref().map_or(&program.name, |about| &about.name), "version": about.as_ref().map_or("", |about| &about.version), "program": true, "managed": "launcher",
-            "description": "", "logo": null, "host": null, "url": null, "private": false, "resources": does, "shelves": [], "search": false, "enabled": true, "songs": songs,
+            "description": "", "logo": null, "host": null, "url": null, "private": false, "resources": does, "import": program.does(mint_plugin::IMPORT), "shelves": [], "search": false, "enabled": true, "songs": songs,
             "trouble": trouble.as_ref().map(|(message, _)| message), "troubleAt": trouble.as_ref().and_then(|(_, at)| *at)})
     })).await
 }
