@@ -8,6 +8,7 @@ use crate::{
 use anyhow::{ensure, Context as _, Result};
 use apothecary_link::{fake::Fake, Code, Done, Event, Person};
 use axum::body::Bytes;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 const ORIGIN: &str = "https://allowed.example";
 const MORNING: u128 = 10;
@@ -20,11 +21,13 @@ struct World {
     state: State,
     port: u16,
     plugin: Fake,
+    /// How often Mint wanted to know how the plugin is.
+    looks: Arc<AtomicUsize>,
     _held: Box<dyn std::any::Any + Send>,
 }
 
 /// The made-up plugin answers below /v1/, as the shared part has it. Mint asks below /v2/ and names its own protocol.
-async fn stand(plugin: &Fake) -> Result<(String, tokio::task::JoinHandle<()>)> {
+async fn stand(plugin: &Fake, looks: Arc<AtomicUsize>) -> Result<(String, tokio::task::JoinHandle<()>)> {
     let inner = plugin.program(&[], &[]).url;
     let answer = move |Path(what): Path<String>, headers: HeaderMap, body: Bytes| {
         let to = format!("{inner}link/{what}");
@@ -37,7 +40,10 @@ async fn stand(plugin: &Fake) -> Result<(String, tokio::task::JoinHandle<()>)> {
             (status, [(header::CONTENT_TYPE, "application/json")], said.bytes().await.unwrap_or_default()).into_response()
         }
     };
-    let about = || async { Json(json!({"id": "fake", "name": "Fake", "version": "1.4", "protocol": 2, "does": ["link"]})) };
+    let about = move || async move {
+        looks.fetch_add(1, Ordering::Relaxed);
+        Json(json!({"id": "fake", "name": "Fake", "version": "1.4", "protocol": 2, "does": ["link"]}))
+    };
     let app = Router::new().route("/v2/link/{what}", axum::routing::post(answer)).route("/v2/about", get(about));
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await?;
     let url = format!("http://{}", listener.local_addr()?);
@@ -65,7 +71,8 @@ async fn world(hears: &[&str], acts: &[&str], with_redis: bool) -> Result<World>
     sqlx::query("INSERT INTO user_tracks(user_id,track_id,origin) VALUES($1,$2,'upload')").bind(uuid(1)).bind(uuid(DEMO)).execute(&db).await?;
 
     let plugin = Fake::start().await;
-    let (url, stand) = stand(&plugin).await?;
+    let looks = Arc::default();
+    let (url, stand) = stand(&plugin, Arc::clone(&looks)).await?;
     let program = plugin.program(hears, acts);
     let run = scratch.0.join("run");
     std::fs::create_dir_all(&run)?;
@@ -79,7 +86,7 @@ async fn world(hears: &[&str], acts: &[&str], with_redis: bool) -> Result<World>
     } else { None };
     let state = state.with_programs(mint_plugin::Local::read(&file).map_err(anyhow::Error::msg)?).with_links(file);
     let (server, port) = serve(state.clone()).await?;
-    Ok(World { db, state, port, plugin, _held: Box::new((scratch, postgres, redis, server, Stopped(stand))) })
+    Ok(World { db, state, port, plugin, looks, _held: Box::new((scratch, postgres, redis, server, Stopped(stand))) })
 }
 
 impl World {
@@ -375,6 +382,10 @@ async fn an_administrator_sees_what_it_does_and_can_switch_it_off() -> Result<()
     let switch = format!("/api/admin/plugins/{}", seen["id"].as_str().context("an id")?);
     world.ask("root", "PUT", &switch, json!({"enabled": false})).await?;
     ensure!(programs(&world.state, &Mutex::default()).await.is_empty());
+    let looks = world.looks.load(Ordering::Relaxed);
+    let off = card(&world).await?;
+    ensure!(off["enabled"] == false && off["trouble"].is_null() && off["link"]["says"] == seen["link"]["says"], "{off}");
+    ensure!(world.looks.load(Ordering::Relaxed) == looks, "it was asked how it is");
     world.ask("root", "PUT", &switch, json!({"enabled": true})).await?;
     let again = programs(&world.state, &Mutex::default()).await;
     ensure!(again.len() == 1 && again[0].url.ends_with("/v2/"), "{}", again.len());

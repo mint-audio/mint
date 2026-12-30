@@ -595,7 +595,8 @@ async fn card(state: &State, row: &sqlx::postgres::PgRow) -> Option<Value> {
     let Some(program) = &plugin.place.program else { return Some(view) };
     if program.does(mint_plugin::FEATURE) { feature::on_card(&plugin, program, &mut view); }
     if program.only_links() {
-        let (said, trouble) = asked(program).await;
+        // One that is off isn't even asked how it is.
+        let (said, trouble) = if view["enabled"] == true { asked(program).await } else { (None, None) };
         let file = feature::read_about(program).ok();
         let version = said.map(|said| said.version).or_else(|| Some(file.as_ref()?.version.clone())).unwrap_or_default();
         view["resources"] = json!([]);
