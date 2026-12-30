@@ -89,11 +89,11 @@ impl Hand {
         sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM music_preferences WHERE user_id=$1 AND private_session)").bind(self.user).fetch_one(&self.state.db).await.map_err(lost)
     }
 
-    /// What is on a device, without the song while the member is in a private session.
+    /// What is on a device. While the member is in a private session, only whether something plays.
     async fn shown(&self, device: &Device) -> Result<Value, Refusal> {
+        if self.in_private().await? { return Ok(json!({"playing": device.playing})); }
         let mut shown = json!({"playing": device.playing, "device": device.name});
         let Some(song) = device.song else { return Ok(shown) };
-        if self.in_private().await? { return Ok(shown); }
         let sql = format!("SELECT t.title,t.artist,t.album FROM tracks t WHERE t.id=$1 AND {}", local_track::upload_access("$2"));
         let row: Option<(String, String, Option<String>)> = sqlx::query_as(&sql).bind(song).bind(self.user).fetch_optional(&self.state.db).await.map_err(lost)?;
         let Some((title, artist, album)) = row else { return Ok(shown) };

@@ -518,12 +518,12 @@ async fn the_music_stops_for_a_meeting_and_goes_on_after_it() -> Result<()> {
     phone.told().await;
     ensure!(world.done("player.resume", json!({}), "ada").await? == json!({"playing": false}) && phone.get("playing") == false);
 
-    // In a private session nobody learns what it is.
+    // In a private session nobody learns what it is, or where.
     phone.set("playing", json!(true));
     phone.told().await;
     world.ask("ada", "PATCH", "/api/music/preferences", json!({"privateSession": true})).await?;
-    ensure!(world.done("player.now", json!({}), "ada").await? == json!({"playing": true, "device": "Kitchen"}));
-    ensure!(world.done("player.pause", json!({}), "ada").await? == json!({"paused": true, "device": "Kitchen"}));
+    ensure!(world.done("player.now", json!({}), "ada").await? == json!({"playing": true}));
+    ensure!(world.done("player.pause", json!({}), "ada").await? == json!({"paused": true}));
     Ok(())
 }
 

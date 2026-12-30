@@ -2,7 +2,7 @@
 
 Every Apothecary app has plugins, and each has parts of its own: a check in Nettle, a block in Squash, a feature in Mint. This part is the same everywhere. A plugin with `link` **hears** what happens in an app and **does** things in it, and needs to know nothing else about the app than what the app tells it. Vine is made of it: it is installed as a plugin in several apps and connects them. Any other plugin can use `link` as well, and an app with it needs neither Vine nor Stem nor another app.
 
-This folder is the app's side in Rust and is a **copy**: it is the same in every app and comes from Vine's `services/link-rs`. Change it there, then run Vine's `scripts/share-link.sh`.
+This folder is the app's side in Rust and is a **copy**: it is the same in every app and comes from Vine's `services/link-rs`. Change it there, then run Vine's `scripts/share-link.sh`. If you can't open Vine's repository, tell this app's what is wrong.
 
 ## Rules
 
@@ -100,4 +100,4 @@ link.emit(Event::new("incident.opened", "Shop is down").link(…).data("ref", 7)
 - What an act makes happen has its call as `cause` by itself, as long as `emit` is called in the same task. An app that writes down what happened and tells it later has to write down `Link::cause()` too and set `event.cause`; for work in another task there is `Link::caused`.
 - Every plugin that asked for an event gets it. An app in which not all of them may hear the same (Melon and Squash, where a plugin is on in some workspaces only) has one `Link` per plugin, all in the same folder. `Link::stop` ends one.
 - `Link::status` is for the plugin's card. A trouble stays there until the same thing works again. `Link::quiet()` is for tests. The feature `fake` has a plugin for tests that talks HTTP.
-- `folder` has two files per plugin. They go 30 days after the plugin did.
+- `folder` has two files per plugin, `<id>.events` and `<id>.calls`. They go 30 days after the plugin did. **Delete both when a plugin of another maker gets the id**, before it runs: a `Link` that is running notices, and forgets what it had for the one before.

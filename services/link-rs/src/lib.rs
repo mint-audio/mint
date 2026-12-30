@@ -6,7 +6,7 @@
 //! keeping events until they arrive, and never doing one thing twice.
 //!
 //! **This folder is a copy.** It is the same in every app and comes from Vine (`services/link-rs`). Change it there,
-//! then run Vine's `scripts/share-link.sh`.
+//! then run Vine's `scripts/share-link.sh`. If you can't open Vine's repository, tell this app's what is wrong.
 
 #[cfg(feature = "fake")]
 pub mod fake;

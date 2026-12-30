@@ -61,6 +61,12 @@ struct Lines {
 }
 
 impl Lines {
+    /// Somebody deleted the file, which is there from the beginning: another maker's plugin has this id from now on, and what is in it
+    /// is none of that one's business. If the whole folder is gone, or can't be read, that says nothing.
+    fn deleted(&self) -> bool {
+        matches!(self.path.try_exists(), Ok(false)) && self.path.parent().is_some_and(Path::is_dir)
+    }
+
     fn add<T: Serialize>(&mut self, line: &T) -> io::Result<()> {
         if self.file.is_none() {
             let mut file = private(&self.path, false)?;
@@ -158,8 +164,18 @@ impl Waiting {
         Ok(Self { lines, events, dropped: 0 })
     }
 
+    /// Forgets everything if the file was deleted, and begins a new one.
+    fn look(&mut self) -> io::Result<()> {
+        if !self.lines.deleted() {
+            return Ok(());
+        }
+        self.events.clear();
+        self.renew()
+    }
+
     /// Drops what the plugin no longer asks to hear.
     pub fn only(&mut self, asks: &Asks) -> io::Result<()> {
+        self.look()?;
         let before = self.events.len();
         self.events.retain(|event| asks.hears(&event.event));
         if self.events.len() == before { Ok(()) } else { self.renew() }
@@ -171,7 +187,7 @@ impl Waiting {
 
     /// Even if the disk is full, the event is still on its way for as long as the app runs.
     pub fn add(&mut self, event: Event, now: i64) -> io::Result<()> {
-        let written = self.lines.add(&EventLine::Event(Box::new(event.clone())));
+        let written = self.look().and_then(|()| self.lines.add(&EventLine::Event(Box::new(event.clone()))));
         self.events.push_back(event);
         self.tidy(now);
         // Nobody takes any for now. What was given up doesn't stay in the file.
@@ -204,6 +220,7 @@ impl Waiting {
     }
 
     pub fn arrived(&mut self, events: &[Event]) -> io::Result<()> {
+        self.look()?;
         let ids: HashSet<_> = events.iter().map(|event| event.id.as_str()).collect();
         self.events.retain(|event| !ids.contains(event.id.as_str()));
         events.iter().try_for_each(|event| self.lines.add(&EventLine::Arrived(event.id.clone())))?;
@@ -278,6 +295,17 @@ impl Work {
         self.lines.renew(lines.into_iter())
     }
 
+    /// Forgets everything if the file was deleted, and begins a new one.
+    pub fn look(&mut self) -> io::Result<()> {
+        if !self.lines.deleted() {
+            return Ok(());
+        }
+        self.order.clear();
+        self.calls.clear();
+        self.untold.clear();
+        self.renew()
+    }
+
     fn know(&mut self, id: &str, done: Option<Done>) {
         if self.calls.insert(id.into(), done).is_none() {
             self.order.push_back(id.into());
@@ -294,6 +322,7 @@ impl Work {
 
     /// Writes down that it is begun. Fails if that can't be written: then it mustn't be begun.
     pub fn begin(&mut self, id: &str) -> io::Result<Begin> {
+        self.look()?;
         match self.calls.get(id) {
             Some(None) => return Ok(Begin::Busy),
             Some(Some(_)) => {
@@ -311,6 +340,11 @@ impl Work {
     }
 
     pub fn done(&mut self, done: Done) -> io::Result<()> {
+        let looked = self.look();
+        if !self.calls.contains_key(&done.id) {
+            // Whoever asked for it is gone.
+            return looked;
+        }
         let written = self.lines.add(&CallLine::Done(done.clone()));
         self.untold.push_back(done.id.clone());
         let id = done.id.clone();
@@ -323,6 +357,8 @@ impl Work {
     }
 
     pub fn told(&mut self, all: &[Done]) -> io::Result<()> {
+        self.look()?;
+        let all: Vec<_> = all.iter().filter(|done| self.calls.contains_key(&done.id)).collect();
         self.untold.retain(|id| !all.iter().any(|done| done.id == *id));
         for done in all {
             self.lines.add(&CallLine::Told(done.id.clone()))?;

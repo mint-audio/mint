@@ -86,13 +86,17 @@ impl Asks {
         hears.chain(acts).collect()
     }
 
-    /// What people read before they say yes. `app` is the app's name, such as `Nettle`.
+    /// What people read before they say yes. `app` is the app's name, such as `Nettle`. That includes what this app
+    /// doesn't know: a newer one may have it, and nobody is asked again then.
     pub fn sentences(&self, app: &str, offers: &Offers) -> Vec<String> {
-        let mut all = Vec::new();
+        let (mut all, mut unknown) = (Vec::new(), Vec::new());
         if self.hears.iter().any(|name| name == "*") {
             all.push(format!("Hears everything that {app} tells plugins, with names and email addresses."));
         } else if !self.hears.is_empty() {
             let names: Vec<_> = offers.events.iter().filter(|event| self.hears(&event.id)).map(|event| low(&event.name)).collect();
+            if !names.is_empty() {
+                unknown.extend(self.hears.iter().filter(|name| !offers.events.iter().any(|event| fits(name, &event.id))).cloned());
+            }
             all.push(format!("Hears when: {}. With names and email addresses.", list(&names, &self.hears)));
         }
         if self.acts.iter().any(|name| name == "*") {
@@ -101,7 +105,13 @@ impl Asks {
             let acts: Vec<_> = offers.acts.iter().filter(|act| self.may(&act.id)).collect();
             let names: Vec<_> = acts.iter().map(|act| low(&act.name)).collect();
             let who = if acts.iter().any(|act| act.who != Who::App) { ", also in the name of members and with their rights" } else { "" };
+            if !names.is_empty() {
+                unknown.extend(self.acts.iter().filter(|name| !offers.acts.iter().any(|act| fits(name, &act.id))).cloned());
+            }
             all.push(format!("Can: {}{who}.", list(&names, &self.acts)));
+        }
+        if !unknown.is_empty() {
+            all.push(format!("Asks for what this {app} doesn't know: {}. A newer one may give it.", unknown.join(", ")));
         }
         all
     }

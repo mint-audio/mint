@@ -400,12 +400,14 @@ impl Inner {
         let mut all = lock(&self.kept);
         if let Some(kept) = all.get(&program.id) {
             lock(&kept.waiting).only(&program.asks)?;
+            lock(&kept.work).look()?;
             return Ok(kept.clone());
         }
         let folder = &self.options.folder;
         let mut there = lock(&KEPT);
         if let Some(kept) = there.get(&folder.join(&program.id)).and_then(Weak::upgrade) {
             lock(&kept.waiting).only(&program.asks)?;
+            lock(&kept.work).look()?;
             all.insert(program.id.clone(), kept.clone());
             return Ok(kept);
         }

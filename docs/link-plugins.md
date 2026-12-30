@@ -1,6 +1,6 @@
 # Plugins that link Mint with other apps
 
-A plugin can hear what happens in Mint, and do things in it for a member: pause the music while a meeting goes on, make a playlist from the songs in a note, say in a chat that a new release is out. This part is called `link`, and it is the same in all Apothecary apps, so one plugin can run in several of them and connect them. Mint needs none of the other apps for it, and nothing here needs Mint to be reached from outside.
+A plugin can hear what happens in Mint, and do things in it for a member: pause the music while a meeting goes on, make a playlist from the songs in a note, say in a chat that a new release is out. This part is called `link`, and it is the same in all apps of [the Apothecary](https://apothecary.sh), a family of apps that each run on your own server, so one plugin can run in several of them and connect them. Mint needs none of the other apps for it, and nothing here needs Mint to be reached from outside.
 
 What Mint and the plugin say to each other is in [`services/link-rs/README.md`](../services/link-rs/README.md): `link/hello`, `link/events`, `link/calls` and `link/done`. **In Mint they are below `/v2/`**, with the header `x-mint-plugin-protocol: 2`, like everything else [a program as a plugin](writing-plugins.md#a-program-as-a-plugin) is asked. This page has what Mint offers there.
 
@@ -34,7 +34,7 @@ What Mint and the plugin say to each other is in [`services/link-rs/README.md`](
 A plugin names a person by `sub`, who they are at [Stem](stem.md), or by `email`. Mint goes by these rules, in this order:
 
 1. The account that is connected with that `sub`. Then the address doesn't count.
-2. The account with that address, if Mint knows that it is theirs: an administrator let them in by hand after they asked for an account, or they are an administrator themselves. Not if somebody typed it when they signed up on their own or with an invite, as nobody has checked it then. Not if that account belongs to another `sub` either.
+2. The account with that address, if Mint knows that it is theirs: an administrator let them in by hand after they asked for an account, or they are an administrator themselves. Not if somebody typed it when they signed up on their own or with an invite, as nobody has checked it then. Not if that account belongs to another `sub` either. Mint can't tell this for one case from before it had `link`: somebody who had asked for an account and then came in with an invite looks as if an administrator had let them in.
 3. Otherwise it is nobody. The same goes for accounts that are waiting, declined or switched off.
 
 In events, people have `sub` if their account is connected, `name`, and `email` only if Mint knows that it is theirs. Members who came in with an invite can connect their account with Stem under **Settings → Account**.
@@ -78,7 +78,7 @@ All of them are done for a member (`"who": "person"`), with a session of that me
 
 - **Pause and go on.** When a meeting begins, `player.pause`; when it ends, `player.resume`. Mint remembers for 12 hours where a plugin paused something, and only goes on if the player still stands there. So music that wasn't playing before never starts, and neither does music that the member has gone back to and stopped since. When Mint itself starts again, it has forgotten, and `player.resume` then does nothing.
 - **Playing needs an open player.** Mint has to be open on some device of the member. If none is, or it doesn't answer in time, the refusal is `later`. Browsers only play after the member has pressed something on the page once; until then the answer says so.
-- **A private session stays private**, also here: `player.now` then only says whether something plays.
+- **A private session stays private**, also here: `player.now` then only says whether something plays, and `player.pause` and `player.resume` don't say what it was or where.
 - **Songs are matched with the library**, however they are written: capitals, accents and "(feat. …)" make no difference, and the artist can come after the title. A song that isn't in Mint is in `missing`, and nothing is downloaded for it. A list has up to 500 lines. `playlist.add` passes over songs that are in the playlist already.
 - A song or playlist that the member can't open is `missing`; one they may listen to but not change is `refused`.
 

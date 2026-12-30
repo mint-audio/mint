@@ -338,6 +338,36 @@ async fn what_was_begun_is_told_after_the_next_start() {
     assert_eq!(nettle.notes.load(Ordering::SeqCst), 1);
 }
 
+/// Another maker's plugin can get the same id. The launcher deletes the files then, also while the app runs.
+#[tokio::test]
+async fn whose_files_were_deleted_hears_nothing_from_before() {
+    let (folder, before, after, nettle) = (folder(), Fake::start().await, Fake::start().await, Nettle::default());
+    *nettle.programs.lock().unwrap() = vec![before.program(&["*"], &["slow", "note.add"])];
+    let link = start(&folder, &nettle);
+    before.hello().await;
+    before.ask("still-going", "slow", json!({}), None);
+    tokio::time::sleep(Duration::from_millis(150)).await;
+    before.broken(true);
+    link.emit(Event::new("incident.opened", "Only for the first"));
+    until("both wait", || nettle.notes.load(Ordering::SeqCst) == 1 && link.status()[0].waiting == 1).await;
+
+    for kind in ["events", "calls"] {
+        std::fs::remove_file(folder.join(format!("fake.{kind}"))).unwrap();
+    }
+    // It may still take a moment until the app knows that there is another one.
+    link.emit(Event::new("incident.opened", "Afterwards"));
+    *nettle.programs.lock().unwrap() = vec![after.program(&["*"], &["slow", "note.add"])];
+    after.hello().await;
+    link.emit(Event::new("incident.opened", "Last"));
+    until("the last one arrived", || after.heard().iter().any(|event| event.title == "Last")).await;
+    assert_eq!(after.heard().iter().map(|event| event.title.as_str()).collect::<Vec<_>>(), ["Afterwards", "Last"]);
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    assert_eq!(after.told("still-going"), 0, "nor how something went that it never asked for");
+    let kept = ["events", "calls"].map(|kind| std::fs::read_to_string(folder.join(format!("fake.{kind}"))).unwrap()).concat();
+    assert!(!kept.contains("Only for the first") && !kept.contains("still-going"), "{kept}");
+    std::fs::remove_dir_all(folder).unwrap();
+}
+
 #[tokio::test]
 async fn it_can_end() {
     let (folder, plugin, nettle) = (folder(), Fake::start().await, Nettle::default());
@@ -377,6 +407,8 @@ fn people_read_what_they_agree_to() {
     let offers = offers();
     let program = |hears: &[&str], acts: &[&str]| apothecary_link::Asks { version: 1, hears: hears.iter().map(|name| name.to_string()).collect(), acts: acts.iter().map(|name| name.to_string()).collect() };
     assert_eq!(program(&["incident.*"], &["note.add"]).sentences("Nettle", &offers), ["Hears when: an incident opened. With names and email addresses.", "Can: add a note, also in the name of members and with their rights."]);
+    // What only a newer app has isn't agreed to unseen.
+    assert_eq!(program(&["incident.*", "money.*"], &["note.add", "door.open"]).sentences("Nettle", &offers)[2], "Asks for what this Nettle doesn't know: money.*, door.open. A newer one may give it.");
     assert_eq!(program(&["*"], &["*"]).sentences("Nettle", &offers).len(), 2);
     assert!(offers.check().is_ok());
 }
