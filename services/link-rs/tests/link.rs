@@ -306,6 +306,39 @@ async fn files_that_cant_be_used_are_no_secret() {
 }
 
 #[tokio::test]
+async fn it_doesnt_ask_all_the_time_while_nothing_can_be_written_down() {
+    let (folder, plugin, nettle) = (folder(), Fake::start().await, Nettle::default());
+    nettle.programs.lock().unwrap().push(plugin.program(&["*"], &["*"]));
+    let link = start(&folder, &nettle);
+    plugin.hello().await;
+    std::fs::remove_file(folder.join("fake.calls")).unwrap();
+    std::fs::create_dir(folder.join("fake.calls")).unwrap();
+    plugin.ask("one", "who", json!({}), None);
+    until("it says so", || link.status()[0].trouble.is_some()).await;
+    let before = plugin.asked();
+    tokio::time::sleep(Duration::from_secs(1)).await;
+    assert!(plugin.asked() - before < 10, "{} times", plugin.asked() - before);
+    // As soon as there is room again, it is done.
+    std::fs::remove_dir(folder.join("fake.calls")).unwrap();
+    assert!(plugin.done("one").await.ok);
+}
+
+/// A change of its settings starts a plugin again, while it is still being worked for.
+#[tokio::test]
+async fn what_was_begun_is_told_after_the_next_start() {
+    let (folder, plugin, nettle) = (folder(), Fake::start().await, Nettle::default());
+    nettle.programs.lock().unwrap().push(plugin.program(&["*"], &["*"]));
+    let link = start(&folder, &nettle);
+    plugin.hello().await;
+    plugin.ask("one", "slow", json!({}), None);
+    tokio::time::sleep(Duration::from_millis(150)).await;
+    link.stop();
+    let _again = start(&folder, &nettle);
+    assert!(plugin.done("one").await.ok);
+    assert_eq!(nettle.notes.load(Ordering::SeqCst), 1);
+}
+
+#[tokio::test]
 async fn it_can_end() {
     let (folder, plugin, nettle) = (folder(), Fake::start().await, Nettle::default());
     nettle.programs.lock().unwrap().push(plugin.program(&["*"], &["*"]));

@@ -44,6 +44,8 @@ At the start, and whenever the plugin was away or its `epoch` changed.
 - `reads`: it changes nothing. One that lists things is called `….list` and answers `{ "items": [{ "id", "title", "text"?, "link"? }] }`.
 - `kind` of a field: `text`, `long` (Markdown), `number`, `switch`, `choice` (with `options`, or `from` an act that lists them), `time` (RFC 3339), `date`, `link` (`https`, or `http` for apps without a public address), `person`, `people`. Also `help`, `default`, `optional`.
 
+What only a newer app knows can still be read: a `kind` counts as `text`, a `who` as `person`, a `code` as `broken`, and everything else is ignored.
+
 ### `link/events`
 
 `{ "events": [Event] }`, at most 50, in order. → `{}`

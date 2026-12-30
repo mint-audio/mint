@@ -214,10 +214,11 @@ pub enum Who {
     /// The app itself. Nobody's rights are used.
     #[default]
     App,
-    /// Always one member, with exactly the rights of that member: `for` has to say who.
-    Person,
     /// Either of the two.
     Either,
+    /// Always one member, with exactly the rights of that member: `for` has to say who. Also what only a newer app knows.
+    #[serde(other)]
+    Person,
 }
 
 /// Something that can be done.
@@ -298,9 +299,6 @@ impl Act {
 #[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum FieldKind {
-    /// One line.
-    #[default]
-    Text,
     /// Several lines, in Markdown.
     Long,
     Number,
@@ -317,6 +315,12 @@ pub enum FieldKind {
     Person,
     /// Up to 50 of them.
     People,
+    /// One line.
+    #[default]
+    Text,
+    /// One that only a newer app has. Until then it is a text.
+    #[serde(other)]
+    Other,
 }
 
 #[derive(Clone, Debug, Default, Deserialize, PartialEq, Serialize)]
@@ -389,13 +393,13 @@ impl Field {
             _ => None,
         };
         match self.kind {
-            FieldKind::Text => match line(&value) {
+            FieldKind::Text | FieldKind::Other => match line(&value) {
                 Some(text) if text.chars().count() <= 2_000 => Ok(text.replace(['\r', '\n'], " ").into()),
                 Some(_) => wrong("at most 2,000 letters long"),
                 None => wrong("a text"),
             },
             FieldKind::Long => match line(&value) {
-                Some(text) if text.len() <= 200_000 => Ok(text.into()),
+                Some(text) if text.chars().count() <= 200_000 => Ok(text.into()),
                 Some(_) => wrong("at most 200,000 letters long"),
                 None => wrong("a text"),
             },
@@ -720,7 +724,8 @@ pub enum Code {
     Later,
     /// The app stopped in the middle, so nobody knows whether it was done. Not to be repeated blindly.
     Unsure,
-    /// The app made a mistake.
+    /// The app made a mistake. Also a reason that only a newer app has.
+    #[serde(other)]
     Broken,
 }
 
@@ -922,5 +927,25 @@ mod tests {
         assert!(event.data.len() == 3 && ["cut", "half", "id"].iter().all(|id| event.data.contains_key(*id)), "only the largest is left out");
         let event = Event::new("x", "a").data("id", "7").tidy();
         assert_eq!(event.data.len(), 1);
+    }
+
+    /// Apps and Vine are updated one after another, so each has to get along with what only the other knows.
+    #[test]
+    fn what_is_newer_can_still_be_read() {
+        let act: Act = serde_json::from_value(json!({ "id": "file.add", "name": "Add a file", "who": "robot", "colour": "red", "fields": [{ "id": "file", "label": "File", "kind": "file" }] })).unwrap();
+        assert_eq!((act.who, act.fields[0].kind), (Who::Person, FieldKind::Other), "the careful one, and what everybody can fill in");
+        assert_eq!(act.fields[0].read(json!("a.txt")).unwrap(), json!("a.txt"));
+        let outcomes: Outcomes = serde_json::from_value(json!({ "done": [{ "id": "a", "ok": false, "code": "too_many" }, { "id": "b", "ok": true }] })).unwrap();
+        assert_eq!((outcomes.done[0].code, outcomes.done.len()), (Some(Code::Broken), 2));
+        for name in ["app", "person", "either"] {
+            assert_eq!(json!(serde_json::from_value::<Who>(json!(name)).unwrap()), json!(name));
+        }
+    }
+
+    #[test]
+    fn letters_are_counted_and_not_bytes() {
+        let act = Act::new("page.create", "Make a page").field(Field::long("text", "Text"));
+        assert!(act.read(&json!({ "text": "ж".repeat(200_000) })).is_ok());
+        assert!(act.read(&json!({ "text": "ж".repeat(200_001) })).is_err());
     }
 }

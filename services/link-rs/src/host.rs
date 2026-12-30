@@ -2,7 +2,7 @@ use std::collections::{HashMap, VecDeque};
 use std::future::Future;
 use std::path::{Path, PathBuf};
 use std::pin::Pin;
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, LazyLock, Mutex, MutexGuard, PoisonError, Weak};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use serde::{de::DeserializeOwned, Deserialize, Serialize};
@@ -148,6 +148,10 @@ struct Inner {
     /// By plugin. It outlives a restart of the plugin, since something it asked for may still be going on.
     kept: Mutex<HashMap<String, Arc<Kept>>>,
 }
+
+/// By folder and plugin, for as long as anything of it is still being done. Another [`Link`] on the same folder goes on
+/// with it, instead of taking what the one before still does for interrupted.
+static KEPT: LazyLock<Mutex<HashMap<PathBuf, Weak<Kept>>>> = LazyLock::new(Mutex::default);
 
 /// What is written down for one plugin.
 struct Kept {
@@ -399,6 +403,12 @@ impl Inner {
             return Ok(kept.clone());
         }
         let folder = &self.options.folder;
+        let mut there = lock(&KEPT);
+        if let Some(kept) = there.get(&folder.join(&program.id)).and_then(Weak::upgrade) {
+            lock(&kept.waiting).only(&program.asks)?;
+            all.insert(program.id.clone(), kept.clone());
+            return Ok(kept);
+        }
         let mut waiting = Waiting::open(folder, &program.id)?;
         waiting.only(&program.asks)?;
         let kept = Arc::new(Kept {
@@ -408,6 +418,7 @@ impl Inner {
             ended: Notify::new(),
             slots: Arc::new(Semaphore::new(AT_ONCE)),
         });
+        there.insert(folder.join(&program.id), Arc::downgrade(&kept));
         all.insert(program.id.clone(), kept.clone());
         Ok(kept)
     }
@@ -519,14 +530,20 @@ impl Inner {
                     // Without this it would give out the same again at once, and again.
                     let stuck = calls.len() < given;
                     calls.sort_by_key(|(n, _)| *n);
+                    let mut unwritten = false;
                     for (n, call) in calls {
                         if !self.begin(&talk, call).await {
+                            unwritten = true;
                             break;
                         }
                         let mut state = lock(&talk.state);
                         if state.epoch.as_ref() == Some(&epoch) {
                             state.after = state.after.max(n);
                         }
+                    }
+                    if unwritten {
+                        pause.wait().await;
+                        continue;
                     }
                     if !stuck {
                         pause = Pause::default();

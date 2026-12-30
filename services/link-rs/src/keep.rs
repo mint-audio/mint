@@ -71,11 +71,26 @@ impl Lines {
         let mut bytes = serde_json::to_vec(line)?;
         bytes.push(b'\n');
         self.count += 1;
-        self.file.as_mut().map_or(Ok(()), |file| file.write_all(&bytes))
+        let written = self.file.as_mut().map_or(Ok(()), |file| file.write_all(&bytes));
+        if written.is_err() {
+            // A part of it can be there, so the next one begins on a line of its own.
+            self.file = None;
+        }
+        written
     }
 
     fn renew<T: Serialize>(&mut self, lines: impl Iterator<Item = T>) -> io::Result<()> {
-        let next = self.path.with_extension("next");
+        // If it can't be done now, it is tried after as many lines again, and not with each one.
+        self.count = 0;
+        self.count = self.write_anew(lines)?;
+        Ok(())
+    }
+
+    fn write_anew<T: Serialize>(&mut self, lines: impl Iterator<Item = T>) -> io::Result<usize> {
+        // Each file has its own, since events and calls can be written anew at the same time.
+        let mut next = self.path.clone().into_os_string();
+        next.push(".next");
+        let next = PathBuf::from(next);
         let mut bytes = Vec::new();
         let mut count = 0;
         for line in lines {
@@ -83,13 +98,18 @@ impl Lines {
             bytes.push(b'\n');
             count += 1;
         }
-        let mut file = private(&next, true)?;
-        file.write_all(&bytes)?;
-        file.sync_all()?;
-        fs::rename(&next, &self.path)?;
+        let written = private(&next, true).and_then(|mut file| {
+            file.write_all(&bytes)?;
+            file.sync_all()?;
+            fs::rename(&next, &self.path)
+        });
+        if let Err(error) = written {
+            // Half a file would take the last room of a full disk.
+            let _ = fs::remove_file(&next);
+            return Err(error);
+        }
         self.file = None;
-        self.count = count;
-        Ok(())
+        Ok(count)
     }
 }
 
@@ -142,7 +162,11 @@ impl Waiting {
     pub fn only(&mut self, asks: &Asks) -> io::Result<()> {
         let before = self.events.len();
         self.events.retain(|event| asks.hears(&event.event));
-        if self.events.len() == before { Ok(()) } else { self.lines.renew(self.events.iter().map(|event| EventLine::Event(Box::new(event.clone())))) }
+        if self.events.len() == before { Ok(()) } else { self.renew() }
+    }
+
+    fn renew(&mut self) -> io::Result<()> {
+        self.lines.renew(self.events.iter().map(|event| EventLine::Event(Box::new(event.clone()))))
     }
 
     /// Even if the disk is full, the event is still on its way for as long as the app runs.
@@ -150,6 +174,10 @@ impl Waiting {
         let written = self.lines.add(&EventLine::Event(Box::new(event.clone())));
         self.events.push_back(event);
         self.tidy(now);
+        // Nobody takes any for now. What was given up doesn't stay in the file.
+        if self.lines.count > EVENTS && self.lines.count > self.events.len() * 2 {
+            return self.renew();
+        }
         written
     }
 
@@ -178,10 +206,8 @@ impl Waiting {
     pub fn arrived(&mut self, events: &[Event]) -> io::Result<()> {
         let ids: HashSet<_> = events.iter().map(|event| event.id.as_str()).collect();
         self.events.retain(|event| !ids.contains(event.id.as_str()));
-        if self.lines.count > 200 && self.lines.count > self.events.len() * 2 {
-            return self.lines.renew(self.events.iter().map(|event| EventLine::Event(Box::new(event.clone()))));
-        }
-        events.iter().try_for_each(|event| self.lines.add(&EventLine::Arrived(event.id.clone())))
+        events.iter().try_for_each(|event| self.lines.add(&EventLine::Arrived(event.id.clone())))?;
+        if self.lines.count > 200 && self.lines.count > self.events.len() * 2 { self.renew() } else { Ok(()) }
     }
 
     pub fn len(&self) -> usize {
@@ -421,6 +447,75 @@ mod tests {
         assert_eq!(work.order.len(), CALLS);
         assert!(matches!(work.begin("open").unwrap(), Begin::Busy));
         assert!(matches!(work.begin("n0").unwrap(), Begin::New));
+        fs::remove_dir_all(folder).unwrap();
+    }
+    #[test]
+    fn the_file_doesnt_grow_while_nobody_takes_anything() {
+        let folder = folder("grow");
+        let mut waiting = Waiting::open(&folder, "p").unwrap();
+        for n in 0..EVENTS * 4 {
+            waiting.add(event(&format!("{n}"), 1_000), 1_000).unwrap();
+        }
+        assert!(waiting.len() == EVENTS && waiting.lines.count <= EVENTS * 3, "{}", waiting.lines.count);
+        drop(waiting);
+        let waiting = Waiting::open(&folder, "p").unwrap();
+        assert_eq!((waiting.len(), waiting.events[0].id.as_str()), (EVENTS, (EVENTS * 3).to_string().as_str()));
+        fs::remove_dir_all(folder).unwrap();
+    }
+
+    #[test]
+    fn a_file_that_cant_be_written_anew_isnt_tried_with_each_event() {
+        let folder = folder("anew");
+        let mut waiting = Waiting::open(&folder, "p").unwrap();
+        fs::create_dir(folder.join("p.events.next")).unwrap();
+        let failed = (0..EVENTS * 4).filter(|n| waiting.add(event(&n.to_string(), 1_000), 1_000).is_err()).count();
+        assert!((1..=4).contains(&failed), "{failed}");
+        // What arrived is known all the same.
+        let first = waiting.first(1, 1 << 20);
+        waiting.arrived(&first).unwrap();
+        fs::remove_dir(folder.join("p.events.next")).unwrap();
+        assert_eq!(Waiting::open(&folder, "p").unwrap().len(), EVENTS - 1);
+        fs::remove_dir_all(folder).unwrap();
+    }
+
+    #[test]
+    fn both_files_can_be_written_anew_at_once() {
+        let folder = folder("both");
+        let mut waiting = Waiting::open(&folder, "p").unwrap();
+        let mut work = Work::open(&folder, "p", "Nettle").unwrap();
+        for n in 0..50 {
+            waiting.add(event(&format!("e{n}"), 1_000), 1_000).unwrap();
+            work.begin(&format!("c{n}")).unwrap();
+            let done = Done { id: format!("c{n}"), ok: true, ..Done::default() };
+            work.done(done.clone()).unwrap();
+            work.told(&[done]).unwrap();
+        }
+        let start = std::sync::Barrier::new(2);
+        for _ in 0..100 {
+            std::thread::scope(|scope| {
+                scope.spawn(|| { start.wait(); waiting.renew().unwrap(); });
+                scope.spawn(|| { start.wait(); work.renew().unwrap(); });
+            });
+        }
+        assert_eq!(Waiting::open(&folder, "p").unwrap().len(), 50);
+        let mut work = Work::open(&folder, "p", "Nettle").unwrap();
+        assert!((0..50).all(|n| matches!(work.begin(&format!("c{n}")).unwrap(), Begin::Known)));
+        fs::remove_dir_all(folder).unwrap();
+    }
+
+    #[test]
+    fn what_comes_after_a_full_disk_isnt_lost() {
+        let folder = folder("full");
+        let mut waiting = Waiting::open(&folder, "p").unwrap();
+        waiting.add(event("a", 1_000), 1_000).unwrap();
+        // Half a line got there, and then no more: this file can only be read.
+        waiting.lines.file.as_mut().unwrap().write_all(b"{\"event\":{\"id\":").unwrap();
+        waiting.lines.file = Some(File::open(folder.join("p.events")).unwrap());
+        assert!(waiting.add(event("b", 1_000), 1_000).is_err());
+        waiting.add(event("c", 1_000), 1_000).unwrap();
+        drop(waiting);
+        let ids: Vec<_> = Waiting::open(&folder, "p").unwrap().events.into_iter().map(|event| event.id).collect();
+        assert_eq!(ids, ["a", "c"]);
         fs::remove_dir_all(folder).unwrap();
     }
 }
