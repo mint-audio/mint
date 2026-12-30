@@ -459,7 +459,11 @@ impl Phone {
                     match order["action"].as_str().unwrap_or_default() {
                         "pause" => state["playing"] = json!(false),
                         "play" => state["playing"] = json!(!asleep),
-                        "queue" => (state["queue"], state["trackId"], state["time"]) = (order["trackIds"].clone(), order["trackIds"][0].clone(), json!(0)),
+                        "seek" => state["time"] = order["value"].clone(),
+                        "queue" => {
+                            if state["trackId"] != order["trackIds"][0] { state["time"] = json!(0); }
+                            (state["queue"], state["trackId"]) = (order["trackIds"].clone(), order["trackIds"][0].clone());
+                        }
                         "queue-edit" => state["queue"].as_array_mut().unwrap().insert(1, order["edit"]["trackId"].clone()),
                         other => panic!("nobody taught it {other}"),
                     }
@@ -532,6 +536,11 @@ async fn a_plugin_plays_songs_and_playlists() -> Result<()> {
     ensure!(next["title"] == "Slow River" && next["device"] == "Kitchen" && phone.get("trackId") == json!(uuid(MORNING)) && phone.get("queue") == json!([uuid(MORNING), uuid(RIVER)]), "{next}");
     let song = world.done("song.play", json!({"song": "slow river"}), "ada").await?;
     ensure!(song["song"] == json!(uuid(RIVER)) && song["link"] == json!(at(format_args!("/app/song/{}", uuid(RIVER)))) && phone.get("trackId") == json!(uuid(RIVER)), "{song}");
+    // Once more, from its beginning.
+    phone.set("time", json!(200));
+    phone.told().await;
+    world.done("song.play", json!({"song": "slow river"}), "ada").await?;
+    ensure!(phone.get("time") == json!(0) && phone.get("playing") == true, "{}", phone.get("time"));
     let (code, why) = world.refused("song.play", json!({"song": "Nothing At All"}), "ada").await?;
     ensure!(code == Code::Missing && why == "“Nothing At All” isn’t in Mint", "{why}");
 
