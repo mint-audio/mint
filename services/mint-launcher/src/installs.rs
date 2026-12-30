@@ -22,7 +22,7 @@ use crate::services::{self, Ctx, Svc};
 use crate::starter;
 use crate::sources::{self, Answer, Curl, List, Source};
 
-use mint_sources::{feature, read_records};
+use mint_sources::{feature, link, read_records};
 pub use mint_sources::{Failed, Record, PROGRAM_LIMIT};
 
 /// How long a source may be out of reach before the Health page mentions it.
@@ -112,7 +112,7 @@ impl Offer {
         lines
     }
 
-    /// Whether a feature with this id has been here before, from another source.
+    /// Whether a plugin with this id and data of its own has been here before, from another source.
     fn is_a_stranger(&self, home: &Home) -> bool {
         let before = std::fs::read_to_string(home.plugin_maker(&self.plugin.id));
         before.is_ok_and(|maker| maker != self.source.key)
@@ -197,6 +197,18 @@ fn refresh(ctx: &Ctx, id: &str, reporter: &Reporter) -> Result<()> {
     }
     ctx.stop(plugins::service(id), reporter)?;
     ctx.place_plugins(reporter)
+}
+
+/// What Mint kept for the plugin of another maker with this id: what that one had yet to hear is none of this one's
+/// business.
+fn forget_link(home: &Home, id: &str) -> Result<()> {
+    for file in ["events", "calls"].map(|kind| home.link().join(format!("{id}.{kind}"))) {
+        match std::fs::remove_file(&file) {
+            Err(error) if error.kind() != std::io::ErrorKind::NotFound => return Err(error).with_context(|| format!("cannot delete {}", file.display())),
+            _ => {}
+        }
+    }
+    Ok(())
 }
 
 /// Deletes all versions but the one in use and the one before.
@@ -318,7 +330,10 @@ pub fn install(ctx: &Ctx, fetched: Fetched, reporter: &Reporter) -> Result<()> {
             std::fs::rename(&data, aside)?;
             reporter.line(format!("The data of the other {id} is in {}; delete the folder if you don't need it any more.", aside.display()));
         }
-        if offer.plugin.does.iter().any(|does| does == plugins::FEATURE) {
+        if stranger {
+            forget_link(home, id)?;
+        }
+        if plugins::read_any(&to)?.keeps_data() {
             std::fs::create_dir_all(home.plugin_data())?;
             paths::write_private(&home.plugin_maker(id), offer.source.key.as_bytes(), 0o600)?;
         }
@@ -355,6 +370,9 @@ pub fn partner(home: &Home, answers: &[Answer], offer: &Offer) -> Option<Offer> 
 /// Why a plugin that was just installed doesn't run yet, if so.
 pub fn waits(ctx: &Ctx, offer: &Offer) -> Option<String> {
     let svc = plugins::service(&offer.plugin.id);
+    if ctx.release().is_none() {
+        return Some("It starts together with Mint, once that is installed.".into());
+    }
     if !ctx.is_enabled(svc) {
         return Some(format!("It isn't needed with the current settings, so it doesn't run yet (it is for: {}).", offer.plugin.runs_for.join(", ")));
     }
@@ -434,9 +452,22 @@ fn newer(home: &Home, record: &Record, source: &Source, list: &List) -> Option<O
 /// Why a newer version has to be installed by hand: it wants what nobody has agreed to yet.
 fn wants_more(home: &Home, offer: &Offer) -> Option<String> {
     let id = &offer.plugin.id;
-    let has = plugins::added(home).remove(id).and_then(Result::ok).map(|plugin| plugin.asks()).unwrap_or_default();
-    let new = feature::new_asks(&has, &offer.asks);
-    (!new.is_empty()).then(|| format!("{} Install it yourself: mint plugins install {id}", feature::sentences(&new).join(" ")))
+    let has = plugins::added(home).remove(id).and_then(Result::ok);
+    let new = feature::new_asks(&has.as_ref().map(|plugin| plugin.asks()).unwrap_or_default(), &offer.asks);
+    let mut says = feature::sentences(&new);
+    says.extend(link::more(has.as_ref().and_then(|plugin| plugin.link()), offer.link.as_ref()));
+    (!new.is_empty() || !says.is_empty()).then(|| format!("{} Install it yourself: mint plugins install {id}", says.join(" ")))
+}
+
+/// Who asks for newer versions.
+#[derive(Clone, Copy, PartialEq)]
+pub enum By {
+    /// The supervisor, which leaves out one that failed before.
+    Itself,
+    /// Somebody, who is told when one wants more than before.
+    Hand,
+    /// Somebody who has agreed to that already.
+    Yes,
 }
 
 /// Newer versions that were fetched, and a line for each plugin that has none.
@@ -444,16 +475,18 @@ pub struct Updates {
     ready: Vec<Fetched>,
     lines: Vec<String>,
     well: bool,
+    /// Those that stay as they are until somebody agrees to what the new version wants.
+    pub waiting: Vec<String>,
 }
 
-/// Fetches newer versions, of one plugin or of all. `by_hand` also takes one again that failed.
-pub fn fetch_newer(ctx: &Ctx, answers: &[Answer], only: Option<&str>, by_hand: bool, reporter: &Reporter) -> Result<Updates> {
+/// Fetches newer versions, of one plugin or of all.
+pub fn fetch_newer(ctx: &Ctx, answers: &[Answer], only: Option<&str>, by: By, reporter: &Reporter) -> Result<Updates> {
     let home = &ctx.home;
     let all = records(home)?;
     if let Some(id) = only.filter(|id| !all.iter().any(|record| record.id == *id)) {
         bail!("no plugin {id:?} was installed from a source");
     }
-    let (mut ready, mut lines, mut well) = (Vec::new(), Vec::new(), true);
+    let (mut ready, mut lines, mut well, mut waiting) = (Vec::new(), Vec::new(), true, Vec::new());
     for record in all.iter().filter(|record| only.is_none_or(|id| id == record.id)) {
         let name = &record.name;
         let Some(answer) = answers.iter().find(|answer| answer.source.key == record.source) else {
@@ -472,11 +505,12 @@ pub fn fetch_newer(ctx: &Ctx, answers: &[Answer], only: Option<&str>, by_hand: b
             lines.push(format!("{name} {} is the newest.", version(home, &record.id).unwrap_or_else(|| "is not on this computer; its last version".into())));
             continue;
         };
-        if !by_hand && record.failed.as_ref().is_some_and(|failed| failed.version == offer.version) {
+        if by == By::Itself && record.failed.as_ref().is_some_and(|failed| failed.version == offer.version) {
             continue;
         }
-        if let Some(more) = wants_more(home, &offer) {
+        if let Some(more) = wants_more(home, &offer).filter(|_| by != By::Yes) {
             lines.push(format!("{name} {} wants more than before: {more}", offer.version));
+            waiting.push(record.id.clone());
             continue;
         }
         match offer.fetch(ctx, reporter) {
@@ -487,13 +521,13 @@ pub fn fetch_newer(ctx: &Ctx, answers: &[Answer], only: Option<&str>, by_hand: b
             }
         }
     }
-    Ok(Updates { ready, lines, well })
+    Ok(Updates { ready, lines, well, waiting })
 }
 
 /// Puts them in place. The caller holds the operations lock. Returns what to tell, and whether all
 /// went well.
 pub fn apply(ctx: &Ctx, updates: Updates, reporter: &Reporter) -> (Vec<String>, bool) {
-    let Updates { ready, mut lines, mut well } = updates;
+    let Updates { ready, mut lines, mut well, .. } = updates;
     for fetched in ready {
         let (id, name, version) = (fetched.offer.plugin.id.clone(), fetched.offer.plugin.name.clone(), fetched.offer.version.clone());
         // Somebody may have removed or changed it during the download.
@@ -512,10 +546,19 @@ pub fn apply(ctx: &Ctx, updates: Updates, reporter: &Reporter) -> (Vec<String>, 
 }
 
 /// Both of it, for a command.
-pub fn update(ctx: &Ctx, answers: &[Answer], only: Option<&str>, reporter: &Reporter) -> Result<(Vec<String>, bool)> {
-    let updates = fetch_newer(ctx, answers, only, true, reporter)?;
+pub fn update(ctx: &Ctx, answers: &[Answer], only: Option<&str>, by: By, reporter: &Reporter) -> Result<Updated> {
+    let mut updates = fetch_newer(ctx, answers, only, by, reporter)?;
+    let waiting = std::mem::take(&mut updates.waiting);
     let _lock = (!updates.ready.is_empty()).then(|| proc::lock(&ctx.home.run_lock(), "plugin")).transpose()?;
-    Ok(apply(ctx, updates, reporter))
+    let (lines, well) = apply(ctx, updates, reporter);
+    Ok(Updated { lines, well, waiting })
+}
+
+/// How that went: a line for each plugin, whether nothing failed, and those that wait for somebody's yes.
+pub struct Updated {
+    pub lines: Vec<String>,
+    pub well: bool,
+    pub waiting: Vec<String>,
 }
 
 /// Whether the last lists have something the supervisor may install by itself.
@@ -547,6 +590,19 @@ pub struct Row {
     pub state: String,
 }
 
+impl Row {
+    /// For programs, in the form that the launchers of all Apothecary apps have.
+    pub fn json(&self) -> serde_json::Value {
+        let kind = match (&self.installed, self.key.is_empty()) {
+            (_, true) => "bundled",
+            (Some(_), _) => "installed",
+            (None, _) => "offered",
+        };
+        let newer = self.installed.as_ref().and(self.offered.as_ref());
+        serde_json::json!({ "id": self.id, "name": self.name, "version": self.installed.as_ref().or(self.offered.as_ref()), "kind": kind, "state": self.state, "from": self.from, "newer": newer })
+    }
+}
+
 /// All of them, as far as the last lists tell. Those in use come first.
 pub fn rows(ctx: &Ctx) -> Result<Vec<Row>> {
     let home = &ctx.home;
@@ -556,6 +612,7 @@ pub fn rows(ctx: &Ctx) -> Result<Vec<Row>> {
     let running = |id: &str| {
         let svc = ctx.wanted_plugins().into_iter().find(|svc| svc.name() == id);
         match svc {
+            None if ctx.release().is_none() => "stopped",
             None => "not needed by the settings",
             Some(svc) if ctx.ready(svc) => "running",
             Some(_) if services::desired_up(home) => "doesn't run",
@@ -816,7 +873,7 @@ pub mod tests {
     }
     /// As the supervisor does it.
     fn update(ctx: &Ctx, answers: &[Answer], only: Option<&str>, by_hand: bool, reporter: &Reporter) -> Result<(Vec<String>, bool)> {
-        Ok(apply(ctx, fetch_newer(ctx, answers, only, by_hand, reporter)?, reporter))
+        Ok(apply(ctx, fetch_newer(ctx, answers, only, if by_hand { By::Hand } else { By::Itself }, reporter)?, reporter))
     }
     fn exe(ctx: &Ctx) -> String {
         proc::proc_info(ctx.pid(plugins::service("demo")).unwrap()).exe.unwrap().display().to_string()
@@ -1225,6 +1282,66 @@ pub mod tests {
         assert!(data.is_dir() && !data.join("ada.json").exists());
         let aside = std::fs::read_dir(home.plugin_data()).unwrap().map(|entry| entry.unwrap().path()).find(|path| path.display().to_string().contains(".before-"));
         assert_eq!(std::fs::read(aside.unwrap().join("ada.json")).unwrap(), b"a garden");
+    }
+
+    #[test]
+    fn what_a_plugin_hears_and_does_is_agreed_to_and_told_to_mintd() {
+        let mint = running("links");
+        let (ctx, home) = (&mint.0, &mint.0.home);
+        let maker = Maker::new(&mint, "ada");
+        let offer = |maker: &Maker, version: &str, hears: &[&str], acts: &[&str]| {
+            let link = serde_json::json!({"version": 1, "hears": hears, "acts": acts});
+            maker.offer_with(version, 2, serde_json::json!({"does": ["link"], "runs_for": ["plugins"], "account": null, "link": link}), &good(version))
+        };
+        // Its maker hears of a mistake; what it wants is in the signed list and in the words people read.
+        let bare = serde_json::json!({"does": ["link"], "runs_for": ["plugins"], "account": null});
+        assert!(text(maker.offer_with("1.0", 2, bare, &good("1.0"))).contains("there is no \"link\" that says"));
+        assert!(text(offer(&maker, "1.0", &["Songs!"], &[])).contains("no name of an event or act"));
+        let list = offer(&maker, "1.0", &["song.liked"], &["player.pause"]).unwrap();
+        assert_eq!(list.plugins[0].versions[0].asks, ["data", "link"]);
+        assert_eq!(list.plugins[0].versions[0].link.as_ref().unwrap().acts, ["player.pause"]);
+        add(home, &maker.folder().display().to_string()).unwrap();
+        let lines = find(&sources::ask_now(home).unwrap(), "demo", None, None).unwrap().lines(home);
+        for said in ["Hears when: somebody liked a song.", "Can: pause the music, also in the name of members.", "Keeps its own data on this server."] {
+            assert!(lines.iter().any(|line| line.contains(said)), "{said} is not in {lines:?}");
+        }
+        get(ctx, &QUIET).unwrap();
+        let entry = || serde_json::from_slice::<serde_json::Value>(&std::fs::read(home.local_plugins()).unwrap()).unwrap()[0].take();
+        assert_eq!(entry()["link"], serde_json::json!({"version": 1, "hears": ["song.liked"], "acts": ["player.pause"]}));
+        assert!(entry().get("manifest").is_none() && home.plugin_data().join("demo").is_dir(), "it is no feature, but keeps data");
+        let of_program = ctx.plugin_command("demo").unwrap();
+        let env: Vec<_> = of_program.get_envs().filter_map(|(key, _)| key.to_str()).collect();
+        assert!(["MINT_PLUGIN_DATA", "MINT_PLUGIN_CACHE"].iter().all(|key| env.contains(key)) && !env.contains(&"MINT_PLUGIN_HOST"), "{env:?}");
+
+        // The same or less comes by itself.
+        offer(&maker, "1.1", &[], &["player.pause"]).unwrap();
+        assert!(update(ctx, &sources::ask_now(home).unwrap(), None, false, &QUIET).unwrap().1);
+        assert_eq!((version(home, "demo").as_deref(), &entry()["link"]["hears"]), (Some("1.1"), &serde_json::json!([])));
+        // More doesn't, until somebody agrees.
+        offer(&maker, "1.2", &["song.*"], &["player.pause"]).unwrap();
+        let answers = sources::ask_now(home).unwrap();
+        assert!(!due(home));
+        let waiting = super::update(ctx, &answers, None, By::Hand, &QUIET).unwrap();
+        assert!(waiting.well && waiting.waiting == ["demo"] && version(home, "demo").as_deref() == Some("1.1"));
+        assert!(waiting.lines[0].contains("wants more than before: Hears when: somebody listened to a song, somebody liked a song."), "{:?}", waiting.lines);
+        assert!(!waiting.lines[0].contains("pause the music"), "only what is new");
+        let taken = super::update(ctx, &answers, Some("demo"), By::Yes, &QUIET).unwrap();
+        assert!(taken.well && taken.waiting.is_empty() && version(home, "demo").as_deref() == Some("1.2"), "{:?}", taken.lines);
+
+        // What it had yet to hear waits for the same maker's plugin, and for nobody else's.
+        std::fs::create_dir_all(home.link()).unwrap();
+        let files = ["demo.events", "demo.calls", "other.events"].map(|name| home.link().join(name));
+        files.iter().for_each(|file| std::fs::write(file, "kept").unwrap());
+        remove(ctx, "demo", &QUIET).unwrap();
+        get(ctx, &QUIET).unwrap();
+        assert!(files.iter().all(|file| file.exists()));
+        remove(ctx, "demo", &QUIET).unwrap();
+        let eve = Maker::new(&mint, "eve");
+        let key = offer(&eve, "2.0", &["song.*"], &[]).unwrap().key;
+        add(home, &eve.folder().display().to_string()).unwrap();
+        let hers = find(&sources::ask_now(home).unwrap(), "demo", Some(&key), None).unwrap();
+        install(ctx, hers.fetch(ctx, &QUIET).unwrap(), &QUIET).unwrap();
+        assert_eq!(files.each_ref().map(|file| file.exists()), [false, false, true]);
     }
 
     #[test]

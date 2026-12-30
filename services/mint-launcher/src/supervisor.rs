@@ -285,7 +285,7 @@ fn ask_for_plugins(ctx: &Ctx, fetch: bool, reporter: &Reporter) -> JoinHandle<Re
     let (ctx, reporter) = (ctx.clone(), reporter.clone());
     std::thread::spawn(move || {
         let answers = sources::ask(installs::watched(&ctx.home)?, ctx.tools.curl.as_deref());
-        let updates = fetch.then(|| installs::fetch_newer(&ctx, &answers, None, false, &reporter)).transpose()?;
+        let updates = fetch.then(|| installs::fetch_newer(&ctx, &answers, None, installs::By::Itself, &reporter)).transpose()?;
         Ok((answers, updates))
     })
 }

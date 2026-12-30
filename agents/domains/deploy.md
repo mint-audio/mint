@@ -20,7 +20,7 @@ The terminal screens draw from `App` only. Long work goes through `run_job`; a q
 - **Imported by:** none
 - **Live detail:** `npm run agents -- map deploy` (exports, line counts, cross-domain import edges).
 
-### Owned files (47)
+### Owned files (48)
 
 - `./` `.gitleaks.toml`, `run-local.sh`
 - `.github/workflows/` `ci.yml`, `ios-eas.yml`, `worker-release.yml`
@@ -32,7 +32,7 @@ The terminal screens draw from `App` only. Long work goes through `run_job`; a q
 - `services/mint-launcher/examples/` `fake-plugin.rs`
 - `services/mint-launcher/src/` `android.rs`, `apps.rs`, `assistant.rs`, `backup.rs`, `billing.rs`, `builder.rs`, `config.rs`, `deps.rs`, `game.rs`, `github.rs`, `health.rs`, `installs.rs`, `lib.rs`, `main.rs`, `moved.rs`, `paths.rs`, `plugins.rs`, `proc.rs`, `report.rs`, `services.rs`, `source_build.rs`, `sources.rs`, `starter.rs`, `stem.rs`, `supervisor.rs`, `systemd.rs`, `tunnel.rs`, `update.rs`
 - `services/mint-launcher/src/tui/` `app.rs`, `mod.rs`, `plugins.rs`, `ui.rs`
-- `services/mint-launcher/tests/` `stem.rs`
+- `services/mint-launcher/tests/` `plugins.rs`, `stem.rs`
 
 ### Validate
 

@@ -135,6 +135,19 @@ pub fn beyond(old: Option<&Asks>, new: Option<&Asks>) -> Vec<String> {
     new.map(|new| new.beyond(old.unwrap_or(&Asks::default()))).unwrap_or_default()
 }
 
+/// What people read before they agree to a new version that wants more: only what is new.
+pub fn more(old: Option<&Asks>, new: Option<&Asks>) -> Vec<String> {
+    let mut asks = Asks { version: LINK, ..Asks::default() };
+    for wanted in beyond(old, new) {
+        match wanted.split_once(':') {
+            Some(("hears", name)) => asks.hears.push(name.to_owned()),
+            Some((_, name)) => asks.acts.push(name.to_owned()),
+            None => {}
+        }
+    }
+    sentences(&asks)
+}
+
 /// Why this Mint can't take part in it, if so.
 pub fn obstacle(asks: &Asks) -> Option<String> {
     (asks.version > LINK).then(|| format!("needs a newer Mint (link {})", asks.version))
@@ -168,6 +181,8 @@ mod tests {
         let (old, new) = (asks(&["song.*"], &[]), asks(&["song.played", "member.joined"], &["player.pause"]));
         assert_eq!(beyond(Some(&old), Some(&new)), ["hears:member.joined", "acts:player.pause"]);
         assert_eq!(beyond(None, Some(&old)), ["hears:song.*"]);
+        assert_eq!(more(Some(&old), Some(&new)), ["Hears when: somebody joined. With names and email addresses.", "Can: pause the music, also in the name of members."]);
+        assert!(more(Some(&new), Some(&new)).is_empty() && more(Some(&old), None).is_empty());
         assert!(beyond(Some(&new), None).is_empty() && beyond(Some(&new), Some(&new)).is_empty());
         assert!(obstacle(&old).is_none() && obstacle(&Asks { version: LINK + 1, ..old }).unwrap().contains("a newer Mint"));
     }

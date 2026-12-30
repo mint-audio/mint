@@ -23,6 +23,7 @@ use crate::proc;
 use crate::report::Reporter;
 use crate::services::{Ctx, Svc, ORDER};
 
+use mint_sources::Asks;
 pub use mint_sources::{plain, Manifest, Use, FEATURE, IMPORT, PROTOCOL};
 
 /// What `account expired` ends with when somebody has to sign in again.
@@ -140,6 +141,9 @@ struct Running {
     url: String,
     token: String,
     does: Vec<String>,
+    /// What it hears and does, for a plugin that connects Mint with something else.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    link: Option<Asks>,
     /// Where a feature says what it adds; mintd reads it again after an update.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     manifest: Option<PathBuf>,
@@ -298,7 +302,8 @@ impl Ctx {
             let file = feature_file(&self.home, &manifest);
             let maker = file.as_ref().and_then(|_| std::fs::read_to_string(self.home.plugin_maker(&manifest.id)).ok());
             let places = if file.is_some() { Some(Places::of(&self.home, &self.settings, &manifest.id)?) } else { None };
-            entries.push(Running { manifest: file, maker, places, id: manifest.id, name: manifest.name, url, token, does: manifest.does });
+            let link = manifest.link().cloned();
+            entries.push(Running { manifest: file, maker, places, link, id: manifest.id, name: manifest.name, url, token, does: manifest.does });
         }
         paths::write_private(&self.home.local_plugins(), &serde_json::to_vec(&entries)?, 0o600)?;
         Ok(())
@@ -412,17 +417,18 @@ impl Ctx {
             // Where its account is.
             cmd.env("MINT_HOME", &self.home.root);
         }
-        if catalog || feature {
+        if catalog || manifest.keeps_data() {
             // Where it may keep what it can fetch again.
             cmd.env("MINT_PLUGIN_CACHE", self.home.plugin_cache(id));
         }
-        if feature {
+        if manifest.keeps_data() {
             let data = self.home.plugin_data().join(id);
             std::fs::create_dir_all(&data).and_then(|()| paths::set_mode(&data, 0o700)).with_context(|| format!("cannot use {}", data.display()))?;
-            cmd.env("MINT_PLUGIN_DATA", data)
-                .env("MINT_PLUGIN_PACKS", moved::packs(&self.home, id))
-                .env("MINT_PLUGIN_HOST", moved::host(&self.home, id)?);
+            cmd.env("MINT_PLUGIN_DATA", data);
             crate::services::in_local_time(&mut cmd);
+        }
+        if feature {
+            cmd.env("MINT_PLUGIN_PACKS", moved::packs(&self.home, id)).env("MINT_PLUGIN_HOST", moved::host(&self.home, id)?);
         }
         Ok(cmd)
     }

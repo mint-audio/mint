@@ -20,7 +20,7 @@ Each domain is a bounded context an agent session can hold at once. Cards list o
 | [`workers`](workers.md) | Volunteer acquisition and analysis worker protocol and integration | 29 | `acquisition` `api-contracts` `collections` `web-shell` |
 | [`realtime`](realtime.md) | WebSocket gateway, Redis events, and browser subscriptions | 14 | `acquisition` |
 | [`web-shell`](web-shell.md) | Static React shell, routes, account screens, and shared UI | 172 | `acquisition` `analysis` `api-contracts` `collections` `devices` `library` `mcp` `mix` `playback` `providers` `realtime` `workers` `wrapped` |
-| [`deploy`](deploy.md) | Launcher, Linux installer, standalone releases, and CI | 47 | — |
+| [`deploy`](deploy.md) | Launcher, Linux installer, standalone releases, and CI | 48 | — |
 | [`local-plugins`](local-plugins.md) | The contract Mint shares with its plugins, on the web and as programs on the server | 44 | — |
 | [`catalog`](catalog.md) | Catalog storage, search, MusicBrainz ingestion, and music search through plugins | 36 | — |
 | [`agent-tooling`](agent-tooling.md) | Ownership map, repository skills, bounded context, and task coordination | 57 | — |
