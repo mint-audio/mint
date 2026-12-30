@@ -168,9 +168,10 @@ impl Hand {
             for song in songs { self.press(device, json!({"action": "queue-edit", "edit": {"action": "append", "trackId": song, "next": true}})).await?; }
             return Ok(());
         }
-        // A device keeps its place in a song that is on it already, even at its end.
-        if device.song == songs.first().copied() { self.press(device, json!({"action": "seek", "value": 0})).await?; }
         self.press(device, json!({"action": "queue", "trackIds": songs, "currentIndex": 0})).await?;
+        // A device keeps its place in a song that is on it already, even at its end. Only now: in a Jam it takes no songs
+        // from here, and the others there would have heard the song from its beginning.
+        if device.song == songs.first().copied() { self.press(device, json!({"action": "seek", "value": 0})).await?; }
         self.go_on(device).await?;
         self.paused().remove(&self.user);
         Ok(())
