@@ -19,7 +19,7 @@ use serde_json::{json, Value};
 use tokio::sync::Notify;
 use tokio::task::JoinHandle;
 
-use crate::{Ask, Asks, Call, Calls, Done, Event, Events, Hello, Outcomes, Person, Program, Welcome, LINK};
+use crate::{Ask, Asks, Call, Done, Event, Events, Hello, Outcomes, Person, Program, Welcome, LINK};
 
 /// How long a test waits for something.
 const PATIENCE: Duration = Duration::from_secs(10);
@@ -36,10 +36,13 @@ struct Seen {
     epoch: Mutex<String>,
     hello: Mutex<Option<Hello>>,
     events: Mutex<Vec<Event>>,
-    calls: Mutex<Vec<Call>>,
+    /// As they are given out, so that a test can give out nonsense.
+    calls: Mutex<Vec<Value>>,
+    /// How often the app asked for calls.
+    asked: Mutex<usize>,
     done: Mutex<HashMap<String, Vec<Done>>>,
-    /// Answers 500 to everything while it is on.
-    broken: Mutex<bool>,
+    /// Questions whose name begins like this are answered with 500.
+    broken: Mutex<Option<String>>,
     news: Notify,
 }
 
@@ -66,7 +69,7 @@ impl Fake {
     /// As the app's `Host::programs` has to list it.
     pub fn program(&self, hears: &[&str], acts: &[&str]) -> Program {
         let all = |names: &[&str]| names.iter().map(|name| (*name).to_owned()).collect();
-        Program { id: "fake".into(), url: self.url.clone(), token: self.seen.token.clone(), asks: Asks { version: LINK, hears: all(hears), acts: all(acts) } }
+        Program { id: "fake".into(), name: "Fake".into(), url: self.url.clone(), token: self.seen.token.clone(), asks: Asks { version: LINK, hears: all(hears), acts: all(acts) } }
     }
 
     async fn until<T>(&self, what: &str, mut look: impl FnMut(&Seen) -> Option<T>) -> T {
@@ -113,10 +116,19 @@ impl Fake {
 
     /// Asks for something without waiting.
     pub fn ask(&self, id: &str, act: &str, input: Value, person: Option<Person>) {
-        let mut calls = lock(&self.seen.calls);
-        let n = calls.last().map_or(1, |call| call.n + 1);
-        calls.push(Call { n, id: id.into(), act: act.into(), input, person });
+        let n = lock(&self.seen.calls).len() as u64 + 1;
+        self.give(json!(Call { n, id: id.into(), act: act.into(), input, person, ..Call::default() }));
+    }
+
+    /// Gives out a call just as it is, right or wrong. Its `n` has to be one more than the calls before.
+    pub fn give(&self, call: Value) {
+        lock(&self.seen.calls).push(call);
         self.seen.news.notify_waiters();
+    }
+
+    /// How often the app asked for calls until now.
+    pub fn asked(&self) -> usize {
+        *lock(&self.seen.asked)
     }
 
     pub async fn done(&self, id: &str) -> Done {
@@ -137,25 +149,30 @@ impl Fake {
 
     /// Whether it answers nothing but errors.
     pub fn broken(&self, broken: bool) {
-        *lock(&self.seen.broken) = broken;
+        *lock(&self.seen.broken) = broken.then(String::new);
+    }
+
+    /// Whether it answers one question with nothing but errors: `hello`, `events`, `calls` or `done`.
+    pub fn broken_at(&self, question: &str) {
+        *lock(&self.seen.broken) = Some(question.into());
     }
 }
 
 type Refused = (StatusCode, Json<Value>);
 
-fn admit(seen: &Seen, headers: &HeaderMap) -> Result<(), Refused> {
+fn admit(seen: &Seen, headers: &HeaderMap, question: &str) -> Result<(), Refused> {
     let token = headers.get("authorization").and_then(|value| value.to_str().ok()).unwrap_or_default();
     if token != format!("Bearer {}", seen.token) {
         return Err((StatusCode::UNAUTHORIZED, Json(json!({}))));
     }
-    if *lock(&seen.broken) {
+    if lock(&seen.broken).as_ref().is_some_and(|broken| question.starts_with(broken.as_str())) {
         return Err((StatusCode::INTERNAL_SERVER_ERROR, Json(json!({}))));
     }
     Ok(())
 }
 
 async fn hello(State(seen): State<Arc<Seen>>, headers: HeaderMap, Json(hello): Json<Hello>) -> Result<Json<Welcome>, Refused> {
-    admit(&seen, &headers)?;
+    admit(&seen, &headers, "hello")?;
     *lock(&seen.hello) = Some(hello);
     seen.news.notify_waiters();
     let epoch = lock(&seen.epoch).clone();
@@ -163,7 +180,7 @@ async fn hello(State(seen): State<Arc<Seen>>, headers: HeaderMap, Json(hello): J
 }
 
 async fn events(State(seen): State<Arc<Seen>>, headers: HeaderMap, Json(new): Json<Events>) -> Result<Json<Value>, Refused> {
-    admit(&seen, &headers)?;
+    admit(&seen, &headers, "events")?;
     let mut events = lock(&seen.events);
     for event in new.events {
         if !events.iter().any(|known| known.id == event.id) {
@@ -175,27 +192,28 @@ async fn events(State(seen): State<Arc<Seen>>, headers: HeaderMap, Json(new): Js
     Ok(Json(json!({})))
 }
 
-async fn calls(State(seen): State<Arc<Seen>>, headers: HeaderMap, Json(ask): Json<Ask>) -> Result<Json<Calls>, Refused> {
-    admit(&seen, &headers)?;
+async fn calls(State(seen): State<Arc<Seen>>, headers: HeaderMap, Json(ask): Json<Ask>) -> Result<Json<Value>, Refused> {
+    *lock(&seen.asked) += 1;
+    admit(&seen, &headers, "calls")?;
     let wait = async {
         loop {
             let news = seen.news.notified();
             tokio::pin!(news);
             news.as_mut().enable();
             let epoch = lock(&seen.epoch).clone();
-            let calls: Vec<_> = lock(&seen.calls).iter().filter(|call| call.n > ask.after).cloned().collect();
+            let calls: Vec<_> = lock(&seen.calls).iter().filter(|call| call["n"].as_u64().is_none_or(|n| n > ask.after)).cloned().collect();
             if !calls.is_empty() || epoch != ask.epoch {
-                return Calls { epoch, calls };
+                return json!({ "epoch": epoch, "calls": calls });
             }
             news.await;
         }
     };
-    let none = Calls { epoch: ask.epoch.clone(), calls: Vec::new() };
+    let none = json!({ "epoch": ask.epoch, "calls": [] });
     Ok(Json(tokio::time::timeout(Duration::from_secs(ask.wait.min(25)), wait).await.unwrap_or(none)))
 }
 
 async fn done(State(seen): State<Arc<Seen>>, headers: HeaderMap, Json(outcomes): Json<Outcomes>) -> Result<Json<Value>, Refused> {
-    admit(&seen, &headers)?;
+    admit(&seen, &headers, "done")?;
     let mut all = lock(&seen.done);
     for done in outcomes.done {
         all.entry(done.id.clone()).or_default().push(done);

@@ -10,10 +10,13 @@ pub const WELL_KNOWN: &str = "/.well-known/apothecary.json";
 
 pub const MAX_TITLE: usize = 200;
 pub const MAX_TEXT: usize = 4_000;
+/// All of an event's `data`. If there is more, its largest values are left out.
 pub const MAX_DATA: usize = 32 * 1024;
 pub const MAX_PEOPLE: usize = 50;
 /// Upper bound for one question or answer.
 pub const MAX_BODY: usize = 512 * 1024;
+/// Upper bound for what an act answers.
+pub const MAX_ANSWER: usize = 128 * 1024;
 
 /// What [`WELL_KNOWN`] answers. It names no version of the app: anybody can read it.
 pub fn well_known(id: &str, name: &str) -> Value {
@@ -93,11 +96,11 @@ impl Asks {
             all.push(format!("Hears when: {}. With names and email addresses.", list(&names, &self.hears)));
         }
         if self.acts.iter().any(|name| name == "*") {
-            all.push(format!("Does everything that {app} lets plugins do, also in the name of members."));
+            all.push(format!("Does everything that {app} lets plugins do, also in the name of members and with their rights."));
         } else if !self.acts.is_empty() {
             let acts: Vec<_> = offers.acts.iter().filter(|act| self.may(&act.id)).collect();
             let names: Vec<_> = acts.iter().map(|act| low(&act.name)).collect();
-            let who = if acts.iter().any(|act| act.who != Who::App) { ", also in the name of members" } else { "" };
+            let who = if acts.iter().any(|act| act.who != Who::App) { ", also in the name of members and with their rights" } else { "" };
             all.push(format!("Can: {}{who}.", list(&names, &self.acts)));
         }
         all
@@ -308,7 +311,7 @@ pub enum FieldKind {
     Time,
     /// `YYYY-MM-DD`
     Date,
-    /// An `https` address.
+    /// An address on the web: `https://…`, or `http://…` for an app that has no public one.
     Link,
     /// A [`Person`]. An email address alone is taken too.
     Person,
@@ -424,8 +427,8 @@ impl Field {
                 _ => wrong("a day, such as 2026-12-30"),
             },
             FieldKind::Link => match value.as_str() {
-                Some(text) if text.trim().starts_with("https://") && !text.trim().contains(char::is_whitespace) => Ok(text.trim().into()),
-                _ => wrong("an address that begins with https://"),
+                Some(text) if is_address(text.trim()) => Ok(text.trim().into()),
+                _ => wrong("an address that begins with https:// or http://"),
             },
             FieldKind::Person => match Person::read(&value) {
                 Some(person) => Ok(json!(person)),
@@ -444,6 +447,12 @@ impl Field {
             }
         }
     }
+}
+
+/// Nothing else that a browser would follow, such as `javascript:`.
+fn is_address(text: &str) -> bool {
+    let rest = text.strip_prefix("https://").or_else(|| text.strip_prefix("http://"));
+    text.len() <= 2_000 && rest.is_some_and(|rest| !rest.is_empty()) && !text.contains(|letter: char| letter.is_whitespace() || letter.is_control())
 }
 
 fn digits(text: &str, count: usize) -> bool {
@@ -591,8 +600,16 @@ impl Event {
         self.title = short(self.title.replace(['\r', '\n'], " ").trim(), MAX_TITLE);
         self.text = short(self.text.trim(), MAX_TEXT);
         self.people.truncate(MAX_PEOPLE);
-        if serde_json::to_vec(&self.data).map_or(true, |data| data.len() > MAX_DATA) {
-            self.data = Map::from_iter([("cut".to_owned(), true.into())]);
+        let size = |value: &Value| serde_json::to_vec(value).map_or(usize::MAX, |value| value.len());
+        let mut sizes: Vec<_> = self.data.iter().map(|(id, value)| (size(value).saturating_add(id.len() + 4), id.clone())).collect();
+        let mut all = sizes.iter().fold(0usize, |all, (size, _)| all.saturating_add(*size));
+        if all > MAX_DATA {
+            sizes.sort();
+            while let Some((size, id)) = (all > MAX_DATA).then(|| sizes.pop()).flatten() {
+                self.data.remove(&id);
+                all = all.saturating_sub(size);
+            }
+            self.data.insert("cut".into(), true.into());
         }
         self
     }
@@ -618,9 +635,33 @@ pub struct Call {
     /// In whose name.
     #[serde(rename = "for", skip_serializing_if = "Option::is_none")]
     pub person: Option<Person>,
+    /// The id of the plugin that asks. The app's side fills it in; the plugin doesn't say it.
+    #[serde(skip)]
+    pub plugin: String,
+    /// What people call it, for sentences such as `Ada through Vine`.
+    #[serde(skip)]
+    pub plugin_name: String,
 }
 
 impl Call {
+    /// Reads one call as a plugin gave it out. An error is for the plugin: it is told that the call ended with it.
+    pub(crate) fn read(call: &Value) -> Result<Self, Refusal> {
+        let person = match &call["for"] {
+            Value::Null => None,
+            // Never as if nobody was named: an act for either would be done with the rights of the app.
+            person => Some(Person::read(person).ok_or_else(|| Refusal::new(Code::Nobody, "“for” names nobody: it needs a “sub” or an “email”"))?),
+        };
+        let act = call["act"].as_str().ok_or_else(|| Refusal::wrong("The call doesn’t say which “act” it asks for"))?;
+        Ok(Self {
+            n: call["n"].as_u64().unwrap_or_default(),
+            id: call["id"].as_str().unwrap_or_default().into(),
+            act: act.into(),
+            input: call["input"].clone(),
+            person,
+            ..Self::default()
+        })
+    }
+
     /// The whole input as a type of the app's own.
     pub fn to<T: serde::de::DeserializeOwned>(&self) -> Result<T, Refusal> {
         serde_json::from_value(self.input.clone()).map_err(|error| Refusal::wrong(format!("The input makes no sense: {error}")))
@@ -837,7 +878,11 @@ mod tests {
             .field(Field::new(FieldKind::Time, "start", "Start"))
             .field(Field::new(FieldKind::Number, "minutes", "Minutes").usually(30))
             .field(Field::new(FieldKind::People, "guests", "Guests").optional())
-            .field(Field::choice("kind", "Kind", &[("busy", "Busy"), ("free", "Free")]).optional());
+            .field(Field::choice("kind", "Kind", &[("busy", "Busy"), ("free", "Free")]).optional())
+            .field(Field::new(FieldKind::Link, "url", "Link").optional());
+        for (link, good) in [("https://sage.example.org/e/1", true), ("http://localhost:8390/e/1", true), ("javascript:alert(1)", false), ("https://", false), ("https://a b", false), ("sage.example.org", false)] {
+            assert_eq!(act.read(&json!({ "title": "x", "start": "2026-12-30T09:00:00Z", "url": link })).is_ok(), good, "{link}");
+        }
         let read = act.read(&json!({ "title": " Tea\nparty ", "start": "2026-12-30T09:00:00+01:00", "guests": "ada@example.org, bo@example.org", "extra": 1 })).unwrap();
         assert_eq!(read["title"], "Tea party");
         assert_eq!(read["minutes"], 30);
@@ -873,5 +918,9 @@ mod tests {
         assert_eq!(event.title.chars().count(), MAX_TITLE);
         assert_eq!(event.text.chars().count(), MAX_TEXT);
         assert_eq!(event.data.get("cut"), Some(&json!(true)));
+        let event = Event::new("x", "a").data("id", "7").data("big", "x".repeat(MAX_DATA)).data("half", "x".repeat(MAX_DATA / 2)).tidy();
+        assert!(event.data.len() == 3 && ["cut", "half", "id"].iter().all(|id| event.data.contains_key(*id)), "only the largest is left out");
+        let event = Event::new("x", "a").data("id", "7").tidy();
+        assert_eq!(event.data.len(), 1);
     }
 }

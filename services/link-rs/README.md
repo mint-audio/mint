@@ -42,7 +42,7 @@ At the start, and whenever the plugin was away or its `epoch` changed.
 
 - `who`: `app` (in the app's own name), `person` (`for` is needed) or `either`.
 - `reads`: it changes nothing. One that lists things is called `….list` and answers `{ "items": [{ "id", "title", "text"?, "link"? }] }`.
-- `kind` of a field: `text`, `long` (Markdown), `number`, `switch`, `choice` (with `options`, or `from` an act that lists them), `time` (RFC 3339), `date`, `link` (`https`), `person`, `people`. Also `help`, `default`, `optional`.
+- `kind` of a field: `text`, `long` (Markdown), `number`, `switch`, `choice` (with `options`, or `from` an act that lists them), `time` (RFC 3339), `date`, `link` (`https`, or `http` for apps without a public address), `person`, `people`. Also `help`, `default`, `optional`.
 
 ### `link/events`
 
@@ -54,7 +54,7 @@ At the start, and whenever the plugin was away or its `epoch` changed.
   "item": { "kind": "incident", "id": "7" }, "data": { "ref": 7 }, "cause": "…" }
 ```
 
-`title`, `text` (Markdown) and `link` make sense to somebody who doesn't know the app. **At least once:** remember the last 1,000 ids. What wasn't taken waits for 7 days, at most 10,000 of them, also while the app is off.
+`title`, `text` (Markdown) and `link` make sense to somebody who doesn't know the app. **At least once:** remember the last 1,000 ids. What wasn't taken waits for 7 days, at most 10,000 of them, also while the app is off. `title` has at most 200 letters, `text` 4,000, `people` 50 entries and `data` 32 KiB: if there is more, its largest values are left out and `"cut": true` is in it.
 
 ### `link/calls`
 
@@ -64,7 +64,7 @@ At the start, and whenever the plugin was away or its `epoch` changed.
 { "n": 1, "id": "…", "act": "incident.note", "input": { "incident": "7", "text": "We're on it" }, "for": { "email": "ada@example.org" } }
 ```
 
-`n` counts from 1 in each `epoch`. Give a call out again until its end was told. **At most once:** the same `id` is the same work, also after the app or the plugin was started again; then only its end is told again. Up to 4 calls are done at the same time, so wait for one before the next that needs it.
+`n` counts from 1 in each `epoch`, and what is given out has to be above `after`. Give a call out again until its end was told. `for` is a person or an email address alone; one that names nobody ends with `nobody`, and a call that makes no sense with `wrong`. Those after it are done all the same. **At most once:** the same `id` is the same work, also after the app or the plugin was started again; then only its end is told again. Up to 4 calls are done at the same time, in no order, so wait for one before the next that needs it. What an act answers has at most 128 KiB.
 
 ### `link/done`
 
@@ -94,5 +94,8 @@ link.emit(Event::new("incident.opened", "Shop is down").link(…).data("ref", 7)
 
 - `offers()` names everything once. A test calls `offers().check()`.
 - `Host::programs` lists the plugins that are on: `Program::read` takes them from the launcher's file, whose entries need `link` from the installed `plugin.json`.
-- `Host::act` does it. The input was checked against the fields already.
-- `Link::status` is for the plugin's card. `Link::quiet()` is for tests. The feature `fake` has a plugin for tests that talks HTTP.
+- `Host::act` does it. The input was checked against the fields already, and `call.plugin` and `call.plugin_name` say who asks.
+- What an act makes happen has its call as `cause` by itself, as long as `emit` is called in the same task. An app that writes down what happened and tells it later has to write down `Link::cause()` too and set `event.cause`; for work in another task there is `Link::caused`.
+- Every plugin that asked for an event gets it. An app in which not all of them may hear the same (Melon and Squash, where a plugin is on in some workspaces only) has one `Link` per plugin, all in the same folder. `Link::stop` ends one.
+- `Link::status` is for the plugin's card. A trouble stays there until the same thing works again. `Link::quiet()` is for tests. The feature `fake` has a plugin for tests that talks HTTP.
+- `folder` has two files per plugin. They go 30 days after the plugin did.

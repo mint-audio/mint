@@ -5,6 +5,7 @@ use std::collections::{HashMap, HashSet, VecDeque};
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, BufRead, BufReader, Write};
 use std::path::{Path, PathBuf};
+use std::time::{Duration, SystemTime};
 
 use serde::{de::DeserializeOwned, Deserialize, Serialize};
 
@@ -13,6 +14,8 @@ use crate::{Asks, Code, Done, Event};
 /// Events that a plugin didn't take are kept this long, and this many of them.
 pub(crate) const EVENT_AGE_MS: i64 = 7 * 24 * 60 * 60 * 1_000;
 pub(crate) const EVENTS: usize = 10_000;
+/// How long the files of a plugin stay after it is gone. It may be off for a while and come back.
+const GONE: Duration = Duration::from_secs(30 * 24 * 60 * 60);
 /// How many calls are remembered.
 const CALLS: usize = 2_000;
 
@@ -87,6 +90,27 @@ impl Lines {
         self.file = None;
         self.count = count;
         Ok(())
+    }
+}
+
+/// An error if nothing can be written there.
+pub(crate) fn writable(folder: &Path) -> io::Result<()> {
+    let try_it = folder.join(".try");
+    private(&try_it, true)?;
+    fs::remove_file(try_it)
+}
+
+/// Removes the files of plugins that were gone for so long that nothing in them counts any more. Those that are here
+/// get a new date, also if nothing happens to them.
+pub(crate) fn sweep(folder: &Path, here: impl Fn(&str) -> bool) {
+    for file in fs::read_dir(folder).into_iter().flatten().flatten().map(|entry| entry.path()) {
+        let ours = file.extension().is_some_and(|end| end == "events" || end == "calls");
+        let Some(id) = file.file_stem().and_then(|id| id.to_str()).filter(|_| ours) else { continue };
+        if here(id) {
+            let _ = OpenOptions::new().append(true).open(&file).and_then(|file| file.set_modified(SystemTime::now()));
+        } else if file.metadata().and_then(|about| about.modified()).is_ok_and(|then| then.elapsed().is_ok_and(|age| age > GONE)) {
+            let _ = fs::remove_file(&file);
+        }
     }
 }
 
@@ -321,6 +345,28 @@ mod tests {
         waiting.add(event("old", 0), 0).unwrap();
         waiting.add(event("new", EVENT_AGE_MS + 1), EVENT_AGE_MS + 1).unwrap();
         assert_eq!((waiting.len(), waiting.dropped), (1, 1));
+        fs::remove_dir_all(folder).unwrap();
+    }
+
+    #[test]
+    fn files_of_plugins_that_are_gone_go_too() {
+        let folder = folder("gone");
+        let long_ago = SystemTime::now() - GONE - Duration::from_secs(60);
+        for (name, old) in [("here.events", true), ("here.calls", true), ("gone.events", true), ("gone.calls", true), ("off.events", false), ("notes.txt", true)] {
+            let file = private(&folder.join(name), true).unwrap();
+            if old {
+                file.set_modified(long_ago).unwrap();
+            }
+        }
+        sweep(&folder, |id| id == "here");
+        let left = || {
+            let mut left: Vec<_> = fs::read_dir(&folder).unwrap().map(|entry| entry.unwrap().file_name().into_string().unwrap()).collect();
+            left.sort();
+            left
+        };
+        assert_eq!(left(), ["here.calls", "here.events", "notes.txt", "off.events"]);
+        sweep(&folder, |_| false);
+        assert_eq!(left().len(), 4, "those that were here a moment ago stay");
         fs::remove_dir_all(folder).unwrap();
     }
 

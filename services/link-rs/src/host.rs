@@ -1,28 +1,34 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 use std::future::Future;
 use std::path::{Path, PathBuf};
 use std::pin::Pin;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use serde::{de::DeserializeOwned, Deserialize, Serialize};
 use serde_json::Value;
 use tokio::sync::{Notify, Semaphore};
 use tokio::task::JoinHandle;
 
-use crate::keep::{Begin, Waiting, Work};
-use crate::{App, Ask, Asks, Call, Calls, Code, Done, Event, Events, Hello, Offers, Outcomes, Refusal, Welcome, Who, LINK, MAX_BODY};
+use crate::keep::{self, Begin, Waiting, Work};
+use crate::{App, Ask, Asks, Call, Code, Done, Event, Events, Hello, Offers, Outcomes, Refusal, Welcome, Who, LINK, MAX_ANSWER, MAX_BODY};
 
 /// How often the app is asked which plugins there are.
 const LOOK: Duration = Duration::from_secs(2);
 const ANSWER: Duration = Duration::from_secs(15);
 /// How long the plugin may hold the question for calls, in seconds.
 const HOLD: u64 = 25;
+/// A question for calls that is held this long is held on purpose, so the plugin is well.
+const HELD: Duration = Duration::from_secs(3);
 /// How long the app may take for one call.
 const ACT: Duration = Duration::from_secs(60);
 /// Calls of one plugin that are done at the same time.
 const AT_ONCE: usize = 4;
 const BATCH: usize = 50;
+/// How many events are held until the app said for the first time which plugins there are.
+const EARLY: usize = 1_000;
+/// How often the files of plugins that are gone are looked for.
+const SWEEP: Duration = Duration::from_secs(60 * 60);
 
 tokio::task_local! {
     /// The call that is being done.
@@ -47,6 +53,8 @@ pub trait Host: Send + Sync + 'static {
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct Program {
     pub id: String,
+    /// What people call it. Left out, the id has to do.
+    pub name: String,
     /// Below which it answers: `http://127.0.0.1:4100/v1/`.
     pub url: String,
     pub token: String,
@@ -55,12 +63,14 @@ pub struct Program {
 }
 
 impl Program {
-    /// Reads the file in which the launcher tells the server what runs: entries with `id`, `url`, `token` and `link`.
+    /// Reads the file in which the launcher tells the server what runs: entries with `id`, `name`, `url`, `token` and `link`.
     /// An address without a path gets `/v1/`. Entries without `link` aren't meant.
     pub fn read(file: &Path) -> Vec<Self> {
         #[derive(Deserialize)]
         struct Entry {
             id: String,
+            #[serde(default)]
+            name: String,
             url: String,
             token: String,
             #[serde(default)]
@@ -68,7 +78,7 @@ impl Program {
         }
         let entries: Vec<Value> = std::fs::read(file).ok().and_then(|bytes| serde_json::from_slice(&bytes).ok()).unwrap_or_default();
         let entries = entries.into_iter().filter_map(|entry| serde_json::from_value::<Entry>(entry).ok());
-        entries.filter_map(|entry| Some(Self { id: entry.id, url: base(&entry.url), token: entry.token, asks: entry.link? })).collect()
+        entries.filter_map(|entry| Some(Self { id: entry.id, name: entry.name, url: base(&entry.url), token: entry.token, asks: entry.link? })).collect()
     }
 }
 
@@ -93,22 +103,48 @@ pub struct Options {
 #[derive(Clone, Debug, Default, PartialEq, Serialize)]
 pub struct Status {
     pub id: String,
-    /// It answered the last time.
+    /// It is there, and every question to it was answered the last time.
     pub up: bool,
     /// Events that haven't arrived.
     pub waiting: usize,
     pub trouble: Option<String>,
 }
 
-/// Where the app says what happened. Cheap to clone; clones share everything.
+/// Where the app says what happened. Cheap to clone; clones share everything. It ends with the last of them, or with
+/// [`Link::stop`]: an app whose [`Host`] holds a clone has to say so itself.
 #[derive(Clone, Default)]
-pub struct Link(Option<Arc<Inner>>);
+pub struct Link(Option<Arc<Running>>);
+
+struct Running {
+    inner: Arc<Inner>,
+    look: JoinHandle<()>,
+}
+
+impl Running {
+    fn stop(&self) {
+        self.look.abort();
+        let mut rooms = lock(&self.inner.rooms);
+        // Also for a look that is just ending: it can't open any more.
+        rooms.stopped = true;
+        rooms.early = None;
+        rooms.open.clear();
+        rooms.shut.clear();
+    }
+}
+
+impl Drop for Running {
+    fn drop(&mut self) {
+        self.stop();
+    }
+}
 
 struct Inner {
     options: Options,
+    /// Of `options`, or what replaced them since.
+    offers: Mutex<Arc<Offers>>,
     host: Box<dyn Host>,
     http: reqwest::Client,
-    rooms: Mutex<HashMap<String, Room>>,
+    rooms: Mutex<Rooms>,
     /// By plugin. It outlives a restart of the plugin, since something it asked for may still be going on.
     kept: Mutex<HashMap<String, Arc<Kept>>>,
 }
@@ -122,6 +158,26 @@ struct Kept {
     /// A call ended.
     ended: Notify,
     slots: Arc<Semaphore>,
+}
+
+/// The plugins that take part.
+struct Rooms {
+    open: HashMap<String, Room>,
+    /// Those whose files can't be used, with the reason.
+    shut: HashMap<String, String>,
+    /// What happened before the app said for the first time which plugins there are. None afterwards.
+    early: Option<VecDeque<Event>>,
+    stopped: bool,
+}
+
+impl Rooms {
+    fn deliver(&self, event: &Event) {
+        for room in self.open.values().filter(|room| room.talk.program.asks.hears(&event.event)) {
+            let written = lock(&room.talk.kept.waiting).add(event.clone(), now());
+            room.talk.wrote("What happened", written);
+            room.talk.kept.event.notify_one();
+        }
+    }
 }
 
 /// One plugin, with the tasks that talk to it.
@@ -151,7 +207,18 @@ struct State {
     /// Of the plugin's present start; None before it was greeted.
     epoch: Option<String>,
     after: u64,
-    trouble: Option<String>,
+    /// By [`On`]. Each stays until the same thing works again, or one that works would hide one that doesn't.
+    trouble: [Option<String>; 5],
+}
+
+/// What can be out of order, the most telling first.
+#[derive(Clone, Copy)]
+enum On {
+    Disk,
+    Hello,
+    Calls,
+    Events,
+    Done,
 }
 
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -168,7 +235,8 @@ impl Link {
         Self::default()
     }
 
-    /// Begins to talk to the plugins, for as long as the app runs. Call it once, within Tokio.
+    /// Begins to talk to the plugins. Call it once, within Tokio. An error means that the folder can't be used, so
+    /// that plugins would hear and do nothing.
     pub fn start(options: Options, host: impl Host) -> std::io::Result<Self> {
         options.offers.check().map_err(std::io::Error::other)?;
         let mut builder = std::fs::DirBuilder::new();
@@ -176,30 +244,51 @@ impl Link {
         #[cfg(unix)]
         std::os::unix::fs::DirBuilderExt::mode(&mut builder, 0o700);
         builder.create(&options.folder)?;
+        keep::writable(&options.folder)?;
         let http = reqwest::Client::builder().no_proxy().redirect(reqwest::redirect::Policy::none()).connect_timeout(Duration::from_secs(3)).build().map_err(std::io::Error::other)?;
-        let inner = Arc::new(Inner { options, host: Box::new(host), http, rooms: Mutex::default(), kept: Mutex::default() });
-        let look = Arc::downgrade(&inner);
-        tokio::spawn(async move {
-            while let Some(inner) = look.upgrade() {
-                inner.look().await;
-                drop(inner);
+        let offers = Mutex::new(Arc::new(options.offers.clone()));
+        let rooms = Mutex::new(Rooms { open: HashMap::new(), shut: HashMap::new(), early: Some(VecDeque::new()), stopped: false });
+        let inner = Arc::new(Inner { options, offers, host: Box::new(host), http, rooms, kept: Mutex::default() });
+        let looking = inner.clone();
+        let look = tokio::spawn(async move {
+            let mut swept: Option<Instant> = None;
+            loop {
+                looking.look().await;
+                if swept.is_none_or(|last| last.elapsed() > SWEEP) {
+                    swept = Some(Instant::now());
+                    looking.sweep();
+                }
                 tokio::time::sleep(LOOK).await;
             }
         });
-        Ok(Self(Some(inner)))
+        Ok(Self(Some(Arc::new(Running { inner, look }))))
+    }
+
+    fn inner(&self) -> Option<&Arc<Inner>> {
+        self.0.as_ref().map(|running| &running.inner)
+    }
+
+    /// Ends every talk, for all clones. What was begun is still done, and told after the next start, as are events that
+    /// didn't arrive.
+    pub fn stop(&self) {
+        if let Some(running) = &self.0 {
+            running.stop();
+        }
     }
 
     /// Whether any plugin wants to hear this. For events that cost something to put together.
     pub fn wanted(&self, event: &str) -> bool {
-        self.0.as_ref().is_some_and(|inner| lock(&inner.rooms).values().any(|room| room.talk.program.asks.hears(event)))
+        self.inner().is_some_and(|inner| {
+            let rooms = lock(&inner.rooms);
+            rooms.early.is_some() || rooms.open.values().any(|room| room.talk.program.asks.hears(event))
+        })
     }
 
     /// Something happened. Say so **after** it is committed. It never waits and never fails.
     pub fn emit(&self, event: Event) {
-        let Some(inner) = &self.0 else { return };
-        let rooms = lock(&inner.rooms);
-        let hear: Vec<_> = rooms.values().filter(|room| room.talk.program.asks.hears(&event.event)).collect();
-        if hear.is_empty() {
+        let Some(inner) = self.inner() else { return };
+        let mut rooms = lock(&inner.rooms);
+        if rooms.early.is_none() && !rooms.open.values().any(|room| room.talk.program.asks.hears(&event.event)) {
             return;
         }
         let mut event = event.tidy();
@@ -210,20 +299,53 @@ impl Link {
             event.at = now();
         }
         if event.cause.is_none() {
-            event.cause = CAUSE.try_with(Clone::clone).ok();
+            event.cause = Self::cause();
         }
-        for room in hear {
-            if let Err(error) = lock(&room.talk.kept.waiting).add(event.clone(), now()) {
-                room.talk.trouble(format!("What happened can't be written down: {error}"));
+        match &mut rooms.early {
+            Some(early) => {
+                early.push_back(event);
+                if early.len() > EARLY {
+                    early.pop_front();
+                }
             }
-            room.talk.kept.event.notify_one();
+            None => rooms.deliver(&event),
+        }
+    }
+
+    /// The id of the call that is being done right now, within [`Host::act`]. [`Link::emit`] takes it from here. It
+    /// doesn't reach other tasks: keep it with work that is done later, and set [`Event::cause`] or use [`Link::caused`].
+    pub fn cause() -> Option<String> {
+        CAUSE.try_with(Clone::clone).ok()
+    }
+
+    /// Does something as part of a call, in another task than the call's own.
+    pub async fn caused<T>(cause: Option<String>, work: impl Future<Output = T>) -> T {
+        match cause {
+            Some(cause) => CAUSE.scope(cause, work).await,
+            None => work.await,
+        }
+    }
+
+    /// The app offers something else from now on, so it says hello to every plugin again. Most apps never need this.
+    pub fn offer(&self, offers: Offers) {
+        let Some(inner) = self.inner() else { return };
+        let mut now = lock(&inner.offers);
+        if **now == offers {
+            return;
+        }
+        *now = Arc::new(offers);
+        drop(now);
+        for room in lock(&inner.rooms).open.values() {
+            room.talk.again();
         }
     }
 
     /// How it goes with every plugin that takes part.
     pub fn status(&self) -> Vec<Status> {
-        let Some(inner) = &self.0 else { return Vec::new() };
-        let mut all: Vec<_> = lock(&inner.rooms).values().map(|room| room.talk.status()).collect();
+        let Some(inner) = self.inner() else { return Vec::new() };
+        let rooms = lock(&inner.rooms);
+        let shut = rooms.shut.iter().map(|(id, why)| Status { id: id.clone(), up: false, waiting: 0, trouble: Some(why.clone()) });
+        let mut all: Vec<_> = rooms.open.values().map(|room| room.talk.status()).chain(shut).collect();
         all.sort_by(|a, b| a.id.cmp(&b.id));
         all
     }
@@ -234,12 +356,22 @@ impl Inner {
     async fn look(self: &Arc<Self>) {
         let programs = self.host.programs().await;
         let mut rooms = lock(&self.rooms);
-        rooms.retain(|_, room| programs.contains(&room.talk.program));
+        if rooms.stopped {
+            return;
+        }
+        rooms.open.retain(|_, room| programs.contains(&room.talk.program));
+        rooms.shut.clear();
         for program in programs {
-            if rooms.contains_key(&program.id) || !crate::is_id(&program.id) {
+            if rooms.open.contains_key(&program.id) || !crate::is_id(&program.id) {
                 continue;
             }
-            let Ok(kept) = self.kept(&program) else { continue };
+            let kept = match self.kept(&program) {
+                Ok(kept) => kept,
+                Err(error) => {
+                    rooms.shut.insert(program.id, format!("Its files in {} can’t be used: {error}", self.options.app.name));
+                    continue;
+                }
+            };
             let talk = Arc::new(Talk { program: program.clone(), kept, state: Mutex::default(), welcome: Notify::new(), lost: Notify::new() });
             let tasks = vec![
                 tokio::spawn(self.clone().greet(talk.clone())),
@@ -247,8 +379,17 @@ impl Inner {
                 tokio::spawn(self.clone().listen(talk.clone())),
                 tokio::spawn(self.clone().report(talk.clone())),
             ];
-            rooms.insert(program.id, Room { talk, tasks });
+            rooms.open.insert(program.id, Room { talk, tasks });
         }
+        for event in rooms.early.take().unwrap_or_default() {
+            rooms.deliver(&event);
+        }
+    }
+
+    /// Names and addresses don't stay for ever after a plugin is gone.
+    fn sweep(&self) {
+        let rooms = lock(&self.rooms);
+        keep::sweep(&self.options.folder, |id| rooms.open.contains_key(id));
     }
 
     fn kept(&self, program: &Program) -> std::io::Result<Arc<Kept>> {
@@ -294,25 +435,31 @@ impl Inner {
 
     /// Says hello whenever the plugin doesn't know the app yet.
     async fn greet(self: Arc<Self>, talk: Arc<Talk>) {
-        let hello = Hello { link: LINK, app: self.options.app.clone(), offers: self.options.offers.within(&talk.program.asks) };
         let mut pause = Pause::default();
         loop {
             if lock(&talk.state).epoch.is_some() {
                 talk.lost.notified().await;
+                // Also if a welcome came in the meantime: it was for what isn't true any more.
+                lock(&talk.state).epoch = None;
                 continue;
             }
+            let offers = lock(&self.offers).clone();
+            let hello = Hello { link: LINK, app: self.options.app.clone(), offers: offers.within(&talk.program.asks) };
             match self.post::<Welcome>(&talk, "link/hello", &hello, ANSWER).await {
                 Ok(welcome) if welcome.link == LINK && !welcome.epoch.is_empty() => {
                     pause = Pause::default();
-                    *lock(&talk.state) = State { epoch: Some(welcome.epoch), after: 0, trouble: None };
+                    let mut state = lock(&talk.state);
+                    (state.epoch, state.after) = (Some(welcome.epoch), 0);
+                    state.trouble[On::Hello as usize] = None;
+                    drop(state);
                     talk.welcome.notify_waiters();
                 }
                 Ok(_) => {
-                    talk.trouble("It speaks another version of “link”");
+                    talk.trouble(On::Hello, "It speaks another version of “link”");
                     pause.wait().await;
                 }
                 Err(why) => {
-                    talk.trouble(why);
+                    talk.trouble(On::Hello, why);
                     pause.wait().await;
                 }
             }
@@ -330,18 +477,19 @@ impl Inner {
                 waiting.first(BATCH, MAX_BODY / 2)
             };
             if events.is_empty() {
+                talk.well(On::Events);
                 let _ = tokio::time::timeout(Duration::from_secs(60), talk.kept.event.notified()).await;
                 continue;
             }
             match self.post::<Value>(&talk, "link/events", &Events { events: events.clone() }, ANSWER).await {
                 Ok(_) => {
                     pause = Pause::default();
-                    if let Err(error) = lock(&talk.kept.waiting).arrived(&events) {
-                        talk.trouble(format!("What arrived can't be written down: {error}"));
-                    }
+                    talk.well(On::Events);
+                    let written = lock(&talk.kept.waiting).arrived(&events);
+                    talk.wrote("What arrived", written);
                 }
                 Err(why) => {
-                    talk.lost(why);
+                    talk.lost(On::Events, why);
                     pause.wait().await;
                 }
             }
@@ -354,13 +502,24 @@ impl Inner {
         loop {
             let (epoch, after) = talk.welcomed().await;
             let ask = Ask { epoch: epoch.clone(), after, wait: HOLD };
-            match self.post::<Calls>(&talk, "link/calls", &ask, Duration::from_secs(HOLD + 10)).await {
-                Ok(calls) if calls.epoch == epoch => {
-                    pause = Pause::default();
-                    let mut calls = calls.calls;
-                    calls.sort_by_key(|call| call.n);
-                    for call in calls {
-                        let n = call.n;
+            let answer = self.post::<Row>(&talk, "link/calls", &ask, Duration::from_secs(HOLD + 10));
+            tokio::pin!(answer);
+            let answer = match tokio::time::timeout(HELD, &mut answer).await {
+                Ok(answer) => answer,
+                Err(_) => {
+                    talk.well(On::Calls);
+                    answer.await
+                }
+            };
+            let why = match answer {
+                Ok(row) if row.epoch == epoch => {
+                    let mut calls: Vec<_> = row.calls.iter().map(|call| (call["n"].as_u64().unwrap_or(0), call)).collect();
+                    let given = calls.len();
+                    calls.retain(|(n, _)| *n > after);
+                    // Without this it would give out the same again at once, and again.
+                    let stuck = calls.len() < given;
+                    calls.sort_by_key(|(n, _)| *n);
+                    for (n, call) in calls {
                         if !self.begin(&talk, call).await {
                             break;
                         }
@@ -369,39 +528,51 @@ impl Inner {
                             state.after = state.after.max(n);
                         }
                     }
-                }
-                Ok(_) => talk.lost("It was started again"),
-                Err(why) => {
-                    talk.lost(why);
+                    if !stuck {
+                        pause = Pause::default();
+                        talk.well(On::Calls);
+                        continue;
+                    }
+                    talk.trouble(On::Calls, format!("It gave out a call whose “n” isn’t above {after}, which was asked for"));
                     pause.wait().await;
+                    continue;
                 }
-            }
+                Ok(_) => "It was started again".into(),
+                Err(why) => why,
+            };
+            talk.lost(On::Calls, why);
+            pause.wait().await;
         }
     }
 
     /// False if it couldn't be written down. Then it isn't done, and comes again.
-    async fn begin(self: &Arc<Self>, talk: &Arc<Talk>, call: Call) -> bool {
-        if call.id.is_empty() || call.id.len() > 100 {
+    async fn begin(self: &Arc<Self>, talk: &Arc<Talk>, call: &Value) -> bool {
+        let id = call["id"].as_str().unwrap_or_default().to_owned();
+        if id.is_empty() || id.len() > 100 {
+            // Nobody could be told how it ended.
             return true;
         }
+        let Program { id: plugin, name, .. } = &talk.program;
+        let plugin_name = if name.trim().is_empty() { plugin } else { name };
+        let call = Call::read(call).map(|call| Call { plugin: plugin.clone(), plugin_name: plugin_name.clone(), ..call });
         // Waits for one of the others to end, before anything is written down.
         let Ok(slot) = talk.kept.slots.clone().acquire_owned().await else { return true };
-        match lock(&talk.kept.work).begin(&call.id) {
-            Ok(Begin::New) => {}
+        let begun = lock(&talk.kept.work).begin(&id);
+        match begun {
+            Ok(Begin::New) => talk.wrote("What it asked for", Ok(())),
             Ok(Begin::Busy) => return true,
             Ok(Begin::Known) => {
                 talk.kept.ended.notify_one();
                 return true;
             }
             Err(error) => {
-                talk.trouble(format!("What it asked for can't be written down: {error}"));
+                talk.wrote("What it asked for", Err(error));
                 return false;
             }
         }
         // A task of its own that outlives this one: a plugin that stops doesn't stop what it asked for.
         let (inner, talk) = (self.clone(), talk.clone());
         tokio::spawn(async move {
-            let id = call.id.clone();
             let work = tokio::spawn(CAUSE.scope(id.clone(), inner.clone().act(talk.program.asks.clone(), call)));
             let stop = work.abort_handle();
             let ended = match tokio::time::timeout(ACT, work).await {
@@ -413,27 +584,32 @@ impl Inner {
                 }
             };
             let done = match ended {
-                Ok(output) if serde_json::to_vec(&output).map_or(0, |bytes| bytes.len()) > MAX_BODY / 4 => Done { id, code: Some(Code::Broken), error: "There is more of it than fits into one answer. Ask for less".into(), ..Done::default() },
+                Ok(output) if serde_json::to_vec(&output).map_or(0, |bytes| bytes.len()) > MAX_ANSWER => Done { id, code: Some(Code::Broken), error: "There is more of it than fits into one answer. Ask for less".into(), ..Done::default() },
                 Ok(output) => Done { id, ok: true, output, ..Done::default() },
                 Err(refusal) => Done { id, code: Some(refusal.code), error: crate::wire::short(&refusal.error, 500), ..Done::default() },
             };
-            if let Err(error) = lock(&talk.kept.work).done(done) {
-                talk.trouble(format!("What was done can't be written down: {error}"));
-            }
+            let written = lock(&talk.kept.work).done(done);
+            talk.wrote("What was done", written);
             drop(slot);
             talk.kept.ended.notify_one();
         });
         true
     }
 
-    async fn act(self: Arc<Self>, asks: Asks, mut call: Call) -> Result<Value, Refusal> {
+    /// Whether the plugin may do this by what was agreed to a moment ago, after [`Inner::look`] looked.
+    async fn may_by_now(&self, plugin: &str, act: &str) -> bool {
+        self.host.programs().await.iter().any(|program| program.id == plugin && program.asks.may(act))
+    }
+
+    async fn act(self: Arc<Self>, asks: Asks, call: Result<Call, Refusal>) -> Result<Value, Refusal> {
         let app = &self.options.app.name;
-        if !asks.may(&call.act) {
+        let mut call = call?;
+        if !asks.may(&call.act) && !self.may_by_now(&call.plugin, &call.act).await {
             return Err(Refusal::new(Code::NotAsked, format!("The plugin didn't ask for “{}” when it was installed in {app}", call.act)));
         }
-        let act = self.options.offers.act(&call.act).ok_or_else(|| Refusal::missing(format!("{app} can't do “{}”", call.act)))?;
+        let offers = lock(&self.offers).clone();
+        let act = offers.act(&call.act).ok_or_else(|| Refusal::missing(format!("{app} can't do “{}”", call.act)))?;
         call.input = Value::Object(act.read(&call.input)?);
-        call.person = call.person.as_ref().and_then(|person| crate::Person::read(&serde_json::json!(person)));
         match (act.who, &call.person) {
             (Who::Person, None) => return Err(Refusal::wrong(format!("“{}” has to be done in the name of somebody", act.name))),
             (Who::App, Some(_)) => call.person = None,
@@ -449,18 +625,19 @@ impl Inner {
             talk.welcomed().await;
             let done = lock(&talk.kept.work).untold(4);
             if done.is_empty() {
+                talk.well(On::Done);
                 let _ = tokio::time::timeout(Duration::from_secs(60), talk.kept.ended.notified()).await;
                 continue;
             }
             match self.post::<Value>(&talk, "link/done", &Outcomes { done: done.clone() }, ANSWER).await {
                 Ok(_) => {
                     pause = Pause::default();
-                    if let Err(error) = lock(&talk.kept.work).told(&done) {
-                        talk.trouble(format!("What was reported can't be written down: {error}"));
-                    }
+                    talk.well(On::Done);
+                    let written = lock(&talk.kept.work).told(&done);
+                    talk.wrote("What was reported", written);
                 }
                 Err(why) => {
-                    talk.lost(why);
+                    talk.lost(On::Done, why);
                     pause.wait().await;
                 }
             }
@@ -486,15 +663,33 @@ impl Talk {
         }
     }
 
-    fn trouble(&self, why: impl Into<String>) {
-        lock(&self.state).trouble = Some(why.into());
+    fn trouble(&self, on: On, why: impl Into<String>) {
+        lock(&self.state).trouble[on as usize] = Some(why.into());
+    }
+
+    /// This works.
+    fn well(&self, on: On) {
+        lock(&self.state).trouble[on as usize] = None;
+    }
+
+    fn wrote(&self, what: &str, written: std::io::Result<()>) {
+        match written {
+            Ok(()) => self.well(On::Disk),
+            Err(error) => self.trouble(On::Disk, format!("{what} can’t be written down: {error}")),
+        }
     }
 
     /// It doesn't answer, so it has to be greeted again: it may be another start of it.
-    fn lost(&self, why: impl Into<String>) {
+    fn lost(&self, on: On, why: impl Into<String>) {
         let mut state = lock(&self.state);
         state.epoch = None;
-        state.trouble = Some(why.into());
+        state.trouble[on as usize] = Some(why.into());
+        self.lost.notify_one();
+    }
+
+    /// Greets it once more, though nothing is wrong with it.
+    fn again(&self) {
+        lock(&self.state).epoch = None;
         self.lost.notify_one();
     }
 
@@ -505,8 +700,18 @@ impl Talk {
         };
         let state = lock(&self.state);
         let given_up = (dropped > 0).then(|| format!("{dropped} events were given up, since it didn't take them for days"));
-        Status { id: self.program.id.clone(), up: state.epoch.is_some(), waiting, trouble: state.trouble.clone().or(given_up) }
+        let trouble = state.trouble.iter().flatten().next().cloned();
+        let up = state.epoch.is_some() && state.trouble[1..].iter().all(Option::is_none);
+        Status { id: self.program.id.clone(), up, waiting, trouble: trouble.or(given_up) }
     }
+}
+
+/// [`crate::Calls`] as it is read: one call that makes no sense doesn't stop those after it.
+#[derive(Default, Deserialize)]
+#[serde(default)]
+struct Row {
+    epoch: String,
+    calls: Vec<Value>,
 }
 
 /// Longer every time, up to a minute.
