@@ -668,6 +668,14 @@ fn tell(json: bool, line: &str) {
     }
 }
 
+/// Whether somebody agrees. A program that asked for JSON can't be asked, also where there is a terminal.
+fn agreed(yes: bool, json: bool, question: &str) -> Result<bool> {
+    if json && !yes {
+        bail!("pass --yes to confirm");
+    }
+    Ok(yes || confirm(question)?)
+}
+
 fn plugin_command(home: &Home, action: PluginsCmd, json: bool, reporter: &Reporter) -> Result<ExitCode> {
     match action {
         PluginsCmd::List => {
@@ -730,7 +738,7 @@ fn plugin_command(home: &Home, action: PluginsCmd, json: bool, reporter: &Report
             done(json, &lines)?;
         }
         PluginsCmd::Remove { id, yes } => {
-            if !yes && !confirm(&format!("Remove {id}? What it does stops, and Mint restarts for a moment. Songs it added stay."))? {
+            if !agreed(yes, json, &format!("Remove {id}? What it does stops, and Mint restarts for a moment. Songs it added stay."))? {
                 return Ok(ExitCode::SUCCESS);
             }
             let _lock = proc::lock(&home.run_lock(), "plugin")?;
@@ -776,7 +784,7 @@ fn install_plugin(home: &Home, offer: installs::Offer, yes: bool, json: bool, re
     for line in offer.lines(home) {
         tell(json, &line);
     }
-    if !yes && !confirm("Install it? Mint may restart for a moment.")? {
+    if !agreed(yes, json, "Install it? Mint may restart for a moment.")? {
         return Ok(Vec::new());
     }
     let fetched = offer.clone().fetch(&Ctx::load(home)?, reporter)?;
@@ -812,6 +820,7 @@ fn source_command(home: &Home, action: SourceCmd, json: bool, reporter: &Reporte
             home.ensure_layout()?;
             let address = match address {
                 Some(address) => address,
+                None if json => bail!("say the address of the source"),
                 None => ask("Address of the source: ")?,
             };
             let offer = sources::Offer::look(home, &address, deps::which_native("curl").as_deref())?;
@@ -819,7 +828,7 @@ fn source_command(home: &Home, action: SourceCmd, json: bool, reporter: &Reporte
                 tell(json, &line);
             }
             tell(json, "From now on, only lists and plugins signed with this key are accepted from there. Compare it with the one its maker gives.");
-            if !yes && !confirm(offer.question())? {
+            if !agreed(yes, json, offer.question())? {
                 return Ok(ExitCode::SUCCESS);
             }
             let name = offer.list.name.clone();

@@ -45,13 +45,14 @@ fn another_program_can_do_all_of_it_without_a_question() {
 
     // Without a yes there is a sentence, and nothing happens.
     let (answer, well) = mint(folder, &["source", "add", &source, "--json"]);
-    assert!(!well && answer["error"].as_str().unwrap().contains("--yes"), "{answer}");
+    assert!(!well && answer["error"] == "pass --yes to confirm", "also with a terminal: {answer}");
+    assert_eq!(mint(folder, &["source", "add", "--yes", "--json"]), (json!({ "error": "say the address of the source" }), false));
     let (answer, well) = mint(folder, &["source", "add", &source, "--yes", "--json"]);
     assert!(well && answer["ok"] == true, "{answer}");
     assert_eq!(mint(folder, &["source", "--json"]).0["items"][0]["name"], "Ada's");
     let item = || mint(folder, &["plugins", "list", "--json"]).0["items"][0].take();
     assert_eq!((&item()["id"], &item()["kind"], &item()["version"]), (&json!("bridge"), &json!("offered"), &json!("1.0")));
-    assert!(!mint(folder, &["plugins", "install", "bridge", "--json"]).1);
+    assert_eq!(mint(folder, &["plugins", "install", "bridge", "--json"]), (json!({ "error": "pass --yes to confirm" }), false));
     let (answer, well) = mint(folder, &["plugins", "install", "bridge", "--yes", "--json"]);
     assert!(well && answer["lines"][0] == "Installed Bridge 1.0.", "{answer}");
     assert_eq!((&item()["kind"], &item()["state"], &item()["newer"]), (&json!("installed"), &json!("stopped"), &Value::Null));
@@ -64,6 +65,7 @@ fn another_program_can_do_all_of_it_without_a_question() {
     let (answer, well) = mint(folder, &["plugins", "update", "bridge", "--yes", "--json"]);
     assert!(well && answer["waiting"] == json!([]) && item()["version"] == "1.1", "{answer}");
 
+    assert_eq!(mint(folder, &["plugins", "remove", "bridge", "--json"]), (json!({ "error": "pass --yes to confirm" }), false));
     let (answer, well) = mint(folder, &["plugins", "remove", "bridge", "--yes", "--json"]);
     assert!(well && answer["lines"][0] == "Removed bridge." && item()["kind"] == "offered", "{answer}");
     assert!(!mint(folder, &["plugins", "remove", "bridge", "--yes", "--json"]).1);
