@@ -2,7 +2,7 @@
 
 use crate::{
     api::{Api, ApiError},
-    auth::{self, Principal},
+    auth::Principal,
     schema,
     tools::{Tool, Who},
     Context,
@@ -57,18 +57,13 @@ pub(crate) fn who(ctx: &Context, principal: &Principal) -> Who {
     Who { id: principal.user_id.to_string(), name: principal.name.clone(), email: principal.email.clone(), role: principal.role.clone(), server: ctx.origin.clone() }
 }
 
-/// Run `work` as the member, with a session that exists only for the duration of the call.
+/// Run `work` as the member of a token.
 pub(crate) async fn as_member<F, Fut>(ctx: &Context, principal: &Principal, work: F) -> Result<Value, ApiError>
 where
     F: FnOnce(Api) -> Fut,
     Fut: std::future::Future<Output = Result<Value, ApiError>>,
 {
-    let cookie = auth::open_session(&ctx.db, principal.user_id)
-        .await
-        .map_err(|_| ApiError { status: 503, message: "Mint could not start a session.".into() })?;
-    let outcome = work(Api::new(ctx.api.clone(), ctx.origin.clone(), &cookie)).await;
-    auth::close_session(&ctx.db, &cookie).await;
-    outcome
+    crate::as_member(ctx.api.clone(), &ctx.db, &ctx.origin, principal.user_id, work).await?
 }
 
 async fn call_tool(ctx: &Context, principal: &Principal, params: &Value) -> Result<Value, (i32, String)> {

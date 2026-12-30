@@ -104,6 +104,7 @@ mod saved_albums;
 mod search_requests;
 pub mod song_admin;
 mod song_credits;
+mod song_names;
 pub mod song_sort;
 mod sources;
 mod station_spec;
