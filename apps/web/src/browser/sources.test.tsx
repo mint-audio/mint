@@ -13,7 +13,7 @@ import { browserSession } from "./auth-api";
 import { loadLibraryArtistLink, loadAlbum } from "./catalog-api";
 import { findSongs, ofKind } from "./find-music";
 import { HomeEmpty } from "./home";
-import { brings, shelved } from "./plugins-admin";
+import { brings, Linked, shelved } from "./plugins-admin";
 import { canRadio, currentSources, setSources } from "@mint/client/plugins";
 
 const user = { id: "00000000-0000-4000-8000-000000000001", name: "Ada", email: "ada@example.test", role: "user", status: "active" };
@@ -102,6 +102,11 @@ test("a program says what it brings like any other plugin", () => {
 
 test("plugins stand on shelves by what they do, each once, and none gets lost", () => {
   const plugin = (name: string, resources: string[], feature: { id: string } | null = null) => ({ name, resources, feature }) as Parameters<typeof shelved>[0][number];
-  const out = shelved([plugin("Mix", [], { id: "mix" }), plugin("Free music", ["catalog", "meta", "stream"]), plugin("Words", ["lyrics"]), plugin("DJ", [], { id: "dj" }), plugin("Archive", ["music"], { id: "archive" }), plugin("Odd", []), { ...plugin("Spotify", [], { id: "spotify" }), import: true }]);
-  assert.deepEqual(out.map(({ title, plugins }) => [title, plugins.map(({ name }) => name)]), [["Where music comes from", ["Archive", "Free music"]], ["Bring what you have", ["Spotify"]], ["New things to do", ["DJ", "Mix"]], ["Lyrics and details", ["Words"]], ["Other", ["Odd"]]]);
+  const out = shelved([plugin("Mix", [], { id: "mix" }), plugin("Free music", ["catalog", "meta", "stream"]), plugin("Words", ["lyrics"]), plugin("DJ", [], { id: "dj" }), plugin("Archive", ["music"], { id: "archive" }), plugin("Odd", []), { ...plugin("Spotify", [], { id: "spotify" }), import: true }, { ...plugin("Bridge", []), link: { says: [] } }, { ...plugin("Radio", ["catalog"]), link: { says: [] } }]);
+  assert.deepEqual(out.map(({ title, plugins }) => [title, plugins.map(({ name }) => name)]), [["Where music comes from", ["Archive", "Free music", "Radio"]], ["Bring what you have", ["Spotify"]], ["New things to do", ["DJ", "Mix"]], ["Lyrics and details", ["Words"]], ["Together with other apps", ["Bridge"]], ["Other", ["Odd"]]]);
+});
+
+test("an administrator reads what a plugin hears and does", () => {
+  assert.match(render(createElement(Linked, { says: ["Hears when: somebody liked a song.", "Can: pause the music."] })), /Hears when: somebody liked a song\..*Can: pause the music\./);
+  assert.doesNotMatch(render(createElement(Linked, { says: [] })), /<ul/);
 });

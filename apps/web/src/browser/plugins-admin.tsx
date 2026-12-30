@@ -16,7 +16,7 @@ import { AdminHeader, dangerFill, Field, field, panel, primary, secondary } from
 type About = { key: string; name: string; version: string; description: string; logo: string | null; host: string; url: string; /** On the owner's own network. */ private: boolean;
   /** Those of a plugin that the launcher runs are "music", "download" and "video". */ resources: ("catalog" | "meta" | "stream" | "lyrics" | "music" | "download" | "video")[]; shelves: string[]; search: boolean };
 /** A program runs next to Mint and has no address; the launcher installs and removes it. */
-type Plugin = Omit<About, "host" | "url"> & { host: string | null; program?: boolean; /** It adds pages and more of its own. */ feature?: { id: string } | null; /** "launcher": it isn't in Mint's own list. */ managed?: string | null; /** It brings playlists and likes from elsewhere. */ import?: boolean; id: string; enabled: boolean; songs: number; trouble: string | null; troubleAt: string | null };
+type Plugin = Omit<About, "host" | "url"> & { host: string | null; program?: boolean; /** It adds pages and more of its own. */ feature?: { id: string } | null; /** "launcher": it isn't in Mint's own list. */ managed?: string | null; /** It brings playlists and likes from elsewhere. */ import?: boolean; /** It connects Mint with other apps; what it hears and does there. */ link?: { says: string[] } | null; id: string; enabled: boolean; songs: number; trouble: string | null; troubleAt: string | null };
 const at = "/api/admin/plugins";
 /** Search and the rest show or hide themselves by what the plugins offer. */
 const noticed = () => void browserSession().catch(() => undefined);
@@ -40,15 +40,19 @@ function Logo({ plugin }: { plugin: Pick<Plugin, "logo" | "name" | "feature"> })
 
 const Brings = ({ plugin }: { plugin: Pick<About, "resources" | "shelves" | "search"> }) => <ul aria-label="Brings" className="mt-3 flex flex-wrap gap-2">{brings(plugin).map((text) => <li key={text} className="flex items-center gap-1.5 rounded-full bg-hover px-3 py-1 text-xs font-semibold"><Check className="size-3.5 text-mint" aria-hidden />{text}</li>)}</ul>;
 
+/** What a plugin that connects Mint with other apps hears of members, and does for them. */
+export const Linked = ({ says }: { says: string[] }) => says.length ? <ul aria-label="Hears and does" className="mt-3 space-y-1 text-sm text-muted">{says.map((line) => <li key={line}>{line}</li>)}</ul> : null;
+
 /** The shelves of this page, by what a plugin does, so that everybody's plugins find their place. The first that fits counts. */
-const SHELVES: { title: string; text: string; fits(plugin: Pick<Plugin, "resources" | "feature" | "import">): boolean }[] = [
+const SHELVES: { title: string; text: string; fits(plugin: Pick<Plugin, "resources" | "feature" | "import" | "link">): boolean }[] = [
   { title: "Where music comes from", text: "Songs to find and play.", fits: ({ resources }) => ["catalog", "stream", "music", "download", "video"].some((name) => (resources as string[]).includes(name)) },
   { title: "Bring what you have", text: "Playlists and likes from other services.", fits: ({ import: brings }) => !!brings },
   { title: "New things to do", text: "Pages and features of their own.", fits: ({ feature }) => !!feature },
   { title: "Lyrics and details", text: "What there is to know about a song.", fits: ({ resources }) => resources.includes("lyrics") || resources.includes("meta") },
+  { title: "Together with other apps", text: "What happens here reaches them, and they can do things here.", fits: ({ link }) => !!link },
   { title: "Other", text: "", fits: () => true },
 ];
-export function shelved<T extends Pick<Plugin, "resources" | "feature" | "import" | "name">>(plugins: T[]) {
+export function shelved<T extends Pick<Plugin, "resources" | "feature" | "import" | "link" | "name">>(plugins: T[]) {
   const left = [...plugins].sort((a, b) => a.name.localeCompare(b.name));
   return SHELVES.map(({ title, text, fits }) => ({ title, text, plugins: left.filter(fits).map((plugin) => left.splice(left.indexOf(plugin), 1)[0]!) })).filter(({ plugins }) => plugins.length);
 }
@@ -81,8 +85,9 @@ export function BrowserPluginsAdmin({ user }: { user: BrowserUser }) {
         {plugin.description && <p className="mt-3 text-sm text-muted">{plugin.description}</p>}
         {brings(plugin).length > 0 && <Brings plugin={plugin} />}
         {plugin.feature && <FeatureAdminLine id={plugin.feature.id} />}
+        {plugin.link && <Linked says={plugin.link.says} />}
         {plugin.trouble && plugin.enabled && <p role="status" className="mt-3 flex items-start gap-2 text-sm text-warn"><AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden /><span>{plugin.trouble}{plugin.troubleAt ? ` (${ago(Date.parse(plugin.troubleAt))})` : ""}</span></p>}
-        <div className="mt-auto flex items-center justify-between gap-3 pt-4"><p className="text-sm text-muted tabular-nums">{plugin.songs ? `${plugin.songs.toLocaleString()} ${plugin.songs === 1 ? "song" : "songs"} kept here` : plugin.feature && !plugin.resources.length ? "" : listed(plugin) ? "No songs kept yet" : ""}</p>
+        <div className="mt-auto flex items-center justify-between gap-3 pt-4"><p className="text-sm text-muted tabular-nums">{plugin.songs ? `${plugin.songs.toLocaleString()} ${plugin.songs === 1 ? "song" : "songs"} kept here` : listed(plugin) && plugin.resources.length ? "No songs kept yet" : ""}</p>
           {!listed(plugin) ? <p className="text-right text-sm text-muted">Managed in the launcher</p> : plugin.program ? <p className="text-right text-sm text-muted">Remove it in the launcher</p> : <button type="button" aria-label={`Remove ${plugin.name}`} title="Remove" className="grid size-11 place-items-center rounded-full text-muted hover:bg-hover hover:text-fg" onClick={() => setLeaving(plugin)}><Trash2 className="size-4" aria-hidden /></button>}</div></li>)}</ul></section>)}</div>}
     {adding && <Adder close={() => setAdding(false)} added={(name) => { setAdding(false); showToast(`${name} is on. Its music is on Home.`, "success"); void load().then(noticed); }} />}
     {leaving && <Dialog open title={`Remove ${leaving.name}?`} onOpenChange={() => setLeaving(null)}><p className="text-muted">Its shelves and search results go away. The {leaving.songs ? `${leaving.songs.toLocaleString()} ` : ""}songs people already added stay in Mint.</p>
