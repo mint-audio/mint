@@ -6,7 +6,7 @@ use ed25519_dalek::{Signature, VerifyingKey};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
-use crate::PROTOCOL;
+use crate::{Asks, PROTOCOL};
 
 pub const LIST: &str = "mint-source.json";
 pub const SIGNATURE: &str = "mint-source.json.sig";
@@ -51,6 +51,14 @@ pub struct Version {
     /// What a plugin that is a feature wants; see [`crate::feature::sentences`]. Older lists have none.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub asks: Vec<String>,
+    /// What it hears and does, when `asks` names `link`; see [`crate::link`]. One that can't be read is none, and then the
+    /// package is refused, not the list.
+    #[serde(default, skip_serializing_if = "Option::is_none", deserialize_with = "readable")]
+    pub link: Option<Asks>,
+}
+
+fn readable<'de, D: serde::Deserializer<'de>>(from: D) -> Result<Option<Asks>, D::Error> {
+    Ok(serde_json::from_value(serde_json::Value::deserialize(from)?).ok())
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq)]
@@ -121,6 +129,7 @@ impl List {
                     version_numbers(&version.version).is_some()
                         && version.asks.len() <= 60
                         && version.asks.iter().all(|ask| shows_well(ask, 60))
+                        && version.link.iter().flat_map(|link| link.hears.iter().chain(&link.acts)).all(|name| shows_well(name, 90))
                         && version.packages.values().all(|package| safe_file(&package.file) && package.bytes <= PACKAGE_LIMIT)
                 });
             ensure!(valid, "its list has an entry that makes no sense (number {})", index + 1);
@@ -231,7 +240,8 @@ mod tests {
         let mut wants = list.clone();
         wants["plugins"][0]["versions"][0]["asks"] = serde_json::json!(["data", "shows:page"]);
         assert_eq!(parse(&wants).unwrap().plugins[0].versions[0].asks, ["data", "shows:page"]);
-        assert!(!serde_json::to_string(&ok).unwrap().contains("asks"), "other lists stay as they are");
+        let same = serde_json::to_string(&ok).unwrap();
+        assert!(!same.contains("asks") && !same.contains("link"), "other lists stay as they are");
         // What a Mint from before features reads of it.
         #[derive(Deserialize)]
         struct Before {
@@ -242,6 +252,13 @@ mod tests {
         assert_eq!((before.version.as_str(), before.packages.len()), ("1.0", 1));
         wants["plugins"][0]["versions"][0]["asks"] = serde_json::json!(["\u{1b}[2J"]);
         assert!(parse(&wants).is_err());
+        let mut links = list.clone();
+        links["plugins"][0]["versions"][0]["link"] = serde_json::json!({"version": 1, "hears": ["song.*"], "acts": []});
+        assert_eq!(parse(&links).unwrap().plugins[0].versions[0].link.as_ref().unwrap().hears, ["song.*"]);
+        links["plugins"][0]["versions"][0]["link"] = serde_json::json!("something of tomorrow");
+        assert_eq!(parse(&links).unwrap().plugins[0].versions[0].link, None, "the rest of the list still counts");
+        links["plugins"][0]["versions"][0]["link"] = serde_json::json!({"version": 1, "hears": ["\u{1b}[2J"]});
+        assert!(parse(&links).is_err());
         let mut twice = list.clone();
         twice["plugins"] = serde_json::json!([list["plugins"][0], list["plugins"][0]]);
         assert!(parse(&twice).is_err());

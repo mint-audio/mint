@@ -1,0 +1,380 @@
+//! What must outlive the app: events that haven't arrived yet, and which calls were begun and how they ended.
+//! Two small files of lines per plugin. A line that was cut off when the computer went down is skipped.
+
+use std::collections::{HashMap, HashSet, VecDeque};
+use std::fs::{self, File, OpenOptions};
+use std::io::{self, BufRead, BufReader, Write};
+use std::path::{Path, PathBuf};
+
+use serde::{de::DeserializeOwned, Deserialize, Serialize};
+
+use crate::{Asks, Code, Done, Event};
+
+/// Events that a plugin didn't take are kept this long, and this many of them.
+pub(crate) const EVENT_AGE_MS: i64 = 7 * 24 * 60 * 60 * 1_000;
+pub(crate) const EVENTS: usize = 10_000;
+/// How many calls are remembered.
+const CALLS: usize = 2_000;
+
+#[derive(Deserialize, Serialize)]
+#[serde(rename_all = "lowercase")]
+enum EventLine {
+    Event(Box<Event>),
+    Arrived(String),
+}
+
+#[derive(Deserialize, Serialize)]
+#[serde(rename_all = "lowercase")]
+enum CallLine {
+    Begun(String),
+    Done(Done),
+    /// The plugin knows how it ended.
+    Told(String),
+}
+
+fn private(path: &Path, truncate: bool) -> io::Result<File> {
+    let mut options = OpenOptions::new();
+    options.create(true).write(true).append(!truncate).truncate(truncate);
+    #[cfg(unix)]
+    std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
+    options.open(path)
+}
+
+fn read<T: DeserializeOwned>(path: &Path) -> io::Result<Vec<T>> {
+    let file = match File::open(path) {
+        Ok(file) => file,
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(Vec::new()),
+        Err(error) => return Err(error),
+    };
+    let lines = BufReader::new(file).split(b'\n').collect::<io::Result<Vec<_>>>()?;
+    Ok(lines.iter().filter_map(|line| serde_json::from_slice(line).ok()).collect())
+}
+
+/// Lines that are only ever added to, until the file is written anew.
+struct Lines {
+    path: PathBuf,
+    file: Option<File>,
+    count: usize,
+}
+
+impl Lines {
+    fn add<T: Serialize>(&mut self, line: &T) -> io::Result<()> {
+        if self.file.is_none() {
+            let mut file = private(&self.path, false)?;
+            // Behind a line that was cut off, a new one would be lost with it.
+            file.write_all(b"\n")?;
+            self.file = Some(file);
+        }
+        let mut bytes = serde_json::to_vec(line)?;
+        bytes.push(b'\n');
+        self.count += 1;
+        self.file.as_mut().map_or(Ok(()), |file| file.write_all(&bytes))
+    }
+
+    fn renew<T: Serialize>(&mut self, lines: impl Iterator<Item = T>) -> io::Result<()> {
+        let next = self.path.with_extension("next");
+        let mut bytes = Vec::new();
+        let mut count = 0;
+        for line in lines {
+            serde_json::to_writer(&mut bytes, &line)?;
+            bytes.push(b'\n');
+            count += 1;
+        }
+        let mut file = private(&next, true)?;
+        file.write_all(&bytes)?;
+        file.sync_all()?;
+        fs::rename(&next, &self.path)?;
+        self.file = None;
+        self.count = count;
+        Ok(())
+    }
+}
+
+/// Events on their way to one plugin, the oldest first.
+pub(crate) struct Waiting {
+    lines: Lines,
+    events: VecDeque<Event>,
+    /// How many were given up since the start.
+    pub dropped: u64,
+}
+
+impl Waiting {
+    pub fn open(folder: &Path, plugin: &str) -> io::Result<Self> {
+        let path = folder.join(format!("{plugin}.events"));
+        let (mut events, mut arrived) = (VecDeque::new(), HashSet::new());
+        for line in read::<EventLine>(&path)? {
+            match line {
+                EventLine::Event(event) => events.push_back(*event),
+                EventLine::Arrived(id) => drop(arrived.insert(id)),
+            }
+        }
+        events.retain(|event| !arrived.contains(&event.id));
+        let mut lines = Lines { path, file: None, count: 0 };
+        lines.renew(events.iter().map(|event| EventLine::Event(Box::new(event.clone()))))?;
+        Ok(Self { lines, events, dropped: 0 })
+    }
+
+    /// Drops what the plugin no longer asks to hear.
+    pub fn only(&mut self, asks: &Asks) -> io::Result<()> {
+        let before = self.events.len();
+        self.events.retain(|event| asks.hears(&event.event));
+        if self.events.len() == before { Ok(()) } else { self.lines.renew(self.events.iter().map(|event| EventLine::Event(Box::new(event.clone())))) }
+    }
+
+    /// Even if the disk is full, the event is still on its way for as long as the app runs.
+    pub fn add(&mut self, event: Event, now: i64) -> io::Result<()> {
+        let written = self.lines.add(&EventLine::Event(Box::new(event.clone())));
+        self.events.push_back(event);
+        self.tidy(now);
+        written
+    }
+
+    pub fn tidy(&mut self, now: i64) {
+        while self.events.len() > EVENTS || self.events.front().is_some_and(|event| event.at < now - EVENT_AGE_MS) {
+            if let Some(event) = self.events.pop_front() {
+                let _ = self.lines.add(&EventLine::Arrived(event.id));
+                self.dropped += 1;
+            }
+        }
+    }
+
+    pub fn first(&self, most: usize, bytes: usize) -> Vec<Event> {
+        let mut room = bytes;
+        let fits = |event: &&Event| {
+            let size = serde_json::to_vec(event).map_or(0, |event| event.len());
+            let fits = size <= room;
+            room = room.saturating_sub(size);
+            fits
+        };
+        let some: Vec<_> = self.events.iter().take(most).take_while(fits).cloned().collect();
+        // One that is too large by itself still has to leave, or nothing ever would.
+        if some.is_empty() { self.events.front().cloned().into_iter().collect() } else { some }
+    }
+
+    pub fn arrived(&mut self, events: &[Event]) -> io::Result<()> {
+        let ids: HashSet<_> = events.iter().map(|event| event.id.as_str()).collect();
+        self.events.retain(|event| !ids.contains(event.id.as_str()));
+        if self.lines.count > 200 && self.lines.count > self.events.len() * 2 {
+            return self.lines.renew(self.events.iter().map(|event| EventLine::Event(Box::new(event.clone()))));
+        }
+        events.iter().try_for_each(|event| self.lines.add(&EventLine::Arrived(event.id.clone())))
+    }
+
+    pub fn len(&self) -> usize {
+        self.events.len()
+    }
+}
+
+/// What a plugin asked for, so that nothing is done twice.
+pub(crate) struct Work {
+    lines: Lines,
+    order: VecDeque<String>,
+    /// None while it is being done.
+    calls: HashMap<String, Option<Done>>,
+    /// Ended, but the plugin doesn't know yet.
+    untold: VecDeque<String>,
+}
+
+pub(crate) enum Begin {
+    New,
+    /// It is being done right now.
+    Busy,
+    Known,
+}
+
+impl Work {
+    /// `app` is the app's name, for the sentence about calls that were interrupted.
+    pub fn open(folder: &Path, plugin: &str, app: &str) -> io::Result<Self> {
+        let path = folder.join(format!("{plugin}.calls"));
+        let mut work = Self { lines: Lines { path, file: None, count: 0 }, order: VecDeque::new(), calls: HashMap::new(), untold: VecDeque::new() };
+        for line in read::<CallLine>(&work.lines.path)? {
+            match line {
+                CallLine::Begun(id) => work.know(&id, None),
+                CallLine::Done(done) => {
+                    let id = done.id.clone();
+                    work.know(&id, Some(done));
+                    work.untold.push_back(id);
+                }
+                CallLine::Told(id) => work.untold.retain(|untold| *untold != id),
+            }
+        }
+        for (id, done) in &mut work.calls {
+            if done.is_none() {
+                let error = format!("{app} stopped while it did this. Look there whether it was done");
+                *done = Some(Done { id: id.clone(), code: Some(Code::Unsure), error, ..Done::default() });
+                work.untold.push_back(id.clone());
+            }
+        }
+        let calls = &work.calls;
+        work.untold.retain(|id| calls.contains_key(id));
+        work.renew()?;
+        Ok(work)
+    }
+
+    fn renew(&mut self) -> io::Result<()> {
+        let mut lines = Vec::new();
+        for id in &self.order {
+            match self.calls.get(id) {
+                Some(Some(done)) => {
+                    lines.push(CallLine::Done(done.clone()));
+                    if !self.untold.contains(id) {
+                        lines.push(CallLine::Told(id.clone()));
+                    }
+                }
+                Some(None) => lines.push(CallLine::Begun(id.clone())),
+                None => {}
+            }
+        }
+        self.lines.renew(lines.into_iter())
+    }
+
+    fn know(&mut self, id: &str, done: Option<Done>) {
+        if self.calls.insert(id.into(), done).is_none() {
+            self.order.push_back(id.into());
+        }
+        while self.order.len() > CALLS {
+            // Never forget one that is still being done or that the plugin still waits for.
+            let old = self.order.iter().position(|id| matches!(self.calls.get(id), Some(Some(_))) && !self.untold.contains(id));
+            match old.and_then(|at| self.order.remove(at)) {
+                Some(id) => drop(self.calls.remove(&id)),
+                None => break,
+            }
+        }
+    }
+
+    /// Writes down that it is begun. Fails if that can't be written: then it mustn't be begun.
+    pub fn begin(&mut self, id: &str) -> io::Result<Begin> {
+        match self.calls.get(id) {
+            Some(None) => return Ok(Begin::Busy),
+            Some(Some(_)) => {
+                // It asks again, so it can't have heard.
+                if !self.untold.iter().any(|untold| untold == id) {
+                    self.untold.push_back(id.into());
+                }
+                return Ok(Begin::Known);
+            }
+            None => {}
+        }
+        self.lines.add(&CallLine::Begun(id.into()))?;
+        self.know(id, None);
+        Ok(Begin::New)
+    }
+
+    pub fn done(&mut self, done: Done) -> io::Result<()> {
+        let written = self.lines.add(&CallLine::Done(done.clone()));
+        self.untold.push_back(done.id.clone());
+        let id = done.id.clone();
+        self.know(&id, Some(done));
+        written
+    }
+
+    pub fn untold(&self, most: usize) -> Vec<Done> {
+        self.untold.iter().take(most).filter_map(|id| self.calls.get(id).cloned().flatten()).collect()
+    }
+
+    pub fn told(&mut self, all: &[Done]) -> io::Result<()> {
+        self.untold.retain(|id| !all.iter().any(|done| done.id == *id));
+        for done in all {
+            self.lines.add(&CallLine::Told(done.id.clone()))?;
+        }
+        if self.lines.count > CALLS * 4 { self.renew() } else { Ok(()) }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn folder(name: &str) -> PathBuf {
+        let folder = std::env::temp_dir().join(format!("apothecary-link-{}-{name}", uuid::Uuid::new_v4()));
+        fs::create_dir_all(&folder).unwrap();
+        folder
+    }
+
+    fn event(id: &str, at: i64) -> Event {
+        Event { id: id.into(), at, ..Event::new("a.b", id) }
+    }
+
+    #[test]
+    fn events_wait_through_a_restart() {
+        let folder = folder("events");
+        let mut waiting = Waiting::open(&folder, "p").unwrap();
+        for id in ["a", "b", "c"] {
+            waiting.add(event(id, 1_000), 1_000).unwrap();
+        }
+        let first = waiting.first(2, 1 << 20);
+        waiting.arrived(&first[..1]).unwrap();
+        drop(waiting);
+        // The computer went down in the middle of a line.
+        private(&folder.join("p.events"), false).unwrap().write_all(b"{\"event\":{\"id\":\"half").unwrap();
+        let mut waiting = Waiting::open(&folder, "p").unwrap();
+        assert_eq!(waiting.first(9, 1 << 20).iter().map(|event| event.id.as_str()).collect::<Vec<_>>(), ["b", "c"]);
+        waiting.add(event("d", 2_000), 2_000).unwrap();
+        assert_eq!(Waiting::open(&folder, "p").unwrap().len(), 3);
+        fs::remove_dir_all(folder).unwrap();
+    }
+
+    #[test]
+    fn old_ones_and_too_many_are_given_up() {
+        let folder = folder("old");
+        let mut waiting = Waiting::open(&folder, "p").unwrap();
+        waiting.add(event("old", 0), 0).unwrap();
+        waiting.add(event("new", EVENT_AGE_MS + 1), EVENT_AGE_MS + 1).unwrap();
+        assert_eq!((waiting.len(), waiting.dropped), (1, 1));
+        fs::remove_dir_all(folder).unwrap();
+    }
+
+    #[test]
+    fn a_batch_has_a_size_and_never_stays_empty() {
+        let folder = folder("size");
+        let mut waiting = Waiting::open(&folder, "p").unwrap();
+        for id in ["a", "b", "c"] {
+            waiting.add(event(id, 0).text("x".repeat(1_000)), 0).unwrap();
+        }
+        assert_eq!(waiting.first(50, 2_500).len(), 2);
+        assert_eq!(waiting.first(50, 10).len(), 1);
+        fs::remove_dir_all(folder).unwrap();
+    }
+
+    #[test]
+    fn nothing_is_done_twice() {
+        let folder = folder("calls");
+        let mut work = Work::open(&folder, "p", "Nettle").unwrap();
+        assert!(matches!(work.begin("one").unwrap(), Begin::New));
+        assert!(matches!(work.begin("one").unwrap(), Begin::Busy));
+        work.done(Done { id: "one".into(), ok: true, ..Done::default() }).unwrap();
+        assert!(matches!(work.begin("two").unwrap(), Begin::New));
+        // Nettle is killed while it does the second.
+        drop(work);
+        let mut work = Work::open(&folder, "p", "Nettle").unwrap();
+        let mut untold = work.untold(9);
+        untold.sort_by(|a, b| a.id.cmp(&b.id));
+        assert!(untold[0].ok);
+        assert_eq!((untold[1].id.as_str(), untold[1].code), ("two", Some(Code::Unsure)));
+        work.told(&untold).unwrap();
+        drop(work);
+        let mut work = Work::open(&folder, "p", "Nettle").unwrap();
+        assert!(work.untold(9).is_empty());
+        assert!(matches!(work.begin("one").unwrap(), Begin::Known));
+        assert_eq!(work.untold(9).len(), 1, "it asked again, so it is told again");
+        fs::remove_dir_all(folder).unwrap();
+    }
+
+    #[test]
+    fn it_forgets_the_oldest_but_nothing_open() {
+        let folder = folder("many");
+        let mut work = Work::open(&folder, "p", "Nettle").unwrap();
+        work.begin("open").unwrap();
+        for n in 0..CALLS + 10 {
+            let id = format!("n{n}");
+            work.begin(&id).unwrap();
+            let done = Done { id, ok: true, ..Done::default() };
+            work.done(done.clone()).unwrap();
+            work.told(&[done]).unwrap();
+        }
+        assert_eq!(work.order.len(), CALLS);
+        assert!(matches!(work.begin("open").unwrap(), Begin::Busy));
+        assert!(matches!(work.begin("n0").unwrap(), Begin::New));
+        fs::remove_dir_all(folder).unwrap();
+    }
+}

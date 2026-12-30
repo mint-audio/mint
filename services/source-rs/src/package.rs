@@ -8,7 +8,7 @@ use crate::feature::{new_asks, sentences};
 use crate::list::{shows_well, List, Package, Plugin};
 use crate::manifest::Manifest;
 use crate::store::{pick, Answer, Source};
-use crate::{web, write_private};
+use crate::{link, web, write_private, Asks};
 
 pub const PROGRAM_LIMIT: u64 = 512 << 20;
 const MANIFEST_LIMIT: u64 = 64 << 10;
@@ -99,6 +99,8 @@ pub struct Offer {
     pub version: String,
     /// What this version wants as a feature of Mint, as its list says.
     pub asks: Vec<String>,
+    /// What it hears and does, as its list says.
+    pub link: Option<Asks>,
     package: Package,
 }
 
@@ -118,8 +120,12 @@ impl Offer {
                 format!("{} doesn't offer {} {wanted}, only {}", source.name, plugin.name, there.join(", "))
             })?,
         };
-        let asks = plugin.versions.iter().find(|known| known.version == version).map(|known| known.asks.clone()).unwrap_or_default();
-        Ok(Some(Self { source: source.clone(), version: version.into(), asks, package: package.clone(), plugin: plugin.clone() }))
+        let known = plugin.versions.iter().find(|known| known.version == version);
+        let (asks, link) = known.map(|known| (known.asks.clone(), known.link.clone())).unwrap_or_default();
+        if let Some(why) = link.as_ref().and_then(link::obstacle) {
+            bail!("{} {version} from {} can't be installed: it {why}", plugin.name, source.name);
+        }
+        Ok(Some(Self { source: source.clone(), version: version.into(), asks, link, package: package.clone(), plugin: plugin.clone() }))
     }
 
     /// What it is and who made it, to know before agreeing.
@@ -131,8 +137,13 @@ impl Offer {
             lines.push(plugin.description.clone());
         }
         lines.push(format!("Offers: {}", plugin.does.join(", ")));
-        lines.extend(sentences(&self.asks));
+        lines.extend(self.says());
         lines
+    }
+
+    /// What it wants, in sentences.
+    pub fn says(&self) -> Vec<String> {
+        sentences(&self.asks).into_iter().chain(self.link.iter().flat_map(link::sentences)).collect()
     }
 
     /// Downloads the package to the new file `package`, checks it and unpacks it into `files`.
@@ -148,7 +159,7 @@ impl Offer {
             self.version
         );
         ensure!(
-            new_asks(&self.asks, &manifest.asks()).is_empty(),
+            new_asks(&self.asks, &manifest.asks()).is_empty() && link::beyond(self.link.as_ref(), manifest.link()).is_empty(),
             "the package was refused: it asks for more than its source says. Its maker has to build the source again with a newer Mint"
         );
         ensure!(shows_well(&manifest.name, 80), "the package was refused: its name is not valid");

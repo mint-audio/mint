@@ -1,0 +1,23 @@
+[package]
+name = "apothecary-link"
+version = "1.0.0"
+edition = "2021"
+license = "MIT"
+publish = false
+description = "The part of the plugin system that is the same in every Apothecary app: a plugin hears what happens in an app, and does things in it"
+
+[features]
+# A made-up plugin that speaks the other side, for tests.
+fake = ["dep:axum"]
+
+[dependencies]
+axum = { version = "0.8", optional = true }
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "json"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["macros", "net", "rt", "sync", "time"] }
+uuid = { version = "1", features = ["v4"] }
+
+[dev-dependencies]
+apothecary-link = { path = ".", features = ["fake"] }
+tokio = { version = "1", features = ["rt-multi-thread"] }
