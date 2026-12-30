@@ -16,6 +16,7 @@ use mint_mcp::{Api, ApiError};
 use serde_json::{json, Value};
 use std::{
     collections::HashMap,
+    os::unix::fs::DirBuilderExt,
     path::Path as FsPath,
     sync::{LazyLock, Mutex, OnceLock},
 };
@@ -85,7 +86,7 @@ pub(super) fn start(state: &State, router: &Router) {
     let app = App { id: mint_sources::link::APP.into(), name: mint_sources::link::NAME.into(), version: version().into(), address: state.links.page("") };
     let options = Options { app, offers: mint_sources::link::offers(), folder: folder.clone(), header: PROTOCOL };
     let here = Here { state: state.clone(), router: router.clone(), known: Arc::default() };
-    match Link::start(options, here).and_then(|link| writable(&folder).map(|()| link)) {
+    match writable(&folder).and_then(|()| Link::start(options, here)) {
         Ok(link) => {
             let (sender, told) = mpsc::unbounded_channel();
             tokio::spawn(told::run(state.clone(), link.clone(), told));
@@ -99,8 +100,9 @@ pub(super) fn start(state: &State, router: &Router) {
     }
 }
 
-/// A plugin would only be passed over in silence.
+/// Sees to the folder before anything talks to a plugin: what can't be written down is lost without a word.
 fn writable(folder: &FsPath) -> std::io::Result<()> {
+    std::fs::DirBuilder::new().recursive(true).mode(0o700).create(folder)?;
     let probe = folder.join(".probe");
     std::fs::write(&probe, "")?;
     std::fs::remove_file(probe)

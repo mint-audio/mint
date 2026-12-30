@@ -392,6 +392,21 @@ async fn an_administrator_sees_what_it_does_and_can_switch_it_off() -> Result<()
     Ok(())
 }
 
+#[tokio::test]
+async fn nothing_is_told_where_it_cannot_be_written_down() -> Result<()> {
+    let world = world(&["member.joined"], &["player.now"], false).await?;
+    let file = world.state.links.0.file.with_file_name("elsewhere").join("plugins.json");
+    // Nobody can write to this file, whoever they are.
+    std::fs::create_dir_all(file.with_file_name("link/.probe"))?;
+    std::fs::copy(&world.state.links.0.file, &file)?;
+    let state = world.state.clone().with_links(file);
+    start(&state, &Router::new());
+    let trouble = state.links.trouble("fake").context("nobody is told why")?;
+    ensure!(trouble.starts_with("Mint can’t write down what it hears and does, so it does neither (") && trouble.ends_with("run/link of this installation."), "{trouble}");
+    ensure!(state.links.0.link.get().is_none() && state.links.0.told.get().is_none());
+    Ok(())
+}
+
 // ---- Devices ----------------------------------------------------------------------------------------------------
 
 /// A device with Mint open. It does what it is told.
