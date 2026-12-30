@@ -24,7 +24,7 @@ What Mint and the plugin say to each other is in [`services/link-rs/README.md`](
 `link` can stand alone in `does` or beside anything else, such as `feature` or `catalog`. A name in `hears` and `acts` is a whole one, a beginning with `.*` (`playlist.*`), or `*` for everything. Ask only for what you need: people read all of it before they install the plugin, and an update that asks for more is not installed by itself.
 
 - **Only programs on the server** can have it. A plugin on the web with `link` can't be added.
-- **It belongs to the whole server.** A member can't turn it off for themselves; an administrator can, with the plugin's switch under **Admin portal → Plugins**. While it is off, Mint tells it nothing and does nothing for it. What happens meanwhile isn't told later.
+- **It belongs to the whole server.** A member can't turn it off for themselves; an administrator can, with the plugin's switch under **Admin portal → Plugins**. While it is off, Mint tells it nothing and does nothing for it. What happens meanwhile isn't told later. The card there also says what the plugin hears and does, and what is wrong between it and Mint. A plugin that finds songs for Mint's own catalog (`music`, `download`, `video`) or only does `import` has no switch: such a one is removed in the launcher.
 - It gets `MINT_PLUGIN_DATA`, a folder for its data that is part of backups, and `MINT_PLUGIN_CACHE`.
 - What it hasn't heard yet waits in `run/link` for 7 days. A plugin with the same id from another maker gets none of it.
 - A Mint from before `link` installs such a plugin and runs it, but never speaks `link` with it. It first says "Wants something this Mint doesn’t know yet: link."
@@ -53,9 +53,11 @@ In events, people have `sub` if their account is connected, `name`, and `email` 
 | `member.joined` | An account can be used from now on; `people` has the member | `member` (their id), `name` |
 | `member.asked` | Somebody waits for an administrator; `people` has the administrators | `name`, `address` (as they typed it; nobody has checked it), `note` |
 
-- **What people listen to is theirs.** `song.played` and `song.liked` are only told of members who chose **Show what I’m playing** under **Settings → Profile**, and never in a private session.
+- **What people listen to is theirs.** `song.played` and `song.liked` are only told of members who chose **Show what I’m playing** in Settings, which is off until they turn it on, and never in a private session. Files that a member brought themselves are never named.
 - `title`, `text` and `link` of each event can be shown to people as they are, and `by` is who did it.
+- **A playlist with `public: false` is only for the people in the event**, `by` and `people`. Don't show it to others. `songs` is missing for a playlist that fills itself.
 - Playlists and songs that an [import](imports.md) brings over are not told, as they can be thousands.
+- `cause` is the `id` of the call that made it happen, if a plugin did. Pass such an event over if the call was yours, or two apps keep answering each other.
 - An event may come twice. Go by its `id`.
 - No event has a password, a key, an invite or a link that lets somebody in.
 
@@ -74,12 +76,16 @@ All of them are done for a member (`"who": "person"`), with a session of that me
 | `playlist.create` | Makes a playlist | `title` (text), `songs` (long, optional): one a line, as `Artist – Title`; `description` (text, optional), `private` (switch, optional) | `playlist`, `title`, `link`, `added`, `missing` |
 | `playlist.add` | Adds songs to a playlist that they may change | `playlist` (from `playlist.list`), `songs` (long) | `playlist`, `title`, `link`, `added`, `missing` |
 
-- **Pause and go on.** When a meeting begins, `player.pause`; when it ends, `player.resume`. Mint remembers for 12 hours where a plugin paused something, and only goes on if the player still stands there. So music that wasn't playing before never starts, and neither does music that the member has gone back to and stopped since.
+- **Pause and go on.** When a meeting begins, `player.pause`; when it ends, `player.resume`. Mint remembers for 12 hours where a plugin paused something, and only goes on if the player still stands there. So music that wasn't playing before never starts, and neither does music that the member has gone back to and stopped since. When Mint itself starts again, it has forgotten, and `player.resume` then does nothing.
 - **Playing needs an open player.** Mint has to be open on some device of the member. If none is, or it doesn't answer in time, the refusal is `later`. Browsers only play after the member has pressed something on the page once; until then the answer says so.
 - **A private session stays private**, also here: `player.now` then only says whether something plays.
-- **Songs are matched with the library**, however they are written: capitals, accents and "(feat. …)" make no difference, and the artist can come after the title. A song that isn't in Mint is in `missing`, and nothing is downloaded for it. A list has up to 500 lines.
+- **Songs are matched with the library**, however they are written: capitals, accents and "(feat. …)" make no difference, and the artist can come after the title. A song that isn't in Mint is in `missing`, and nothing is downloaded for it. A list has up to 500 lines. `playlist.add` passes over songs that are in the playlist already.
 - A song or playlist that the member can't open is `missing`; one they may listen to but not change is `refused`.
 
 ## `GET /.well-known/apothecary.json`
 
 Says `{ "apothecary": 1, "app": "mint", "name": "Mint", "link": 1 }` to anybody, also without an account, and nothing else.
+
+## Trying it
+
+[Make a source](writing-plugins.md#making-a-source) in a folder and install the plugin from there. The launcher starts it together with Mint, and `mint logs <id>` shows what it prints. In Rust, `services/link-rs` has the types, and with the feature `fake` a made-up plugin for tests; `services/api-rs/src/linked/tests.rs` shows every event and act of Mint with it.

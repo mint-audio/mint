@@ -7,6 +7,8 @@ A plugin of this kind is a program of its own on the same machine. Mint asks it 
   the web. This is the one to write for a new source. Any number run side by side.
 - [`"feature"`](#feature-feature): a whole feature of Mint, with pages, cards and messages of its own.
   Any number, and a program can be a catalog too.
+- [`"link"`](#link-link): hears what happens in Mint and does things in it for members, to connect it
+  with other apps. Any number, alone or beside anything else.
 - [`"music"`](#music-music), [`"download"` and `"video"`](#downloads-download-video): Mint's own
   catalog and downloads, by ids of 11 characters. The first plugin that does each is used.
 
@@ -24,8 +26,8 @@ Mint starts the program with
 | `MINT_PLUGIN_TOKEN` | the secret Mint shows with every request |
 | `MINT_COMMERCIAL` | `true` while this server sells memberships: leave out music that may not be used commercially |
 | `MINT_HOME` | the folder its account file is in. On a server that is Mint's own, and only a `catalog` is told (one that is also a `feature` only if it has an `account`); on a volunteer's computer every plugin has one for itself |
-| `MINT_PLUGIN_CACHE` | for a `catalog` and a `feature`: a folder for what it can fetch again. It may be missing, and is deleted with the plugin |
-| `MINT_PLUGIN_DATA` | for a `feature`: a folder for its data, which is there, readable only by Mint's user, and saved with Mint's backups |
+| `MINT_PLUGIN_CACHE` | for a `catalog`, a `feature` and a `link`: a folder for what it can fetch again. It may be missing, and is deleted with the plugin |
+| `MINT_PLUGIN_DATA` | for a `feature` and a `link`: a folder for its data, which is there, readable only by Mint's user, and saved with Mint's backups |
 | `MINT_PLUGIN_PACKS` | for a `feature`: where Mint puts the large files of its `packs` |
 | `MINT_PLUGIN_HOST` | for a `feature`: the Unix socket on which it may [ask Mint](../../docs/feature-plugins.md#114-asking-mint) |
 | `FFMPEG_PATH` | for a `feature`: Mint's FFmpeg |
@@ -39,8 +41,8 @@ order that stays the same. No file, or an empty one: no plugins.
 [{"id":"demo","name":"Demo","url":"http://127.0.0.1:4100","token":"…","does":["music","download","video"]}]
 ```
 
-A feature also has `"manifest"`, the path of its installed `plugin.json`. An update changes the file,
-not the path; Mint reads it again whenever the plugin has started anew.
+A feature and a link also have `"manifest"`, the path of the installed `plugin.json`. An update changes the
+file, not the path; Mint reads it again whenever the plugin has started anew. A link has `"link"` as in that file.
 
 ## Requests
 
@@ -200,6 +202,14 @@ place of `icon`.
 
 In Rust, `Server::feature` answers the questions and `Server::art` the pictures, `feature::Board` keeps the
 news, and `Fake::feature` is a made-up one for tests.
+
+### Link (`"link"`)
+
+What it hears and does is in its `plugin.json`, as `"link": {"version":1,"hears":["song.*"],"acts":["player.pause"]}`.
+Mint asks with `POST` and JSON, below `/v2/link/`: `hello`, `events`, `calls` (held until there is something to
+do) and `done`. All Apothecary apps ask the same, so it is described once, in [`services/link-rs`](../link-rs/README.md),
+which is also the Rust side of Mint for this part. The types are there too for a plugin in Rust. Every event and act
+of Mint is in [docs/link-plugins.md](../../docs/link-plugins.md).
 
 ### Questions
 

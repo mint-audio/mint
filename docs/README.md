@@ -21,7 +21,7 @@
 
 ## Build something with Mint
 
-- [Writing a plugin](writing-plugins.md), and the full contract of [plugins that are a feature](feature-plugins.md)
+- [Writing a plugin](writing-plugins.md), the full contract of [plugins that are a feature](feature-plugins.md), and [plugins that link Mint with other apps](link-plugins.md)
 - [Developer API](developer-api.md)
 - [Sign in with Mint](sign-in-with-mint.md)
 - [Sign in with Stem](stem.md), if you run one sign-in for several apps
