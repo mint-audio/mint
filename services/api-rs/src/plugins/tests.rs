@@ -102,6 +102,8 @@ async fn a_plugins_music_becomes_songs_like_any_other() -> Result<()> {
     ensure!(seen["plugin"]["name"] == "Example songs" && seen["plugin"]["private"] == true && seen["plugin"]["shelves"] == json!(["New this week"]), "{seen}");
     let (status, added) = ask(port, Some("root"), "POST", "/api/admin/plugins", Some(at.clone())).await?;
     ensure!(status == 200, "{added}");
+    for more in [json!({"link": {"version": 1, "hears": ["*"]}}), json!({"does": ["link"]}), json!({"resources": ["stream", {"name": "link"}]})] { ensure!(wants_link(&more), "{more}"); }
+    ensure!(!wants_link(&json!({"link": "https://music.example", "resources": ["stream"]})));
     // Again only changes its address.
     ensure!(ask(port, Some("root"), "POST", "/api/admin/plugins", Some(at)).await?.1["id"] == added["id"]);
 

@@ -299,21 +299,20 @@ pub(super) async fn request_access(
         )
         .execute(&mut *tx)
         .await?;
-        let added = sqlx::query(
+        let added = sqlx::query_scalar::<_, Uuid>(
             "INSERT INTO users(name,email,password_hash,request_note,status,approved_at) VALUES($1,$2,$3,$4,\
              CASE WHEN $5 THEN 'active' ELSE 'pending' END::user_status,CASE WHEN $5 THEN clock_timestamp() END) \
-             ON CONFLICT (lower(email)) DO NOTHING",
+             ON CONFLICT (lower(email)) DO NOTHING RETURNING id",
         )
         .bind(&input.name)
         .bind(&input.email)
         .bind(password_hash)
         .bind(&input.note)
         .bind(joining.open)
-        .execute(&mut *tx)
+        .fetch_optional(&mut *tx)
         .await?;
-        let added = added.rows_affected() == 1;
         // Nobody agrees for an account that was there before.
-        if added {
+        if added.is_some() {
             billing::legal::accept_all(&mut tx, &input.email).await?;
         }
         tx.commit().await?;
@@ -322,6 +321,10 @@ pub(super) async fn request_access(
     let Ok(Ok(added)) = timeout(IO_TIMEOUT, write).await else {
         return unavailable(REQUEST_UNAVAILABLE);
     };
+    if let Some(user) = added {
+        state.links.tell(if joining.open { happened::Happened::Joined { user } } else { happened::Happened::Asked { user } });
+    }
+    let added = added.is_some();
     if joining.open {
         if !added {
             return browser_auth::fail(
@@ -372,33 +375,35 @@ async fn accept_invite(
             return Ok(Err((StatusCode::GONE, INVITE_OVER)));
         };
         // Someone waiting for approval, or turned down, may use an invite instead. Any other account stays as it is.
-        // An equal email doesn't prove that it's the same person, so whoever asked through Stem has no way in here.
-        let joined = sqlx::query(
+        // An equal email doesn't prove that it's the same person, so whoever asked through Stem has no way in here. Nor does
+        // anybody look at what they asked with, so nobody counts as having approved that.
+        let joined = sqlx::query_scalar::<_, Uuid>(
             "INSERT INTO users(name,email,password_hash,status,approved_at,approved_by) \
              VALUES($1,$2,$3,'active',clock_timestamp(),$4) \
              ON CONFLICT (lower(email)) DO UPDATE SET name=excluded.name,role='user',password_hash=excluded.password_hash,\
-             status=excluded.status,approved_at=excluded.approved_at,approved_by=excluded.approved_by,\
-             stem_issuer=NULL,stem_sub=NULL,updated_at=clock_timestamp() WHERE users.status IN ('pending','denied')",
+             status=excluded.status,approved_at=excluded.approved_at,approved_by=NULL,\
+             stem_issuer=NULL,stem_sub=NULL,updated_at=clock_timestamp() WHERE users.status IN ('pending','denied') RETURNING id",
         )
         .bind(name)
         .bind(email)
         .bind(password_hash)
         .bind(admin)
-        .execute(&mut *tx)
+        .fetch_optional(&mut *tx)
         .await?;
-        if joined.rows_affected() != 1 {
+        let Some(joined) = joined else {
             // Dropping the transaction keeps the invite usable with another email.
             return Ok(Err((
                 StatusCode::CONFLICT,
                 "That email already has an account here. Sign in instead, or use another email.",
             )));
-        }
+        };
         billing::legal::accept_all(&mut tx, email).await?;
         tx.commit().await?;
-        Ok::<_, sqlx::Error>(Ok(()))
+        Ok::<_, sqlx::Error>(Ok(joined))
     };
     match timeout(IO_TIMEOUT, write).await {
-        Ok(Ok(Ok(()))) => {
+        Ok(Ok(Ok(user))) => {
+            state.links.tell(happened::Happened::Joined { user });
             // The account exists now, so a missed badge update must not look like a failure.
             let _ = publish_pending(state, false).await;
             browser_auth::reply(StatusCode::OK, json!({"ok":true}))
@@ -780,9 +785,10 @@ async fn change(state: State, id: String, request: Request, change_type: ChangeT
             }
         }
         let target_status = admin.target_status.ok_or(AdminError::Missing)?;
-        let mut conflict = false;
+        let (mut conflict, mut joined) = (false, false);
         match change {
             Change::Decision(approve) if target_status == "pending" => {
+                joined = approve;
                 if approve {
                     sqlx::query("UPDATE users SET status='active',approved_at=clock_timestamp(),approved_by=$2,updated_at=clock_timestamp() WHERE id=$1")
                         .bind(target).bind(admin.actor).execute(&mut *tx).await?;
@@ -798,6 +804,7 @@ async fn change(state: State, id: String, request: Request, change_type: ChangeT
             Change::Decision(_) => conflict = true,
             Change::Status(_) if target_status == "pending" => conflict = true,
             Change::Status(status) => {
+                joined = target_status == "denied" && matches!(status, MemberStatus::Active);
                 let status_value = match status {
                     MemberStatus::Active => "active",
                     MemberStatus::Disabled => "disabled",
@@ -844,13 +851,16 @@ async fn change(state: State, id: String, request: Request, change_type: ChangeT
         }
         still_authorized(&mut tx, &token_hash, admin.actor).await?;
         tx.commit().await?;
-        Ok::<_, AdminError>(conflict)
+        Ok::<_, AdminError>((conflict, joined))
     };
-    let conflict = match timeout(IO_TIMEOUT, write).await {
-        Ok(Ok(conflict)) => conflict,
+    let (conflict, joined) = match timeout(IO_TIMEOUT, write).await {
+        Ok(Ok(done)) => done,
         Ok(Err(error)) => return error.response(),
         Err(_) => return unavailable(ADMIN_UNAVAILABLE),
     };
+    if joined {
+        state.links.tell(happened::Happened::Joined { user: target });
+    }
     if matches!(change_type, ChangeType::Decision) && publish_pending(&state, false).await.is_err()
     {
         return unavailable(ADMIN_UNAVAILABLE);

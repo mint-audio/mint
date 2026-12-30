@@ -33,6 +33,7 @@ use std::process::ExitCode;
 
 use anyhow::{bail, Context, Result};
 use clap::{Parser, Subcommand};
+use serde_json::json;
 
 use crate::config::{Mode, Settings};
 use crate::paths::Home;
@@ -105,11 +106,17 @@ enum Cmd {
     },
     /// Programs that add something to Mint, installed from the sources you added
     Plugins {
+        /// Print JSON, for programs
+        #[arg(long, global = true)]
+        json: bool,
         #[command(subcommand)]
         action: Option<PluginsCmd>,
     },
     /// Places to get plugins from: web addresses, or folders on this computer
     Source {
+        /// Print JSON, for programs
+        #[arg(long, global = true)]
+        json: bool,
         #[command(subcommand)]
         action: Option<SourceCmd>,
     },
@@ -214,7 +221,12 @@ enum PluginsCmd {
         yes: bool,
     },
     /// Install newer versions now, of one plugin or of all
-    Update { id: Option<String> },
+    Update {
+        id: Option<String>,
+        /// Also what wants more than the version here
+        #[arg(short, long)]
+        yes: bool,
+    },
     /// Sign in to a plugin's account
     Login {
         id: String,
@@ -494,8 +506,8 @@ fn run(cli: Cli, home: &Home) -> Result<ExitCode> {
             }
             Some(AppsCmd::Run) => apps::run(home, &reporter)?,
         },
-        Cmd::Plugins { action } => return plugin_command(home, action.unwrap_or(PluginsCmd::List), &reporter),
-        Cmd::Source { action } => return source_command(home, action.unwrap_or(SourceCmd::List), &reporter),
+        Cmd::Plugins { json, action } => return answered(json, plugin_command(home, action.unwrap_or(PluginsCmd::List), json, &reporter)),
+        Cmd::Source { json, action } => return answered(json, source_command(home, action.unwrap_or(SourceCmd::List), json, &reporter)),
         Cmd::Backup => {
             println!("Saved {}", backup::backup_now(home, &reporter)?.display());
         }
@@ -623,12 +635,58 @@ fn plugin_account(home: &Home, id: &str, args: &[&OsStr]) -> Result<ExitCode> {
     Ok(if plugins::account(home, id, args)? { ExitCode::SUCCESS } else { ExitCode::FAILURE })
 }
 
-fn plugin_command(home: &Home, action: PluginsCmd, reporter: &Reporter) -> Result<ExitCode> {
+/// A program that asked for JSON also gets it when something went wrong.
+fn answered(json: bool, done: Result<ExitCode>) -> Result<ExitCode> {
+    match done {
+        Err(error) if json => {
+            print_json(&json!({ "error": format!("{error:#}") }))?;
+            Ok(ExitCode::FAILURE)
+        }
+        done => done,
+    }
+}
+
+fn print_json(value: &serde_json::Value) -> Result<()> {
+    println!("{}", serde_json::to_string_pretty(value)?);
+    Ok(())
+}
+
+/// What a command says at its end.
+fn done(json: bool, lines: &[String]) -> Result<()> {
+    if json {
+        return print_json(&json!({ "ok": true, "lines": lines }));
+    }
+    lines.iter().for_each(|line| println!("{line}"));
+    Ok(())
+}
+
+/// What people read before they agree. It is not part of an answer for programs, which agree with `--yes`.
+fn tell(json: bool, line: &str) {
+    match json {
+        true => eprintln!("{line}"),
+        false => println!("{line}"),
+    }
+}
+
+/// Whether somebody agrees. A program that asked for JSON can't be asked, also where there is a terminal.
+fn agreed(yes: bool, json: bool, question: &str) -> Result<bool> {
+    if json && !yes {
+        bail!("pass --yes to confirm");
+    }
+    Ok(yes || confirm(question)?)
+}
+
+fn plugin_command(home: &Home, action: PluginsCmd, json: bool, reporter: &Reporter) -> Result<ExitCode> {
     match action {
         PluginsCmd::List => {
             let ctx = Ctx::load(home)?;
             let answers = installs::ask(&ctx, reporter)?;
             let rows = installs::rows(&ctx)?;
+            if json {
+                let silent: Vec<_> = answers.iter().filter_map(|answer| Some(json!({ "name": answer.source.name, "error": format!("{:#}", answer.list.as_ref().err()?) }))).collect();
+                print_json(&json!({ "items": rows.iter().map(installs::Row::json).collect::<Vec<_>>(), "unreachable": silent }))?;
+                return Ok(ExitCode::SUCCESS);
+            }
             if rows.is_empty() {
                 println!("No plugins are installed and no source offers any. Add one with: mint source add ADDRESS");
             } else {
@@ -666,33 +724,36 @@ fn plugin_command(home: &Home, action: PluginsCmd, reporter: &Reporter) -> Resul
         PluginsCmd::Install { id, from, version, yes } => {
             let answers = installs::ask(&Ctx::load(home)?, reporter)?;
             let offer = installs::find(&answers, &id, from.as_deref(), version.as_deref())?;
-            install_plugin(home, offer.clone(), yes, reporter)?;
+            let mut lines = install_plugin(home, offer.clone(), yes, json, reporter)?;
             if installs::version(home, &id).is_some() {
                 if let Some(partner) = installs::partner(home, &answers, &offer) {
-                    println!("\n{} works together with {}, which isn't installed:", offer.plugin.name, partner.plugin.name);
-                    install_plugin(home, partner, yes, reporter)?;
+                    // This one is there, whatever becomes of the other.
+                    if !json {
+                        lines.drain(..).for_each(|line| println!("{line}"));
+                    }
+                    tell(json, &format!("\n{} works together with {}, which isn't installed:", offer.plugin.name, partner.plugin.name));
+                    lines.extend(install_plugin(home, partner, yes, json, reporter)?);
                 }
             }
+            done(json, &lines)?;
         }
         PluginsCmd::Remove { id, yes } => {
-            if !yes && !confirm(&format!("Remove {id}? What it does stops, and Mint restarts for a moment. Songs it added stay."))? {
+            if !agreed(yes, json, &format!("Remove {id}? What it does stops, and Mint restarts for a moment. Songs it added stay."))? {
                 return Ok(ExitCode::SUCCESS);
             }
             let _lock = proc::lock(&home.run_lock(), "plugin")?;
-            let left = installs::remove(&Ctx::load(home)?, &id, reporter)?;
-            println!("Removed {id}.");
-            for line in left {
-                println!("{line}");
-            }
+            let mut lines = vec![format!("Removed {id}.")];
+            lines.extend(installs::remove(&Ctx::load(home)?, &id, reporter)?);
+            done(json, &lines)?;
         }
-        PluginsCmd::Update { id } => {
+        PluginsCmd::Update { id, yes } => {
             let ctx = Ctx::load(home)?;
-            let (lines, well) = installs::update(&ctx, &installs::ask(&ctx, reporter)?, id.as_deref(), reporter)?;
-            if lines.is_empty() {
-                println!("No plugins are installed.");
-            }
-            for line in lines {
-                println!("{line}");
+            let by = if yes { installs::By::Yes } else { installs::By::Hand };
+            let installs::Updated { lines, well, waiting } = installs::update(&ctx, &installs::ask(&ctx, reporter)?, id.as_deref(), by, reporter)?;
+            match json {
+                true => print_json(&json!({ "ok": well, "lines": lines, "waiting": waiting }))?,
+                false if lines.is_empty() => println!("No plugins are installed."),
+                false => lines.iter().for_each(|line| println!("{line}")),
             }
             if !well {
                 return Ok(ExitCode::FAILURE);
@@ -710,37 +771,40 @@ fn print_unreachable(answers: &[sources::Answer]) {
     }
 }
 
-fn install_plugin(home: &Home, offer: installs::Offer, yes: bool, reporter: &Reporter) -> Result<()> {
+/// Asks, installs it and returns what to say about that; nothing when somebody said no.
+fn install_plugin(home: &Home, offer: installs::Offer, yes: bool, json: bool, reporter: &Reporter) -> Result<Vec<String>> {
     let id = offer.plugin.id.as_str();
     let is = |record: &installs::Record| record.id == id && record.source == offer.source.key;
     if installs::version(home, id).as_ref() == Some(&offer.version)
         && installs::records(home)?.iter().any(is)
         && plugins::added(home).get(id).is_some_and(|plugin| plugin.is_ok())
     {
-        println!("{} {} is installed already.", offer.plugin.name, offer.version);
-        return Ok(());
+        return Ok(vec![format!("{} {} is installed already.", offer.plugin.name, offer.version)]);
     }
     for line in offer.lines(home) {
-        println!("{line}");
+        tell(json, &line);
     }
-    if !yes && !confirm("Install it? Mint may restart for a moment.")? {
-        return Ok(());
+    if !agreed(yes, json, "Install it? Mint may restart for a moment.")? {
+        return Ok(Vec::new());
     }
     let fetched = offer.clone().fetch(&Ctx::load(home)?, reporter)?;
     let _lock = proc::lock(&home.run_lock(), "plugin")?;
     let ctx = Ctx::load(home)?;
     installs::install(&ctx, fetched, reporter)?;
-    println!("Installed {} {}.", offer.plugin.name, offer.version);
-    if let Some(line) = installs::waits(&ctx, &offer) {
-        println!("{line}");
-    }
-    Ok(())
+    let mut lines = vec![format!("Installed {} {}.", offer.plugin.name, offer.version)];
+    lines.extend(installs::waits(&ctx, &offer));
+    Ok(lines)
 }
 
-fn source_command(home: &Home, action: SourceCmd, reporter: &Reporter) -> Result<ExitCode> {
+fn source_command(home: &Home, action: SourceCmd, json: bool, reporter: &Reporter) -> Result<ExitCode> {
     match action {
         SourceCmd::List => {
             let sources = sources::load(home)?;
+            if json {
+                let row = |source: &sources::Source| json!({ "name": source.name, "address": source.shown(), "key": sources::fingerprint(&source.key), "failing": source.failing.as_ref().map(|failing| &failing.why) });
+                print_json(&json!({ "items": sources.iter().map(row).collect::<Vec<_>>() }))?;
+                return Ok(ExitCode::SUCCESS);
+            }
             if sources.is_empty() {
                 println!("There is no source for plugins yet. Add one with: mint source add ADDRESS");
             }
@@ -756,33 +820,40 @@ fn source_command(home: &Home, action: SourceCmd, reporter: &Reporter) -> Result
             home.ensure_layout()?;
             let address = match address {
                 Some(address) => address,
+                None if json => bail!("say the address of the source"),
                 None => ask("Address of the source: ")?,
             };
             let offer = sources::Offer::look(home, &address, deps::which_native("curl").as_deref())?;
             for line in offer.lines() {
-                println!("{line}");
+                tell(json, &line);
             }
-            println!("From now on, only lists and plugins signed with this key are accepted from there. Compare it with the one its maker gives.");
-            if !yes && !confirm(offer.question())? {
+            tell(json, "From now on, only lists and plugins signed with this key are accepted from there. Compare it with the one its maker gives.");
+            if !agreed(yes, json, offer.question())? {
                 return Ok(ExitCode::SUCCESS);
             }
             let name = offer.list.name.clone();
-            match offer.add(home)? {
-                sources::Added::New => println!("Added {name}. `mint plugins install` takes a plugin from it."),
-                sources::Added::Moved => println!("Changed the address of {name}."),
-                sources::Added::Known => println!("{name} was there already."),
-            }
+            let line = match offer.add(home)? {
+                sources::Added::New => format!("Added {name}. `mint plugins install` takes a plugin from it."),
+                sources::Added::Moved => format!("Changed the address of {name}."),
+                sources::Added::Known => format!("{name} was there already."),
+            };
+            done(json, &[line])?;
         }
         SourceCmd::Remove { source } => {
             let gone = sources::remove(home, &source)?;
-            println!("Removed {}.", gone.name);
+            let mut lines = vec![format!("Removed {}.", gone.name)];
             for record in installs::records(home)?.iter().filter(|record| record.source == gone.key) {
-                println!("{} {} stays installed, without updates. To remove it too: mint plugins remove {}", record.name, record.version, record.id);
+                lines.push(format!("{} {} stays installed, without updates. To remove it too: mint plugins remove {}", record.name, record.version, record.id));
             }
+            done(json, &lines)?;
         }
         SourceCmd::Build { folder, plugins, name, description } => {
             let cargo = deps::Toolset::resolve(home, &Settings::load_or_default(home)?).cargo;
             let list = source_build::build(&source_build::Job { folder: &folder, plugins: &plugins, name, description, cargo, key: source_build::key_file() }, reporter)?;
+            if json {
+                print_json(&serde_json::to_value(&list)?)?;
+                return Ok(ExitCode::SUCCESS);
+            }
             println!("{} is ready in {}", list.name, folder.display());
             println!("Key: {}", sources::fingerprint(&list.key));
             println!("Put this folder on any web server with https. People add it with: mint source add ADDRESS");
@@ -803,12 +874,12 @@ fn restore_plugins(home: &Home, dir: &std::path::Path, yes: bool, reporter: &Rep
         let answers = installs::ask(&Ctx::load(home)?, reporter)?;
         for plugin in &missing {
             let find = |version| installs::find(&answers, &plugin.id, Some(&plugin.source), version);
-            let done = match answers.iter().any(|answer| answer.source.key == plugin.source) {
+            let installed = match answers.iter().any(|answer| answer.source.key == plugin.source) {
                 // The one that worked, or the newest if that isn't offered any more.
-                true => find(Some(&plugin.version)).or_else(|_| find(None)).and_then(|offer| install_plugin(home, offer, true, reporter)),
+                true => find(Some(&plugin.version)).or_else(|_| find(None)).and_then(|offer| done(false, &install_plugin(home, offer, true, false, reporter)?)),
                 false => Err(anyhow::anyhow!("its source {} is not known here; add it first: mint source add ADDRESS", plugin.source_name)),
             };
-            if let Err(error) = done {
+            if let Err(error) = installed {
                 println!("{}: {error:#}", plugin.name);
             }
         }

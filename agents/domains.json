@@ -592,19 +592,24 @@
         "catalog plugin",
         "plugin source",
         "mint source",
-        "install plugin"
+        "install plugin",
+        "link plugin",
+        "connect apps"
       ],
       "guides": [
         "docs/plugins.md",
         "docs/writing-plugins.md",
+        "docs/link-plugins.md",
         "services/plugin-rs/README.md",
         "services/source-rs/README.md"
       ],
       "paths": [
+        "services/link-rs/**",
         "services/plugin-rs/**",
         "services/source-rs/**"
       ],
       "validate": [
+        "cargo test --manifest-path services/link-rs/Cargo.toml",
         "cargo test --locked --manifest-path services/plugin-rs/Cargo.toml",
         "cargo test --locked --manifest-path services/source-rs/Cargo.toml",
         "npm run check:core"

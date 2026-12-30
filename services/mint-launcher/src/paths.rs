@@ -128,6 +128,10 @@ impl Home {
     pub fn local_plugins(&self) -> PathBuf {
         self.join("run/plugins.json")
     }
+    /// What plugins with a `link` have yet to hear, which mintd keeps beside that list.
+    pub fn link(&self) -> PathBuf {
+        self.join("run/link")
+    }
     /// There while an administrator wants the update installed tonight.
     pub fn update_request(&self) -> PathBuf {
         self.join("run/update-request")
@@ -166,11 +170,11 @@ impl Home {
     pub fn source_lists(&self) -> PathBuf {
         self.join("cache/plugin-sources")
     }
-    /// What a plugin that is a feature keeps for members. It stays when the plugin goes.
+    /// What a plugin that is a feature, or has a `link`, keeps for itself. It stays when the plugin goes.
     pub fn plugin_data(&self) -> PathBuf {
         self.join("data/plugins")
     }
-    /// The key of the source that the feature with that data came from.
+    /// The key of the source that the plugin with that data came from.
     pub fn plugin_maker(&self, id: &str) -> PathBuf {
         self.plugin_data().join(format!(".from-{id}"))
     }

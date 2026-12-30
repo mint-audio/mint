@@ -1,9 +1,9 @@
 use std::path::{Component, Path, PathBuf};
 
-use anyhow::{ensure, Context, Result};
+use anyhow::{bail, ensure, Context, Result};
 use serde::{Deserialize, Serialize};
 
-use crate::{feature::Feature, Import, IMPORT};
+use crate::{feature::Feature, link::{self, Asks}, Import, IMPORT};
 
 /// What this Mint and its plugins speak; see `services/plugin-rs/README.md`.
 pub const PROTOCOL: u32 = 2;
@@ -42,6 +42,9 @@ pub struct Manifest {
     /// What it brings over from other services, as written; see [`Manifest::import`].
     #[serde(default)]
     import: Option<serde_json::Value>,
+    /// What it hears of what happens in Mint, and does there; see [`crate::link`].
+    #[serde(default)]
+    link: Option<Asks>,
     /// Where it was read from.
     #[serde(skip)]
     dir: PathBuf,
@@ -101,6 +104,17 @@ impl Manifest {
             ensure!(plain(manifest.program()), "it doesn't name its program");
             ensure!(manifest.account.as_ref().is_none_or(|a| inside(&a.file)), "its account file is not valid");
             ensure!(manifest.icon.as_ref().is_none_or(|icon| inside(icon)), "its icon is not valid");
+            match (&manifest.link, manifest.does.iter().any(|does| does == link::DOES)) {
+                (None, false) => {}
+                (None, true) => bail!("\"does\" names \"link\", but there is no \"link\" that says what it hears and does"),
+                (Some(_), false) => bail!("\"link\" is there, but \"does\" doesn't name it"),
+                (Some(asks), true) => {
+                    if let Some(why) = link::obstacle(asks) {
+                        bail!("it {why}");
+                    }
+                    asks.check().map_err(anyhow::Error::msg)?;
+                }
+            }
             manifest.dir = dir.to_path_buf();
             Ok(manifest)
         };
@@ -116,6 +130,16 @@ impl Manifest {
     /// What it can bring over, for a plugin that says it does `import`.
     pub fn import(&self) -> Option<Import> {
         self.does.iter().any(|does| does == IMPORT).then(|| Import::read(self.import.as_ref().unwrap_or(&serde_json::Value::Null)))
+    }
+
+    /// What it hears and does, for a plugin that says it does `link`.
+    pub fn link(&self) -> Option<&Asks> {
+        self.link.as_ref()
+    }
+
+    /// Whether it has data of its own on this server.
+    pub fn keeps_data(&self) -> bool {
+        self.does.iter().any(|does| does == FEATURE || does == link::DOES)
     }
 
     /// The same for its maker, who can still put right what Mint would leave out.
@@ -136,13 +160,25 @@ impl Manifest {
             ensure!(feature.contract <= crate::feature::CONTRACT, "\"feature\" is written for a newer Mint (contract {})", feature.contract);
             ensure!(feature.troubles.is_empty(), "\"feature\" can't stay like this: {}", feature.troubles.join("; "));
         }
+        ensure!(self.link.is_none() || self.runs_for.contains(&Use::Plugins), "\"link\" needs \"plugins\" in \"runs_for\"");
         Ok(feature)
     }
 
-    /// What people agree to before they install it; nothing for a plugin that is no feature.
+    /// What people agree to before they install it; nothing for a plugin that only brings music. What the word `link`
+    /// means is in [`Manifest::link`].
     pub fn asks(&self) -> Vec<String> {
-        let Some(feature) = self.feature() else { return Vec::new() };
-        feature.asks().into_iter().chain(self.import().into_iter().flat_map(|import| import.asks())).collect()
+        let feature = self.feature().map(|feature| {
+            feature.asks().into_iter().chain(self.import().into_iter().flat_map(|import| import.asks())).collect::<Vec<_>>()
+        });
+        let mut asks = feature.unwrap_or_default();
+        if self.link.is_some() {
+            for word in ["data", link::DOES] {
+                if !asks.iter().any(|ask| ask == word) {
+                    asks.push(word.to_owned());
+                }
+            }
+        }
+        asks
     }
 
     /// The name of its program, without Windows' `.exe`.
@@ -158,5 +194,49 @@ impl Manifest {
     /// Where its program is in the folder it was read from.
     pub fn path(&self) -> PathBuf {
         self.dir.join("bin").join(format!("{}{}", self.program(), std::env::consts::EXE_SUFFIX))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::{json, Value};
+
+    fn read(change: impl FnOnce(&mut Value)) -> Result<Manifest> {
+        let mut file = json!({"id": "demo", "name": "Demo", "version": "1.0", "maker": "Ada", "description": "Tries things.", "protocol": 2, "does": ["link"],
+            "runs_for": ["plugins"], "program": "demo", "link": {"version": 1, "hears": ["song.*"], "acts": ["player.pause"]}});
+        change(&mut file);
+        let dir = std::env::temp_dir().join(format!("mint-manifest-{}-{:?}", std::process::id(), std::thread::current().id()));
+        std::fs::create_dir_all(&dir)?;
+        std::fs::write(dir.join("plugin.json"), file.to_string())?;
+        let manifest = Manifest::read(&dir);
+        std::fs::remove_dir_all(&dir)?;
+        manifest
+    }
+
+    #[test]
+    fn a_plugin_can_do_nothing_but_link() {
+        let manifest = read(|_| {}).unwrap();
+        assert_eq!(manifest.link().unwrap().acts, ["player.pause"]);
+        assert_eq!(manifest.asks(), ["data", "link"]);
+        assert!(manifest.keeps_data() && manifest.feature_strictly().unwrap().is_none());
+        // Beside a feature, which has data anyway.
+        let both = read(|file| (file["does"], file["feature"]) = (json!(["feature", "link"]), json!({"contract": 1, "home": true}))).unwrap();
+        assert_eq!(both.asks().iter().filter(|ask| *ask == "data").count(), 1);
+        assert!(both.asks().contains(&"link".into()));
+        let none = read(|file| { file["does"] = json!(["catalog"]); file.as_object_mut().unwrap().remove("link"); }).unwrap();
+        assert!(none.link().is_none() && none.asks().is_empty() && !none.keeps_data());
+    }
+
+    #[test]
+    fn a_link_that_makes_no_sense_is_refused_with_a_sentence() {
+        let refused = |change: fn(&mut Value)| format!("{:#}", read(change).unwrap_err());
+        assert!(refused(|file| { file.as_object_mut().unwrap().remove("link"); }).contains("there is no \"link\" that says"));
+        assert!(refused(|file| file["does"] = json!(["catalog"])).contains("\"does\" doesn't name it"));
+        assert!(refused(|file| file["link"] = json!({"version": 1})).contains("asks for nothing"));
+        assert!(refused(|file| file["link"]["hears"] = json!(["Songs!"])).contains("no name of an event or act"));
+        assert!(refused(|file| file["link"]["version"] = json!(2)).contains("needs a newer Mint (link 2)"));
+        let only_imports = read(|file| file["runs_for"] = json!(["imports"])).unwrap();
+        assert!(only_imports.feature_strictly().unwrap_err().to_string().contains("runs_for"));
     }
 }

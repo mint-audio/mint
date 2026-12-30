@@ -167,7 +167,7 @@ impl App {
                 let id = row.id.clone();
                 self.run_job(&format!("Update {}", row.name.clone()), move |home, reporter, _| {
                     let ctx = Ctx::load(home)?;
-                    let (lines, well) = installs::update(&ctx, &installs::ask(&ctx, reporter)?, Some(&id), reporter)?;
+                    let installs::Updated { lines, well, .. } = installs::update(&ctx, &installs::ask(&ctx, reporter)?, Some(&id), installs::By::Hand, reporter)?;
                     anyhow::ensure!(well, "{}", lines.join("\n"));
                     Ok(lines.join("\n"))
                 });

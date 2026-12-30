@@ -27,7 +27,7 @@ pub(super) fn spawn(state: State) {
     tokio::spawn(async move {
         tokio::time::sleep(FIRST_RUN).await;
         loop {
-            let made = in_background(next(&state.db, origin, Utc::now().date_naive())).await;
+            let made = linked::watch(state.links.clone(), None, in_background(next(&state.db, origin, Utc::now().date_naive()))).await;
             tokio::time::sleep(if matches!(made, Ok(true)) { PAUSE } else { IDLE }).await;
         }
     });
@@ -66,6 +66,7 @@ async fn next(db: &PgPool, origin: &url::Url, today: NaiveDate) -> Result<bool, 
         .bind(OFFERED)
         .execute(db)
         .await?;
+        happened::note(happened::Happened::Mixed { user });
     }
     Ok(true)
 }
@@ -270,13 +271,15 @@ mod tests {
             .fetch_one(&pool).await?;
         sqlx::query("INSERT INTO music_history(user_id,track_id,listened_ms,completed) VALUES($1,$2,900,false)")
             .bind(user).bind(heard).execute(&pool).await?;
-        ensure!(next(&pool, &origin, friday).await?);
+        let (made, noted) = happened::noted(next(&pool, &origin, friday)).await;
+        ensure!(made? && noted == [happened::Happened::Mixed { user }]);
         let first = songs(&pool, user).await?;
         let titles = |songs: &[Value]| songs.iter().map(|song| song["title"].as_str().unwrap().to_owned()).collect::<Vec<_>>();
         // Three songs from each of four artists, taking turns.
         ensure!(titles(&first)[..5] == ["Song 1-1", "Song 2-0", "Song 3-0", "Song 4-0", "Song 1-2"], "{first:?}");
         ensure!(first.len() == 12 && first[0]["library"].is_null() && first[0]["context"]["artistId"] == browse(1));
-        ensure!(!next(&pool, &origin, friday + Span::days(2)).await?, "the same list all week");
+        let (made, noted) = happened::noted(next(&pool, &origin, friday + Span::days(2))).await;
+        ensure!(!made? && noted.is_empty(), "the same list all week");
         // A block made since then counts at once.
         sqlx::query("INSERT INTO music_artist_exclusions(user_id,artist) VALUES($1,'artist 2')").bind(user).execute(&pool).await?;
         ensure!(songs(&pool, user).await?.len() == 9);

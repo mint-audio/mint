@@ -28,7 +28,10 @@ use axum::{
 };
 use serde_json::{json, Value};
 use sqlx::PgPool;
-use std::sync::Arc;
+use std::{future::Future, sync::Arc};
+use uuid::Uuid;
+
+pub use api::{segment, Api, ApiError};
 
 pub(crate) struct Context {
     pub api: Router,
@@ -62,6 +65,36 @@ pub fn mount(api: Router, db: PgPool, origins: Vec<String>) -> Router {
             .route("/api/admin/help/draft", axum::routing::post(help::draft))
             .with_state(ctx),
     )
+}
+
+/// A member's session for one call. It ends with it, also when the call is cut off before it is over.
+struct Session {
+    db: PgPool,
+    cookie: String,
+}
+
+impl Drop for Session {
+    fn drop(&mut self) {
+        let (db, cookie) = (self.db.clone(), std::mem::take(&mut self.cookie));
+        if let (false, Ok(runtime)) = (cookie.is_empty(), tokio::runtime::Handle::try_current()) {
+            runtime.spawn(async move { auth::close_session(&db, &cookie).await });
+        }
+    }
+}
+
+/// Run `work` as a member, with a session that exists only for the duration of the call, for this server and for others in
+/// Mint that act for a member.
+pub async fn as_member<T, F, Fut>(router: Router, db: &PgPool, origin: &str, user: Uuid, work: F) -> Result<T, ApiError>
+where
+    F: FnOnce(Api) -> Fut,
+    Fut: Future<Output = T>,
+{
+    let cookie = auth::open_session(db, user).await.map_err(|_| ApiError { status: 503, message: "Mint could not start a session.".into() })?;
+    let mut session = Session { db: db.clone(), cookie };
+    let outcome = work(Api::new(router, origin.to_owned(), &session.cookie)).await;
+    auth::close_session(db, &session.cookie).await;
+    session.cookie.clear();
+    Ok(outcome)
 }
 
 fn json_response(status: StatusCode, body: Value) -> Response {

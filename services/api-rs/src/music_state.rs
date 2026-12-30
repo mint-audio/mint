@@ -190,6 +190,9 @@ pub async fn set_like_in_tx(
     if changed.rows_affected() > 0 {
         let kind = if liked { "liked" } else { "unliked" };
         super::heard::note(tx, user_id, kind, track_id, serde_json::json!({})).await?;
+        if liked {
+            super::happened::note(super::happened::Happened::Liked { user: user_id, song: track_id });
+        }
     }
     Ok(())
 }
@@ -526,8 +529,15 @@ pub async fn record_history_in_tx(
     let result = sqlx::query("INSERT INTO music_history(id,user_id,track_id,listened_ms,completed) VALUES($1,$2,$3,$4,$5) ON CONFLICT DO NOTHING")
         .bind(input.event_id).bind(user_id).bind(input.track_id).bind(listened).bind(completed).execute(&mut **tx).await?;
     let recorded = result.rows_affected() > 0;
-    // ListenBrainz counts half a song, or four minutes of a long one. See listenbrainz.rs.
+    // ListenBrainz counts half a song, or four minutes of a long one. See listenbrainz.rs. Other apps hear of the same.
     if recorded && i64::from(listened) >= (duration_ms / 2).min(240_000) {
+        super::happened::note(super::happened::Happened::Played {
+            user: user_id,
+            song: input.track_id,
+            seconds: listened / 1000,
+            completed,
+            at: started_at.map_or_else(now_millis, |at| (at + chrono::Duration::milliseconds(i64::from(listened))).min(now_millis())),
+        });
         sqlx::query("INSERT INTO listenbrainz_plays(event_id,user_id,listened_at) SELECT $1,user_id,$3 FROM listenbrainz_accounts WHERE user_id=$2 AND NOT refused FOR KEY SHARE")
             .bind(input.event_id).bind(user_id)
             .bind(started_at.unwrap_or_else(|| now_millis() - chrono::Duration::milliseconds(i64::from(listened))))

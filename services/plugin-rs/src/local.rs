@@ -5,7 +5,7 @@ use crate::{
     download::{self, Downloader},
     music::{self, is_background, Music},
     wire::{About, Answer, BACKGROUND, MAX_ANSWER, PRIORITY_HEADER, PROTOCOL, PROTOCOL_HEADER},
-    CATALOG, DOWNLOAD, FEATURE, IMPORT, MUSIC, VIDEO,
+    CATALOG, DOWNLOAD, FEATURE, IMPORT, LINK, MUSIC, VIDEO,
 };
 use bytes::Bytes;
 use reqwest::{
@@ -123,6 +123,11 @@ impl Local {
     /// All that bring music over from other services, in an order that stays the same.
     pub fn importers(&self) -> impl Iterator<Item = &Plugin> {
         self.0.iter().filter(|plugin| plugin.does(IMPORT))
+    }
+
+    /// All that only connect Mint with other apps, in an order that stays the same.
+    pub fn links(&self) -> impl Iterator<Item = &Plugin> {
+        self.0.iter().filter(|plugin| plugin.only_links())
     }
 
     /// Who downloads videos with their picture.
@@ -268,6 +273,11 @@ impl Plugin {
 
     pub fn does(&self, what: &str) -> bool {
         self.does.iter().any(|known| known == what)
+    }
+
+    /// Whether it connects Mint with other apps and does nothing else that this Mint knows.
+    pub fn only_links(&self) -> bool {
+        self.does(LINK) && ![MUSIC, DOWNLOAD, VIDEO, CATALOG, FEATURE, IMPORT].iter().any(|what| self.does(what))
     }
 
     pub fn places(&self) -> &Places {

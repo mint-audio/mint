@@ -45,6 +45,8 @@ if git grep -nIE '(^|[^A-Za-z0-9_])YouTube([^A-Za-z0-9_]|$)|yt-dlp' -- . "${kept
 fi
 node scripts/agents/cli.mjs check --quiet
 for manifest in services/*/Cargo.toml; do
+  # A copy without a lock file, built with those that use it.
+  [[ "$manifest" != services/link-rs/* ]] || continue
   echo "==> $manifest"
   cargo metadata --locked --format-version 1 --manifest-path "$manifest" >/dev/null
   cargo check --locked --quiet --all-targets --manifest-path "$manifest"

@@ -13,6 +13,7 @@
 mod address;
 pub mod feature;
 mod import;
+pub mod link;
 mod list;
 mod manifest;
 mod package;
@@ -23,6 +24,7 @@ pub mod web;
 pub use address::{copy_up_to, Address, Fetch};
 pub use feature::Feature;
 pub use import::{Account as ImportAccount, Import, IMPORT};
+pub use link::Asks;
 pub use list::{
     fingerprint, key_from, newer, open, platform, showable, shows_well, version_numbers, List, Package, Plugin, Version, FORMAT, LIST,
     PACKAGE_LIMIT, SIGNATURE,

@@ -805,7 +805,8 @@ const SAYS: [(&str, &str); 23] = [
     ("data", "Keeps its own data on this server."),
 ];
 
-/// [`Feature::asks`] for people who decide about it, also for a list from a newer Mint.
+/// [`Feature::asks`] for people who decide about it, also for a list from a newer Mint. The word `link` has sentences of
+/// its own: [`crate::link::sentences`].
 pub fn sentences(asks: &[String]) -> Vec<String> {
     let has = |word: &str| asks.iter().any(|ask| ask == word);
     let places = [("shows:page", "pages"), ("shows:home", "a card on Home"), ("shows:panel", "a tab in now playing"), ("shows:actions", "entries in song menus"), ("shows:shelf", "cards on playlists")];
@@ -838,7 +839,7 @@ pub fn sentences(asks: &[String]) -> Vec<String> {
             said.push(format!("Members can sign in at {host} and pick from their own library there."));
         } else if let Some(host) = ask.strip_prefix("voices:") {
             said.push(format!("Browsers can download a voice for it from {host}. It speaks there and nothing is sent away."));
-        } else if !ask.starts_with("shows:") && !SAYS.iter().any(|(word, _)| word == ask) {
+        } else if ask != crate::link::DOES && !ask.starts_with("shows:") && !SAYS.iter().any(|(word, _)| word == ask) {
             said.push(format!("Wants something this Mint doesn’t know yet: {ask}."));
         }
     }

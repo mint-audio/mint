@@ -10,6 +10,7 @@ a package. [docs/plugins.md](../../docs/plugins.md#sources) describes it for peo
 - `package.rs`: what is installed, choosing a version, and unpacking it
 - `manifest.rs`: `plugin.json`
 - `feature.rs`: what a plugin that is a feature asks for, and the sentences people read
+- `link.rs`: what Mint offers to plugins that connect it with other apps, and what such a plugin asks for
 - `packs.rs`: the large files of a feature: which fit this computer, checking and unpacking them
 
 It downloads nothing by itself: whoever uses it brings a `Fetch`. That one follows redirects from

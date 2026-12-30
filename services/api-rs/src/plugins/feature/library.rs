@@ -3,9 +3,8 @@
 //! every time.
 use super::host::{ids, lengths, long, member_of, trouble, uuid_of, Answer, BAD};
 use super::*;
-use crate::{collection_store, discovery, playback_queue, recommend, starters, taste as tastes};
+use crate::{collection_store, discovery, playback_queue, recommend, song_names, starters, taste as tastes};
 use std::collections::HashSet;
-use unicode_normalization::UnicodeNormalization;
 
 /// The most songs of one answer.
 const MOST: i64 = 2_000;
@@ -110,9 +109,12 @@ pub(super) async fn playlists(state: &State, kit: &Kit, question: &Value) -> Ans
 /// Saves a playlist for a member who asked for it, `save-playlists` in `may`. Songs they can't play are left out.
 pub(super) async fn save(state: &State, kit: &Kit, question: &Value) -> Answer {
     let (user, songs) = (member_of(state, kit, &question["who"]).await?, ids(&question["songs"])?);
-    let mut tx = state.db.begin().await.map_err(trouble)?;
-    let made = collection_store::create_collection_in(&mut tx, user, json!({"title": question["title"], "trackIds": songs, "skipMissing": true})).await.map_err(|why| said((why.status, why.message)))?;
-    tx.commit().await.map_err(trouble)?;
+    let made = linked::watch(state.links.clone(), None, async {
+        let mut tx = state.db.begin().await.map_err(trouble)?;
+        let made = collection_store::create_collection_in(&mut tx, user, json!({"title": question["title"], "trackIds": songs, "skipMissing": true})).await.map_err(|why| said((why.status, why.message)))?;
+        tx.commit().await.map_err(trouble)?;
+        Ok(made)
+    }).await?;
     Ok(json!({"id": made["id"], "title": made["title"]}))
 }
 
@@ -131,34 +133,6 @@ pub(super) async fn members(state: &State, kit: &Kit, question: &Value) -> Answe
 
 // ----- which song somebody means --------------------------------------------------------------------------------
 
-/// Titles and artists that differ in signs, accents or capitals only are the same.
-fn plain(text: &str) -> String { text.nfkd().filter(|c| c.is_alphanumeric()).flat_map(char::to_lowercase).collect() }
-
-/// Without "(feat. …)" and the like.
-fn bare(title: &str) -> &str {
-    let at = ["(", "["].iter().filter_map(|sign| title.find(sign)).min().unwrap_or(title.len());
-    if title[..at].trim().is_empty() { title } else { &title[..at] }
-}
-
-struct Known { id: Uuid, title: String, artist: String, plain: String, bare: String, by: String, first: String }
-
-impl Known {
-    fn new(id: Uuid, title: String, artist: String) -> Self {
-        let first = plain(artist.split([',', '&']).next().unwrap_or_default());
-        Self { id, plain: plain(&title), bare: plain(bare(&title)), by: plain(&artist), first, title, artist }
-    }
-}
-
-/// The song somebody means, if it is here. One of `prefer` comes before another copy of it.
-fn find_song<'a>(songs: &'a [Known], title: &str, artist: &str, prefer: &HashSet<Uuid>) -> Option<&'a Known> {
-    let wanted = Known::new(Uuid::nil(), title.into(), artist.into());
-    songs.iter().enumerate().filter_map(|(i, song)| {
-        let name = if song.plain == wanted.plain { 0 } else if !wanted.bare.is_empty() && song.bare == wanted.bare { 2 } else { return None };
-        let who = if song.by == wanted.by { 0 } else if !wanted.first.is_empty() && (song.by.contains(&wanted.first) || wanted.by.contains(&song.first)) { 1 } else { return None };
-        Some((name + who, !prefer.contains(&song.id), i))
-    }).min().map(|(.., i)| &songs[i])
-}
-
 /// The songs of the library behind titles and artists, however they are written; `null` for one that isn't here.
 pub(super) async fn find(state: &State, kit: &Kit, question: &Value) -> Answer {
     let user = member_of(state, kit, &question["who"]).await?;
@@ -166,15 +140,12 @@ pub(super) async fn find(state: &State, kit: &Kit, question: &Value) -> Answer {
     let prefer: HashSet<Uuid> = if question["prefer"].is_null() { HashSet::new() } else {
         question["prefer"].as_array().ok_or(BAD)?.iter().filter_map(|id| uuid_of(id).ok()).collect()
     };
-    let sql = format!("SELECT t.id,left(t.title,300),left(t.artist,300) FROM tracks t WHERE t.stage IN ('ready','analyzing') AND {} AND {} ORDER BY t.created_at,t.id LIMIT 100000", long("$2", "$3"), local_track::upload_access("$1"));
     let (least, longest) = lengths(question)?;
-    let rows: Vec<(Uuid, String, String)> = sqlx::query_as(&sql).bind(user).bind(least).bind(longest).fetch_all(&state.db).await.map_err(trouble)?;
+    // Both are numbers.
+    let songs = song_names::Songs::of(&state.db, user, &long(&least.to_string(), &longest.to_string()), prefer).await.map_err(trouble)?;
     let titles: Vec<(String, String)> = titles.iter().map(|one| (one["title"].as_str().unwrap_or_default().to_owned(), one["artist"].as_str().unwrap_or_default().to_owned())).collect();
-    let found = tokio::task::spawn_blocking(move || {
-        let songs: Vec<Known> = rows.into_iter().map(|(id, title, artist)| Known::new(id, title, artist)).collect();
-        titles.iter().map(|(title, artist)| find_song(&songs, title, artist, &prefer).map_or(Value::Null, |song| json!({"id": song.id, "title": song.title, "artist": song.artist}))).collect::<Vec<_>>()
-    });
-    Ok(json!({"songs": found.await.map_err(|_| (StatusCode::SERVICE_UNAVAILABLE, "Try again later."))?}))
+    let found: Vec<Value> = titles.iter().map(|(title, artist)| songs.find(title, artist).map_or(Value::Null, |song| json!({"id": song.id, "title": song.title, "artist": song.artist}))).collect();
+    Ok(json!({"songs": found}))
 }
 
 // ----- the mixes Mint kept itself -------------------------------------------------------------------------------
@@ -190,22 +161,4 @@ pub(super) async fn mixes(state: &State, kit: &Kit, question: &Value) -> Answer 
         FROM music_mixes m JOIN plugin_members p ON p.plugin_id=$1 AND p.user_id=m.owner_id WHERE m.id>$2 ORDER BY m.id LIMIT 200";
     let all: Vec<Value> = sqlx::query_scalar(sql).bind(kit.plugin.id).bind(after).fetch_all(&state.db).await.map_err(trouble)?;
     Ok(json!({"mixes": all}))
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn songs_are_found_although_they_are_written_differently() {
-        let known = |n: u128, title: &str, artist: &str| Known::new(Uuid::from_u128(n), title.into(), artist.into());
-        let songs = [known(1, "Bad and Boujee (feat. Lil Uzi Vert)", "Migos"), known(2, "Déjà Vu", "Beyoncé, JAY-Z"), known(3, "Déjà Vu", "Olivia Rodrigo"), known(4, "Déjà Vu", "Olivia Rodrigo"), known(5, "Don’t Stop", "Fleetwood Mac")];
-        let ready = [Uuid::from_u128(4)].into();
-        let at = |title, artist| find_song(&songs, title, artist, &ready).map(|song| song.id.as_u128());
-        assert_eq!(at("Bad and Boujee", "Migos"), Some(1));
-        assert_eq!(at("deja vu", "Beyonce"), Some(2));
-        assert_eq!(at("Deja Vu", "Olivia Rodrigo"), Some(4), "the copy that is ready");
-        assert_eq!(at("Don't Stop", "Fleetwood Mac"), Some(5));
-        assert_eq!(at("Don't Stop", "Somebody Else"), None);
-    }
 }

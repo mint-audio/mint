@@ -104,7 +104,7 @@ async fn followers_get_what_comes_out_and_everything_only_when_asked() -> Result
     let (origin, task) = catalog(items.clone()).await;
 
     // What was already out when the artist was followed is not new.
-    check_artists(&db, &origin).await?;
+    check_artists(&db, &origin, &Default::default()).await?;
     ensure!(
         missing(&db).await?
             == [
@@ -130,10 +130,10 @@ async fn followers_get_what_comes_out_and_everything_only_when_asked() -> Result
         .lock()
         .unwrap()
         .push(album("MPREb_reissue", "album", "1999"));
-    check_artists(&db, &origin).await?;
+    check_artists(&db, &origin, &Default::default()).await?;
     ensure!(missing(&db).await?.is_empty());
     due_again(&db).await?;
-    check_artists(&db, &origin).await?;
+    check_artists(&db, &origin, &Default::default()).await?;
     follow(&db, late, ARTIST, false).await?;
     // An old album that only now shows up is for the collector alone, after everyone's new release.
     ensure!(
@@ -153,11 +153,20 @@ async fn followers_get_what_comes_out_and_everything_only_when_asked() -> Result
         .await?;
     ensure!(checks == 2);
 
+    // Plugins hear of what just came out, once.
+    items.lock().unwrap().insert(0, album("MPREb_next", "ep", &this_year));
+    items.lock().unwrap().push(album("MPREb_older", "album", "1998"));
+    let page = query_artist(&origin, ARTIST).await.map_err(|_| anyhow::anyhow!("an artist page"))?;
+    let (kept, noted) = happened::noted(record(&db, ARTIST, &page.items, true)).await;
+    kept?;
+    ensure!(noted == [happened::Happened::Released { artist: ARTIST.into(), album: "MPREb_next".into() }], "{noted:?}");
+    ensure!(happened::noted(record(&db, ARTIST, &page.items, true)).await.1.is_empty());
+
     sqlx::query("DELETE FROM music_followed_artists WHERE artist_id=$1")
         .bind(ARTIST)
         .execute(&db)
         .await?;
-    check_artists(&db, &origin).await?;
+    check_artists(&db, &origin, &Default::default()).await?;
     let left: i64 = sqlx::query_scalar("SELECT count(*) FROM artist_releases")
         .fetch_one(&db)
         .await?;
@@ -174,7 +183,7 @@ async fn a_full_list_that_could_not_be_read_is_asked_for_again_soon() -> Result<
         .bind(uuid(1)).execute(&db).await?;
     follow(&db, uuid(1), ARTIST, true).await?;
     let (origin, task) = catalog(Arc::default()).await;
-    check_artists(&db, &origin).await?;
+    check_artists(&db, &origin, &Default::default()).await?;
     let soon: bool = sqlx::query_scalar(
         "SELECT checked_at<now()-make_interval(hours=>$1-2) FROM followed_artist_checks",
     )

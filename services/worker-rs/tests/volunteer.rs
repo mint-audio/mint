@@ -380,11 +380,15 @@ fn a_feature_of_the_server_stays_on_the_server() {
     let there = computer.says(&["plugins"]);
     assert!(there.contains("tiny-catalog") && !there.contains("tiny-feature"), "{there}");
     assert!(computer.refuses(&["plugins", "install", "tiny-feature", "--yes"]).contains("keeps its data there"));
-    // One that becomes a feature with an update isn't taken, and the version before goes on.
+    // Nor does one that hears what happens in Mint run elsewhere.
     computer.says(&["plugins", "install", "tiny-catalog", "--yes"]);
     publish(&source, 2, "1.1", &[("tiny-catalog", &tiny())]);
-    let list = std::fs::read_to_string(source.join("mint-source.json")).unwrap().replace(r#"["catalog"]"#, r#"["catalog","feature"]"#);
-    sign(&source, &list);
+    let list = std::fs::read_to_string(source.join("mint-source.json")).unwrap();
+    let with = |more: &str| list.replace(r#"["catalog"]"#, &format!(r#"["catalog","{more}"]"#));
+    sign(&source, &with("link"));
+    assert!(computer.refuses(&["plugins", "update"]).contains("keeps its data there"));
+    // One that becomes a feature with an update isn't taken, and the version before goes on.
+    sign(&source, &with("feature"));
     assert!(computer.refuses(&["plugins", "update"]).contains("keeps its data there"));
     assert!(computer.says(&["plugins"]).contains("The tiny-catalog 1.0"));
 }

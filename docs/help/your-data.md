@@ -13,4 +13,4 @@ topic: Account
 
 ## Listen without leaving traces
 
-Turn on the private session in the player's menu. What you play then isn't added to your history and doesn't change your recommendations. Only you can see your listening history, unless you turn on **Show what I'm playing**.
+Turn on the private session in the player's menu. What you play then isn't added to your history and doesn't change your recommendations. Only you can see your listening history, unless you turn on **Show what I'm playing**. The same switch decides whether plugins that connect this Mint with other apps hear what you play.

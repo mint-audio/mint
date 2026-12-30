@@ -241,6 +241,7 @@ async fn browser_music_real_router_contract() -> Result<()> {
             public_library: false, trust_proxy: false,
             programs: Default::default(),
             stem: None,
+            links: Default::default(),
         };
         let app = router(state);
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await?;

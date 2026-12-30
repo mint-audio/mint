@@ -243,6 +243,7 @@ fn test_state(db: PgPool, redis: redis::Client, phc: String, trusted: bool, auth
         trust_proxy: trusted,
         programs: Default::default(),
         stem: None,
+        links: Default::default(),
     }
 }
 

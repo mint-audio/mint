@@ -206,7 +206,7 @@ fn add(folder: &Path, dir: &Path, before: Option<&Plugin>, cargo: Option<&Path>,
     if let Some(feature) = &feature {
         mint_sources::web::complete(feature, |name| pages.iter().any(|(page, _)| page == name)).with_context(|| wrong("can't be used"))?;
     }
-    let asks = manifest.asks();
+    let (asks, link) = (manifest.asks(), manifest.link().cloned());
     std::fs::create_dir_all(folder.join(&id))?;
     let json = std::fs::read(dir.join("plugin.json"))?;
     let mut packages = BTreeMap::new();
@@ -258,7 +258,7 @@ fn add(folder: &Path, dir: &Path, before: Option<&Plugin>, cargo: Option<&Path>,
         does: manifest.does,
         runs_for: serde_json::from_value(serde_json::to_value(&manifest.runs_for)?)?,
         protocol: manifest.protocol,
-        versions: vec![Version { version, packages, asks }],
+        versions: vec![Version { version, packages, asks, link }],
     })
 }
 

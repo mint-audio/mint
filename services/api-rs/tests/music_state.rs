@@ -2,6 +2,9 @@
 #[path = "../src/local_track.rs"]
 mod local_track;
 #[allow(dead_code)]
+#[path = "../src/happened.rs"]
+mod happened;
+#[allow(dead_code)]
 #[path = "../src/heard.rs"]
 mod heard;
 #[allow(dead_code)]

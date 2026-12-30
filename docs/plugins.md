@@ -80,6 +80,18 @@ A plugin on the server can add more than music: pages in the menu, a card on Hom
 
 Messages arrive while an app is open; otherwise they wait behind the bell. Installing one for the first time and removing it restart Mint, as with every plugin; updates don't.
 
+### Plugins that connect Mint with other apps
+
+A plugin on the server can also be a bridge: it hears what happens in Mint and does things here for members, such as pausing the music while a meeting goes on, making a playlist from a note, or saying in a chat that a favourite artist has something new. Mint doesn't have to be reachable from the internet for that.
+
+- **Before you install one**, Mint says what it hears and what it can do, in sentences such as "Hears when: somebody made a playlist" and "Can: pause the music". An update that hears or does more waits until you agree.
+- **It counts for everybody here.** An administrator can switch it off on its card under **Admin portal → Plugins**, which also says what it hears and does, and what is wrong.
+- **What members listen to** it only hears of those who turned on **Show what I'm playing** in their settings, and never during a private session.
+- **What it does for somebody** is what they could do themselves, with their own playlists on their own devices. It can only act for people whom Mint knows by an address that an administrator has seen, or by [Stem](stem.md).
+- It gets names and email addresses of the people it hears of, so that the other app knows who is meant.
+
+Everything there is to hear and do is in [Plugins that link Mint with other apps](link-plugins.md).
+
 ### Accounts
 
 Some plugins can sign in somewhere, for example to show the music in an account of yours. The plugin does that itself, and says what the account is for and who gets to see what is in it:
@@ -107,6 +119,8 @@ mint plugins remove demo                        # its data, settings and sign-in
 mint source                                     # the sources
 mint source remove "Ada's plugins"              # plugins from it stay, without updates
 ```
+
+`--yes` agrees to everything beforehand, also for `mint plugins update <id>` when a new version wants more. With `--json`, the commands print JSON and never ask, so another program can use them: without `--yes` they say what is missing.
 
 The launcher has all of this under **Plugins** too. The browser doesn't, so somebody with a stolen administrator's password can't install programs.
 

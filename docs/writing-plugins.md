@@ -238,15 +238,16 @@ openssl pkeyutl -sign -rawin -inkey key.pem -in mint-source.json | base64 > mint
 | `version` | numbers and dots, such as `1.2.0` |
 | `maker`, `description` | people see them before they install the plugin |
 | `icon` | optional: a png, jpg, svg or webp next to `plugin.json` |
-| `does` | what Mint asks it for: `catalog` for music from any source, as described [above](#writing-a-plugin), `feature` for [pages and more](#a-plugin-that-is-a-feature), `import` for [bringing music over](#bringing-music-over); a plugin can do several. Of `music`, `download` and `video` only the first plugin that does it is used, by `id` |
-| `runs_for` | it runs while any of these is on: `plugins` for a `catalog` or a `feature`, `imports`, or `music_search` in the catalog |
+| `does` | what Mint asks it for: `catalog` for music from any source, as described [above](#writing-a-plugin), `feature` for [pages and more](#a-plugin-that-is-a-feature), `import` for [bringing music over](#bringing-music-over), `link` for [connecting Mint with other apps](#connecting-mint-with-other-apps); a plugin can do several. Of `music`, `download` and `video` only the first plugin that does it is used, by `id` |
+| `runs_for` | it runs while any of these is on: `plugins` for a `catalog`, a `feature` or a `link`, `imports`, or `music_search` in the catalog |
 | `build` | the Cargo manifest, from the plugin's folder, and the program it makes |
 | `program` | without `build`: the name of the program in `bin/` |
 | `feature` | for a `feature`: [what it adds to Mint](#feature-in-pluginjson) |
 | `import` | for an `import`: [the links it reads and where people sign in](#bringing-music-over) |
+| `link` | for a `link`: [what it hears and does](link-plugins.md#pluginjson) |
 | `account` | optional: somebody can sign in with the program. `file` is there while they are, from the folder in `MINT_HOME`. `label` is the account's name, and `about` says in a sentence or two why to sign in and who then sees what. With `"optional": true` the plugin works without it too |
 
-The launcher starts the program with `serve`, the address and secret in its environment, `MINT_COMMERCIAL=true` while the server sells memberships, for a `catalog` also `MINT_HOME` and a folder for what it can fetch again (`MINT_PLUGIN_CACHE`, deleted with the plugin), for a `feature` [a folder for its data](#its-data), and Mint's settings for downloads, but none of Mint's keys or passwords (`SETTINGS` in `services/mint-launcher/src/plugins.rs`). For an account it runs `account login`, `logout`, `status` or `expired`; the last one has five seconds and ends with 3 when somebody has to sign in again. These have `MINT_HOME` and `MINT_PLUGIN_CACHE` too. On a volunteer's computer `MINT_HOME` is a folder of the plugin's own.
+The launcher starts the program with `serve`, the address and secret in its environment, `MINT_COMMERCIAL=true` while the server sells memberships, for a `catalog` also `MINT_HOME` and a folder for what it can fetch again (`MINT_PLUGIN_CACHE`, deleted with the plugin), for a `feature` and a `link` [a folder for its data](#its-data), and Mint's settings for downloads, but none of Mint's keys or passwords (`SETTINGS` in `services/mint-launcher/src/plugins.rs`). For an account it runs `account login`, `logout`, `status` or `expired`; the last one has five seconds and ends with 3 when somebody has to sign in again. These have `MINT_HOME` and `MINT_PLUGIN_CACHE` too. On a volunteer's computer `MINT_HOME` is a folder of the plugin's own.
 
 ## Bringing music over
 
@@ -279,6 +280,18 @@ Mint asks with `POST` and JSON. `server` in every question has the plugin's serv
 - When something can't be read, answer with status 422 and `{"error": "a sentence for people", "why": "missing"}`. `why` is `missing`, `denied`, `expired`, `rate_limited` or `unavailable`.
 
 In Rust, `Server::imports` in [`services/plugin-rs`](../services/plugin-rs/README.md) takes the answers.
+
+## Connecting Mint with other apps
+
+A plugin with `"does": ["link"]` hears what happens in Mint and does things in it for members. All Apothecary apps have this part alike, so one program can be a plugin of several of them: when a meeting begins in one, the music stops in the other.
+
+```json
+"does": ["link"],
+"runs_for": ["plugins"],
+"link": { "version": 1, "hears": ["playlist.created", "release.*"], "acts": ["player.pause", "player.resume"] }
+```
+
+Mint opens all connections: it says hello, tells what happened, asks what there is to do and says how it ended, each with a `POST` below `/v2/link/`. The [guide](link-plugins.md) has every event and act and the rules for who somebody is; what the two say to each other is in [`services/link-rs`](../services/link-rs/README.md). Only programs on the server can do this, not plugins on the web.
 
 ## A plugin that is a feature
 

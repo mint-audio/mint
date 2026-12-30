@@ -70,7 +70,7 @@ pub(super) struct Plugin { id: Uuid, key: String, place: Place, secret: String, 
 impl Plugin {
     fn read(state: &State, row: &sqlx::postgres::PgRow) -> Option<Self> {
         let (key, url): (String, String) = (row.try_get("key").ok()?, row.try_get("url").ok()?);
-        let program = state.programs.catalogs().chain(state.programs.features()).find(|program| program.key() == key).cloned();
+        let program = state.programs.catalogs().chain(state.programs.features()).chain(state.programs.links()).find(|program| program.key() == key).cloned();
         let place = Place { url: Url::parse(&url).ok()?, private: row.try_get("private").ok()?, program };
         let manifest: Value = row.try_get("manifest").ok()?;
         let manifest = catalog::manifest(&place.url, &serde_json::to_vec(&manifest).ok()?).ok()?;
@@ -576,41 +576,76 @@ async fn list(AxumState(state): AxumState<State>, headers: HeaderMap) -> Respons
         "SELECT p.*,(SELECT count(*) FROM plugin_items i JOIN tracks t ON t.catalog_song_key='plugin:'||i.id WHERE i.plugin_id=p.id AND t.file_path IS NOT NULL) AS songs FROM plugins p ORDER BY created_at,key",
     ).fetch_all(&state.db).await;
     let Ok(rows) = rows else { return oops(()) };
-    let mut plugins: Vec<Value> = rows.iter().filter_map(|row| {
-        let plugin = Plugin::read(&state, row).filter(Plugin::is_here)?;
-        let logo = plugin.manifest.logo.as_deref().map(|url| plugin.picture(url));
-        let mut view = about(&plugin.place, &plugin.manifest, logo);
-        view["id"] = json!(plugin.id);
-        view["managed"] = json!(if plugin.is_program() { "launcher" } else { "plugins" });
-        view["import"] = json!(plugin.place.program.as_ref().is_some_and(|program| program.does(mint_plugin::IMPORT)));
-        view["enabled"] = json!(row.try_get::<bool, _>("enabled").ok()?);
-        view["songs"] = json!(row.try_get::<i64, _>("songs").ok()?);
-        view["trouble"] = json!(row.try_get::<Option<String>, _>("trouble").ok()?);
-        view["troubleAt"] = json!(row.try_get::<Option<DateTime<Utc>>, _>("trouble_at").ok()?);
-        if let Some(program) = plugin.place.program.as_ref().filter(|program| program.does(mint_plugin::FEATURE)) { feature::on_card(&plugin, program, &mut view); }
-        Some(view)
-    }).collect();
-    plugins.extend(helpers(&state).await);
+    let cards = futures_util::future::join_all(rows.iter().map(|row| card(&state, row))).await;
+    let plugins: Vec<Value> = cards.into_iter().flatten().chain(helpers(&state).await).collect();
     reply(StatusCode::OK, json!({"plugins": plugins}))
+}
+
+async fn card(state: &State, row: &sqlx::postgres::PgRow) -> Option<Value> {
+    let plugin = Plugin::read(state, row).filter(Plugin::is_here)?;
+    let logo = plugin.manifest.logo.as_deref().map(|url| plugin.picture(url));
+    let mut view = about(&plugin.place, &plugin.manifest, logo);
+    view["id"] = json!(plugin.id);
+    view["managed"] = json!(if plugin.is_program() { "launcher" } else { "plugins" });
+    view["import"] = json!(plugin.place.program.as_ref().is_some_and(|program| program.does(mint_plugin::IMPORT)));
+    view["enabled"] = json!(row.try_get::<bool, _>("enabled").ok()?);
+    view["songs"] = json!(row.try_get::<i64, _>("songs").ok()?);
+    view["trouble"] = json!(row.try_get::<Option<String>, _>("trouble").ok()?);
+    view["troubleAt"] = json!(row.try_get::<Option<DateTime<Utc>>, _>("trouble_at").ok()?);
+    let Some(program) = &plugin.place.program else { return Some(view) };
+    if program.does(mint_plugin::FEATURE) { feature::on_card(&plugin, program, &mut view); }
+    if program.only_links() {
+        // One that is off isn't even asked how it is.
+        let (said, trouble) = if view["enabled"] == true { asked(program).await } else { (None, None) };
+        let file = feature::read_about(program).ok();
+        let version = said.map(|said| said.version).or_else(|| Some(file.as_ref()?.version.clone())).unwrap_or_default();
+        view["resources"] = json!([]);
+        (view["name"], view["version"], view["description"]) = (json!(program.name), json!(version), json!(file.map(|file| file.description.clone()).unwrap_or_default()));
+        (view["trouble"], view["troubleAt"]) = (json!(trouble.as_ref().map(|(message, _)| message)), json!(trouble.as_ref().and_then(|(_, at)| *at)));
+    }
+    link_on_card(state, program, &mut view);
+    Some(view)
+}
+
+/// What a plugin hears of what happens in Mint, and does in it (`linked`).
+fn link_on_card(state: &State, program: &mint_plugin::Plugin, view: &mut Value) {
+    if !program.does(mint_plugin::LINK) { return; }
+    view["link"] = json!({"says": state.links.says(&program.id)});
+    if view["trouble"].is_null() { view["trouble"] = json!(state.links.trouble(&program.id)); }
+}
+
+/// What a program says about itself now, and what is wrong: that it says nothing, or else what went wrong in the last day.
+async fn asked(program: &mint_plugin::Plugin) -> (Option<mint_plugin::About>, Option<(String, Option<DateTime<Utc>>)>) {
+    let about = timeout(PATIENCE, program.about()).await.ok().and_then(Result::ok);
+    let silent = about.is_none().then(|| ("It isn’t answering.".to_owned(), None));
+    let said = about.as_ref().and_then(|about| about.troubles.last()).and_then(|trouble| Some((trouble.message.clone(), DateTime::from_timestamp_millis(trouble.at as i64)?)));
+    let trouble = silent.or(said.filter(|(_, at)| *at > Utc::now() - chrono::Duration::days(1)).map(|(message, at)| (message, Some(at))));
+    (about, trouble)
 }
 
 /// Programs of the launcher that bring no music of their own but look things up or download songs. They are only shown.
 async fn helpers(state: &State) -> Vec<Value> {
-    let others = state.programs.plugins().iter().filter(|program| !program.does(mint_plugin::CATALOG) && !program.does(mint_plugin::FEATURE));
+    let others = state.programs.plugins().iter().filter(|program| !program.does(mint_plugin::CATALOG) && !program.does(mint_plugin::FEATURE) && !program.only_links());
     futures_util::future::join_all(others.map(|program| async move {
-        let about = timeout(PATIENCE, program.about()).await.ok().and_then(Result::ok);
+        let (about, trouble) = asked(program).await;
         let songs = match program.does(mint_plugin::DOWNLOAD) {
             true => sqlx::query_scalar::<_, i64>("SELECT count(*) FROM tracks WHERE source='cobalt' AND file_path IS NOT NULL").fetch_one(&state.db).await.unwrap_or_default(),
             false => 0,
         };
-        let silent = about.is_none().then(|| ("It isn’t answering.".to_owned(), None));
-        let said = about.as_ref().and_then(|about| about.troubles.last()).and_then(|trouble| Some((trouble.message.clone(), DateTime::from_timestamp_millis(trouble.at as i64)?)));
-        let trouble = silent.or(said.filter(|(_, at)| *at > Utc::now() - chrono::Duration::days(1)).map(|(message, at)| (message, Some(at))));
         let does: Vec<&str> = [mint_plugin::MUSIC, mint_plugin::DOWNLOAD, mint_plugin::VIDEO].into_iter().filter(|what| program.does(what)).collect();
-        json!({"id": program.key(), "key": program.key(), "name": about.as_ref().map_or(&program.name, |about| &about.name), "version": about.as_ref().map_or("", |about| &about.version), "program": true, "managed": "launcher",
+        let mut view = json!({"id": program.key(), "key": program.key(), "name": about.as_ref().map_or(&program.name, |about| &about.name), "version": about.as_ref().map_or("", |about| &about.version), "program": true, "managed": "launcher",
             "description": "", "logo": null, "host": null, "url": null, "private": false, "resources": does, "import": program.does(mint_plugin::IMPORT), "shelves": [], "search": false, "enabled": true, "songs": songs,
-            "trouble": trouble.as_ref().map(|(message, _)| message), "troubleAt": trouble.as_ref().and_then(|(_, at)| *at)})
+            "trouble": trouble.as_ref().map(|(message, _)| message), "troubleAt": trouble.as_ref().and_then(|(_, at)| *at)});
+        link_on_card(state, program, &mut view);
+        view
     })).await
+}
+
+/// Whether a plugin on the web would take part in what happens here. Members were told that such a plugin never finds
+/// out who they are.
+fn wants_link(manifest: &Value) -> bool {
+    let word = |list: &Value| list.as_array().into_iter().flatten().any(|what| what == mint_plugin::LINK || what["name"] == mint_plugin::LINK);
+    manifest["link"].is_object() || word(&manifest["does"]) || word(&manifest["resources"])
 }
 
 async fn typed(state: &State, request: Request) -> Result<(Place, Manifest, Value), Response> {
@@ -620,6 +655,7 @@ async fn typed(state: &State, request: Request) -> Result<(Place, Manifest, Valu
     if Url::parse(url.trim()).is_ok_and(|url| mint_plugin::Plugin::owns(&url)) { return Err(fail(StatusCode::CONFLICT, IN_THE_LAUNCHER)); }
     let place = web::home(url).await.map_err(no)?;
     let (manifest, raw) = read_manifest(&place).await.map_err(no)?;
+    if wants_link(&raw) { return Err(fail(StatusCode::UNPROCESSABLE_ENTITY, "This plugin wants to hear what happens in Mint and to do things in it. Only plugins that run on this server can, so it has to be installed with the launcher.")); }
     Ok((place, manifest, raw))
 }
 
@@ -679,7 +715,7 @@ async fn remove(AxumState(state): AxumState<State>, Path(id): Path<Uuid>, header
 }
 
 /// The row of a program, there from the start, so that administrators see one that never answers. What it says about its
-/// music comes later, and never for a feature without any.
+/// music comes later, and never for a plugin without any.
 async fn seat(state: &State, program: &mint_plugin::Plugin) -> Result<Uuid, sqlx::Error> {
     sqlx::query_scalar("INSERT INTO plugins(key,url,manifest) VALUES($1,$2,$3) ON CONFLICT (key) DO UPDATE SET url=excluded.url RETURNING id")
         .bind(program.key()).bind(HOME).bind(json!({"id": program.id, "name": program.name, "resources": ["catalog"]})).fetch_one(&state.db).await
@@ -727,6 +763,11 @@ pub(super) fn spawn(state: State) {
             greet(&state, &program).await;
             warm(&state, &program.key()).await;
         });
+    }
+    for program in state.programs.links() {
+        let (state, program) = (state.clone(), program.clone());
+        // It takes part without this too; the row is what an administrator can switch off.
+        tokio::spawn(async move { while seat(&state, &program).await.is_err() { tokio::time::sleep(Duration::from_secs(5)).await; } });
     }
     tokio::spawn(async move {
         loop {

@@ -19,6 +19,7 @@ We need the first five to give you what you signed up for (a contract). Errors a
 - **Stripe** handles payments and gets your email, your card and your billing address. [Stripe's privacy policy](https://stripe.com/privacy)
 - **The AI service behind the assistant**, only if you use it, gets what you write to it and what it looks up for you.
 - **Plugins** that bring music from other services learn which searches, albums and songs are asked for here, but not by whom. [CHECK with a lawyer: whether each service behind a plugin has to be named.]
+- **Plugins that connect this service with other apps**, if there are any, can get your name, your email address and what you do here: that you joined and what you wrote when you asked for that, playlists you make or share, what is playing, and what you played or liked if you chose to show it. They pass it on to the apps they connect. [CHECK: take this out if you have no such plugin, or name the apps.]
 - **Other people here** see your name and picture, and what you share with them.
 - **Authorities**, if the law makes us.
 

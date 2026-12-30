@@ -112,11 +112,12 @@ pub struct Installed {
     pub signed_in: Option<bool>,
 }
 
-/// A plugin that is a whole feature of Mint keeps what members do, and that belongs on their server.
+/// A plugin that is a whole feature of Mint, or hears what happens in it, keeps what members do, and that belongs on
+/// their server.
 fn for_servers(does: &[String]) -> bool {
-    does.iter().any(|does| does == mint_sources::FEATURE)
+    does.iter().any(|does| does == mint_sources::FEATURE || does == mint_sources::link::DOES)
 }
-const FOR_SERVERS: &str = "is a feature of a Mint server and keeps its data there, so it doesn't run on other computers";
+const FOR_SERVERS: &str = "works inside a Mint server and keeps its data there, so it doesn't run on other computers";
 
 /// Every installed plugin, or why it can't be used.
 pub fn installed(dirs: &Dirs) -> Result<Vec<(Record, Result<Installed>)>> {
