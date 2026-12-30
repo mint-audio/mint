@@ -24,7 +24,7 @@ pub fn offers() -> Offers {
                 .with("completed", "Whether they heard it to the end"),
             song(Happening::new("song.liked", "Somebody liked a song")).about("Only from members who share what they listen to, and never in a private session."),
             playlist(Happening::new("playlist.created", "Somebody made a playlist"))
-                .about("Not for playlists that an import brings over.")
+                .about("Not for playlists that an import brings over or that Mint makes by itself.")
                 .with("description", "What it is about")
                 .with("public", "Whether every member can open it"),
             playlist(Happening::new("playlist.shared", "Somebody was invited to a playlist")).about("The people are those who were invited."),

@@ -56,7 +56,7 @@ In events, people have `sub` if their account is connected, `name`, and `email` 
 - **What people listen to is theirs.** `song.played` and `song.liked` are only told of members who chose **Show what I’m playing** in Settings, which is off until they turn it on, and never in a private session. Files that a member brought themselves are never named.
 - `title`, `text` and `link` of each event can be shown to people as they are, and `by` is who did it.
 - **A playlist with `public: false` is only for the people in the event**, `by` and `people`. Don't show it to others. `songs` is missing for a playlist that fills itself.
-- Playlists and songs that an [import](imports.md) brings over are not told, as they can be thousands.
+- Playlists and songs that an [import](imports.md) brings over are not told, as they can be thousands, and neither are the top songs of the year that Mint puts together for everybody.
 - `cause` is the `id` of the call that made it happen, if a plugin did. Pass such an event over if the call was yours, or two apps keep answering each other.
 - An event may come twice. Go by its `id`.
 - No event has a password, a key, an invite or a link that lets somebody in.
