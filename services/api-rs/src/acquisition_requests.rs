@@ -473,6 +473,7 @@ mod tests {
             trust_proxy: false,
             programs: Default::default(),
             stem: None,
+            links: Default::default(),
         };
         let app = router(state);
         let request = |cookie: Option<&str>, origin: &str| {

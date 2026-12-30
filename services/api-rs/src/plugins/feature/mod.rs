@@ -100,7 +100,7 @@ struct Live {
 fn locked<T>(what: &Mutex<T>) -> std::sync::MutexGuard<'_, T> { what.lock().unwrap_or_else(|e| e.into_inner()) }
 
 /// The small file is read where it is needed: at the start, and after the plugin was replaced.
-fn read_about(program: &mint_plugin::Plugin) -> Result<Arc<About>, String> {
+pub(super) fn read_about(program: &mint_plugin::Plugin) -> Result<Arc<About>, String> {
     let folder = program.manifest_path().and_then(std::path::Path::parent).ok_or("The launcher doesn’t say where its plugin.json is. Update Mint.")?;
     About::read(folder).map(Arc::new).map_err(|_| "Its plugin.json can’t be read. Install it again.".to_owned())
 }

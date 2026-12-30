@@ -945,14 +945,16 @@ async fn prepare(
         None
     };
     let api_state = if let Some(api) = config.api {
-        Some(
-            timeout(START_TIMEOUT, mint_native_api::State::connect(api.config))
-                .await
-                .map_err(|_| anyhow::anyhow!("API initialization timed out"))?
-                .map_err(|_| anyhow::anyhow!("API initialization failed"))?
-                .with_browser_queue(api.browser_queue)
-                .with_programs(config.plugins.clone()),
-        )
+        let state = timeout(START_TIMEOUT, mint_native_api::State::connect(api.config))
+            .await
+            .map_err(|_| anyhow::anyhow!("API initialization timed out"))?
+            .map_err(|_| anyhow::anyhow!("API initialization failed"))?
+            .with_browser_queue(api.browser_queue)
+            .with_programs(config.plugins.clone());
+        Some(match std::env::var_os(mint_plugin::LOCAL_PLUGINS) {
+            Some(file) if !file.is_empty() => state.with_links(file.into()),
+            _ => state,
+        })
     } else {
         None
     };

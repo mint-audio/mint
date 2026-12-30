@@ -7,6 +7,7 @@ publish = false
 [dependencies]
 anyhow = "1"
 aes-gcm = "0.10"
+apothecary-link = { path = "../link-rs" }
 argon2 = "0.5"
 async-stream = "0.3"
 axum = "0.8"
@@ -49,5 +50,6 @@ protoc-bin-vendored = "3"
 tonic-build = "0.12"
 
 [dev-dependencies]
+apothecary-link = { path = "../link-rs", features = ["fake"] }
 mint-bootstrap = { path = "../bootstrap-rs" }
 mint-plugin = { path = "../plugin-rs", features = ["fake"] }

@@ -78,6 +78,9 @@ impl Stem {
         Ok(Self { provider: Provider::new(settings)?, key })
     }
 
+    /// Which one it is.
+    pub(super) fn issuer(&self) -> &str { &self.provider.settings.issuer }
+
     pub(super) fn from_env() -> anyhow::Result<Option<Arc<Self>>> {
         let Some(settings) = Settings::read(|name| std::env::var(name).ok())? else { return Ok(None) };
         let key = secrets::encryption_key().map_err(|()| anyhow::anyhow!("signing in with Stem needs a valid ENCRYPTION_KEY"))?;
@@ -813,10 +816,10 @@ async fn join(AxumState(state): AxumState<State>, Extension(policy): Extension<B
             };
             // Somebody who asked before, perhaps with another email.
             let asked = sqlx::query_scalar::<_, Uuid>(
-                "UPDATE users SET role='user',status='active',approved_at=clock_timestamp(),approved_by=$3,updated_at=clock_timestamp() \
+                "UPDATE users SET role='user',status='active',approved_at=clock_timestamp(),approved_by=NULL,updated_at=clock_timestamp() \
                  WHERE stem_issuer=$1 AND stem_sub=$2 AND status IN ('pending','denied') RETURNING id",
             )
-            .bind(issuer).bind(&who.sub).bind(admin).fetch_optional(&mut *tx).await?;
+            .bind(issuer).bind(&who.sub).fetch_optional(&mut *tx).await?;
             match asked {
                 Some(user) => Some(user),
                 None => sqlx::query_scalar::<_, Uuid>(
@@ -824,7 +827,7 @@ async fn join(AxumState(state): AxumState<State>, Extension(policy): Extension<B
                      VALUES($1,$2,$3,$4,'active',clock_timestamp(),$5) \
                      ON CONFLICT (lower(email)) DO UPDATE SET name=excluded.name,role='user',password_hash=NULL,\
                      stem_issuer=excluded.stem_issuer,stem_sub=excluded.stem_sub,status=excluded.status,approved_at=excluded.approved_at,\
-                     approved_by=excluded.approved_by,updated_at=clock_timestamp() WHERE users.status IN ('pending','denied') RETURNING id",
+                     approved_by=NULL,updated_at=clock_timestamp() WHERE users.status IN ('pending','denied') RETURNING id",
                 )
                 .bind(&who.name).bind(&who.email).bind(issuer).bind(&who.sub).bind(admin)
                 .fetch_optional(&mut *tx).await.map_err(taken)?,
@@ -842,14 +845,15 @@ async fn join(AxumState(state): AxumState<State>, Extension(policy): Extension<B
             None
         };
         tx.commit().await?;
-        Ok::<_, Why>(Ok(token))
+        Ok::<_, Why>(Ok((user, token)))
     };
-    let token = match timeout(IO_TIMEOUT, write).await {
-        Ok(Ok(Ok(token))) => token,
+    let (user, token) = match timeout(IO_TIMEOUT, write).await {
+        Ok(Ok(Ok(made))) => made,
         Ok(Ok(Err(response))) => return response,
         Ok(Err(why)) => return why.refusal(),
         Err(_) => return Why::Failed.refusal(),
     };
+    state.links.tell(if token.is_some() { happened::Happened::Joined { user } } else { happened::Happened::Asked { user } });
     let mut response = reply(StatusCode::OK, json!({"ok": true, "joined": token.is_some()}));
     let asks = token.is_none();
     if let Some(token) = token {

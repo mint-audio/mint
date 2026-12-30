@@ -144,7 +144,7 @@ struct Running {
     /// What it hears and does, for a plugin that connects Mint with something else.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     link: Option<Asks>,
-    /// Where a feature says what it adds; mintd reads it again after an update.
+    /// Where it says more about itself; mintd reads that of a feature again after an update.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     manifest: Option<PathBuf>,
     /// The source of a feature: one from another maker must not get what this server keeps for it.
@@ -187,10 +187,15 @@ fn is_feature(manifest: &Manifest) -> bool {
     manifest.does.iter().any(|does| does == FEATURE)
 }
 
+/// Whether mintd has something to do with its folders.
+fn has_places(manifest: &Manifest) -> bool {
+    manifest.does.iter().any(|does| does == FEATURE || does == IMPORT)
+}
+
 /// The `plugin.json` of one that says more there than mintd gets in its list. For an installed one by way of `current`: an update must not change
 /// the list, or mintd would start again for it.
 fn feature_file(home: &Home, manifest: &Manifest) -> Option<PathBuf> {
-    manifest.does.iter().any(|does| does == FEATURE || does == IMPORT).then(|| {
+    (has_places(manifest) || manifest.link().is_some()).then(|| {
         let dir = home.plugins().join(&manifest.id).join("current");
         let installed = std::fs::canonicalize(&dir).is_ok_and(|real| real == manifest.dir());
         if installed { dir } else { manifest.dir().to_path_buf() }.join("plugin.json")
@@ -301,7 +306,7 @@ impl Ctx {
             };
             let file = feature_file(&self.home, &manifest);
             let maker = file.as_ref().and_then(|_| std::fs::read_to_string(self.home.plugin_maker(&manifest.id)).ok());
-            let places = if file.is_some() { Some(Places::of(&self.home, &self.settings, &manifest.id)?) } else { None };
+            let places = if has_places(&manifest) { Some(Places::of(&self.home, &self.settings, &manifest.id)?) } else { None };
             let link = manifest.link().cloned();
             entries.push(Running { manifest: file, maker, places, link, id: manifest.id, name: manifest.name, url, token, does: manifest.does });
         }

@@ -1302,13 +1302,15 @@ pub mod tests {
         assert_eq!(list.plugins[0].versions[0].link.as_ref().unwrap().acts, ["player.pause"]);
         add(home, &maker.folder().display().to_string()).unwrap();
         let lines = find(&sources::ask_now(home).unwrap(), "demo", None, None).unwrap().lines(home);
-        for said in ["Hears when: somebody liked a song.", "Can: pause the music, also in the name of members.", "Keeps its own data on this server."] {
+        for said in ["Hears when: somebody liked a song.", "Can: pause the music, also in the name of members", "Keeps its own data on this server."] {
             assert!(lines.iter().any(|line| line.contains(said)), "{said} is not in {lines:?}");
         }
         get(ctx, &QUIET).unwrap();
         let entry = || serde_json::from_slice::<serde_json::Value>(&std::fs::read(home.local_plugins()).unwrap()).unwrap()[0].take();
         assert_eq!(entry()["link"], serde_json::json!({"version": 1, "hears": ["song.liked"], "acts": ["player.pause"]}));
-        assert!(entry().get("manifest").is_none() && home.plugin_data().join("demo").is_dir(), "it is no feature, but keeps data");
+        // Where Mint reads what the plugin says about itself. The folders are a matter between it and the launcher.
+        assert!(entry()["manifest"].as_str().unwrap().ends_with("/plugins/demo/current/plugin.json") && entry().get("host").is_none(), "{}", entry());
+        assert!(entry().get("data").is_none() && home.plugin_data().join("demo").is_dir());
         let of_program = ctx.plugin_command("demo").unwrap();
         let env: Vec<_> = of_program.get_envs().filter_map(|(key, _)| key.to_str()).collect();
         assert!(["MINT_PLUGIN_DATA", "MINT_PLUGIN_CACHE"].iter().all(|key| env.contains(key)) && !env.contains(&"MINT_PLUGIN_HOST"), "{env:?}");

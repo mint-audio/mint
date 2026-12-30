@@ -95,6 +95,17 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "fb5dfbc6d8d2675589ccbe4d0fd61df2419075625f8c1a62325e718e2b0049f9"
 
 [[package]]
+name = "apothecary-link"
+version = "1.0.0"
+dependencies = [
+ "reqwest",
+ "serde",
+ "serde_json",
+ "tokio",
+ "uuid",
+]
+
+[[package]]
 name = "ar_archive_writer"
 version = "0.5.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1958,6 +1969,7 @@ version = "0.1.0"
 dependencies = [
  "aes-gcm",
  "anyhow",
+ "apothecary-link",
  "argon2",
  "async-stream",
  "axum 0.8.9",
@@ -2073,6 +2085,7 @@ name = "mint-sources"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "apothecary-link",
  "base64 0.22.1",
  "ed25519-dalek",
  "flate2",

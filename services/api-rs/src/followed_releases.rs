@@ -48,7 +48,7 @@ pub(super) fn spawn(state: State) {
         loop {
             // A failed round is simply repeated on the next one.
             let _ = in_background(async {
-                check_artists(&state.db, origin).await?;
+                check_artists(&state.db, origin, &state.links).await?;
                 if super::song_requests::enabled() {
                     add_releases(&state).await?;
                 }
@@ -66,7 +66,7 @@ pub(super) fn recent_year(today: DateTime<Utc>) -> String {
     (today - chrono::Duration::days(60)).year().to_string()
 }
 
-async fn check_artists(db: &PgPool, origin: &url::Url) -> Result<(), sqlx::Error> {
+async fn check_artists(db: &PgPool, origin: &url::Url, links: &linked::Links) -> Result<(), sqlx::Error> {
     // Dropping an artist nobody follows also means that a later follow starts afresh.
     sqlx::query(
         "DELETE FROM followed_artist_checks c
@@ -90,7 +90,7 @@ async fn check_artists(db: &PgPool, origin: &url::Url) -> Result<(), sqlx::Error
         let page = timeout(LOOKUP_TIMEOUT, query_artist(origin, &id)).await;
         let mut read = false;
         if let Ok(Ok(page)) = page {
-            record(db, &id, &page.items, true).await?;
+            linked::watch(links.clone(), None, record(db, &id, &page.items, true)).await?;
             read = true;
             if everything {
                 // The artist page only has the latest few of each kind.
@@ -149,12 +149,13 @@ async fn record(
             _ => &mut albums,
         };
         let fresh = watched && known && item.year.as_ref().is_some_and(|year| *year >= recent);
-        sqlx::query(
+        let new: bool = sqlx::query_scalar(
             "INSERT INTO artist_releases(artist_id,album_id,title,release_type,year,thumbnail_url,position,fresh)
              VALUES($1,$2,$3,$4,$5,$6,$7,$8)
              ON CONFLICT (artist_id,album_id) DO UPDATE SET title=EXCLUDED.title,
                release_type=EXCLUDED.release_type,year=EXCLUDED.year,
-               thumbnail_url=EXCLUDED.thumbnail_url,position=EXCLUDED.position",
+               thumbnail_url=EXCLUDED.thumbnail_url,position=EXCLUDED.position
+             RETURNING xmax=0",
         )
         .bind(artist)
         .bind(&item.provider_id)
@@ -164,8 +165,11 @@ async fn record(
         .bind(&item.thumbnail_url)
         .bind(*position)
         .bind(fresh)
-        .execute(&mut *tx)
+        .fetch_one(&mut *tx)
         .await?;
+        if new && fresh {
+            happened::note(happened::Happened::Released { artist: artist.into(), album: item.provider_id.clone() });
+        }
         *position += 1;
     }
     tx.commit().await

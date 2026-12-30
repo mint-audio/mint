@@ -160,6 +160,7 @@ pub(super) fn test_state() -> State {
         trust_proxy: false,
         programs: Default::default(),
         stem: None,
+        links: Default::default(),
     }
 }
 

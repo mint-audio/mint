@@ -4,7 +4,7 @@ use crate::{download, music, music::MusicKind};
 use serde::{Deserialize, Deserializer, Serialize};
 
 pub const PROTOCOL: u32 = 2;
-pub(crate) const PROTOCOL_HEADER: &str = "x-mint-plugin-protocol";
+pub const PROTOCOL_HEADER: &str = "x-mint-plugin-protocol";
 /// `background` when nobody is waiting for the answer; left out otherwise.
 pub(crate) const PRIORITY_HEADER: &str = "x-mint-priority";
 pub(crate) const BACKGROUND: &str = "background";

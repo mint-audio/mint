@@ -648,7 +648,8 @@ impl Library<'_> {
                 completed: true,
                 started_at: Some(at),
             };
-            match music_state::record_history(&self.state.db, self.user(), play).await {
+            let played = music_state::record_history(&self.state.db, self.user(), play);
+            match linked::watch(self.state.links.clone(), None, played).await {
                 // A song that has left the library must not block the rest.
                 Ok(_) | Err(music_state::MusicStateError::NotFound(_)) => {}
                 Err(_) => return Err(Fail::Server),

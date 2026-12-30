@@ -356,6 +356,7 @@ async fn run_contract(pool: &PgPool) -> Result<()> {
         trust_proxy: false,
         programs: Default::default(),
         stem: None,
+        links: Default::default(),
     };
     let app = router(state.clone());
     let listener = TcpListener::bind("127.0.0.1:0").await?;

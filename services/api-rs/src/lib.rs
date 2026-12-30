@@ -74,6 +74,7 @@ mod discovery;
 mod discovery_routes;
 mod explicit_songs;
 mod followed_releases;
+mod happened;
 mod heard;
 mod jams;
 mod kept;
@@ -81,6 +82,7 @@ mod looks;
 mod library_admin;
 mod library_growth;
 mod library_pins;
+mod linked;
 mod listenbrainz;
 mod local_track;
 mod lyrics_provider;
@@ -212,6 +214,8 @@ pub struct State {
     programs: Arc<mint_plugin::Local>,
     /// The server that people may sign in with, if this Mint is connected with one.
     stem: Option<Arc<stem::Stem>>,
+    /// Plugins that connect Mint with other apps.
+    links: linked::Links,
 }
 
 impl State {
@@ -325,6 +329,7 @@ impl State {
                 true => stem::Stem::from_env().inspect_err(|error| eprintln!("Sign in with Stem: {error:#}"))?,
                 false => None,
             },
+            links: linked::Links::default(),
         })
     }
 
@@ -337,6 +342,13 @@ impl State {
     /// The plugins that the launcher runs next to Mint.
     pub fn with_programs(mut self, programs: mint_plugin::Local) -> Self {
         self.programs = Arc::new(programs);
+        self
+    }
+
+    /// Lets plugins hear what happens in Mint and do things in it, for connecting it with other apps. `file` is where the
+    /// launcher writes down which plugins run; what they haven't heard yet is kept beside it.
+    pub fn with_links(mut self, file: PathBuf) -> Self {
+        self.links = linked::Links::at(file);
         self
     }
 
@@ -378,7 +390,9 @@ pub fn router(state: State) -> Router {
     let db = state.db.clone();
     let origins = state.browser_origins.as_ref().clone();
     let plans = state.clone();
+    let linking = state.clone();
     let router = Router::new()
+        .route(apothecary_link::WELL_KNOWN, get(linked::well_known))
         .route(
             "/ingest/spotify-import/{id}",
             any(spotify_import_upload::handle),
@@ -736,13 +750,15 @@ pub fn router(state: State) -> Router {
         router
     };
     let router = router.layer(middleware::from_fn(telemetry::watch)).with_state(state);
-    if browser_auth_enabled {
+    let router = if browser_auth_enabled {
         let router = mint_mcp::mount(router, db, origins);
         let router = if billing::on() { router.layer(middleware::from_fn_with_state(plans, billing::guard)) } else { router };
         router.layer(middleware::from_fn(app_auth::cors))
     } else {
         router
-    }
+    };
+    linked::start(&linking, &router);
+    router
 }
 
 fn artwork_error(status: StatusCode) -> Response {
@@ -1349,7 +1365,8 @@ where
 {
     let state = state.clone();
     let session = session.clone();
-    let worker = tokio::spawn(async move {
+    let (links, cause) = (state.links.clone(), linked::cause());
+    let worker = tokio::spawn(linked::watch(links, cause, async move {
         let deadline = tokio::time::Instant::now() + deadline;
         let mut guard = tokio::time::timeout_at(deadline, begin_mutation_guard(&state, &session))
             .await
@@ -1378,7 +1395,7 @@ where
                 Err(unavailable())
             }
         }
-    });
+    }));
     worker.await.map_err(|_| unavailable())?
 }
 

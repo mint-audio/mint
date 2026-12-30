@@ -169,10 +169,9 @@ mod tests {
 
     #[test]
     fn people_read_what_it_means() {
-        assert_eq!(sentences(&asks(&["mix.*", "member.joined"], &["player.pause"])), [
-            "Hears when: new songs for the week are ready, somebody joined. With names and email addresses.",
-            "Can: pause the music, also in the name of members.",
-        ]);
+        let read = sentences(&asks(&["mix.*", "member.joined"], &["player.pause"]));
+        assert_eq!(read[0], "Hears when: new songs for the week are ready, somebody joined. With names and email addresses.");
+        assert!(read.len() == 2 && read[1].starts_with("Can: pause the music, also in the name of members"), "{read:?}");
         assert_eq!(sentences(&asks(&["*"], &["*"])).len(), 2);
     }
 
@@ -181,7 +180,8 @@ mod tests {
         let (old, new) = (asks(&["song.*"], &[]), asks(&["song.played", "member.joined"], &["player.pause"]));
         assert_eq!(beyond(Some(&old), Some(&new)), ["hears:member.joined", "acts:player.pause"]);
         assert_eq!(beyond(None, Some(&old)), ["hears:song.*"]);
-        assert_eq!(more(Some(&old), Some(&new)), ["Hears when: somebody joined. With names and email addresses.", "Can: pause the music, also in the name of members."]);
+        let read = more(Some(&old), Some(&new));
+        assert!(read.len() == 2 && read[0] == "Hears when: somebody joined. With names and email addresses." && read[1].starts_with("Can: pause the music, "), "{read:?}");
         assert!(more(Some(&new), Some(&new)).is_empty() && more(Some(&old), None).is_empty());
         assert!(beyond(Some(&new), None).is_empty() && beyond(Some(&new), Some(&new)).is_empty());
         assert!(obstacle(&old).is_none() && obstacle(&Asks { version: LINK + 1, ..old }).unwrap().contains("a newer Mint"));

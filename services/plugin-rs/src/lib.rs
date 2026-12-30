@@ -16,7 +16,7 @@ mod wire;
 
 pub use import::IMPORT;
 pub use local::{Audio, Local, Places, Plugin, Reply, Unreachable, LOCAL_PLUGINS};
-pub use wire::{About, Trouble, PROTOCOL};
+pub use wire::{About, Trouble, PROTOCOL, PROTOCOL_HEADER};
 
 /// What a plugin can do, as written in `does`.
 pub const MUSIC: &str = "music";
@@ -26,6 +26,9 @@ pub const VIDEO: &str = "video";
 pub const CATALOG: &str = "catalog";
 /// Pages and other places in Mint of its own: `docs/feature-plugins.md`.
 pub const FEATURE: &str = "feature";
+/// Hears what happens in Mint and does things in it, to connect it with other apps: `docs/link-plugins.md`. Mint speaks
+/// this part with `services/link-rs`, not with [`Plugin`].
+pub const LINK: &str = "link";
 
 pub fn valid_video_id(value: &str) -> bool {
     value.len() == 11

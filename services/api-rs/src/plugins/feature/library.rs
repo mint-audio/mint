@@ -109,9 +109,12 @@ pub(super) async fn playlists(state: &State, kit: &Kit, question: &Value) -> Ans
 /// Saves a playlist for a member who asked for it, `save-playlists` in `may`. Songs they can't play are left out.
 pub(super) async fn save(state: &State, kit: &Kit, question: &Value) -> Answer {
     let (user, songs) = (member_of(state, kit, &question["who"]).await?, ids(&question["songs"])?);
-    let mut tx = state.db.begin().await.map_err(trouble)?;
-    let made = collection_store::create_collection_in(&mut tx, user, json!({"title": question["title"], "trackIds": songs, "skipMissing": true})).await.map_err(|why| said((why.status, why.message)))?;
-    tx.commit().await.map_err(trouble)?;
+    let made = linked::watch(state.links.clone(), None, async {
+        let mut tx = state.db.begin().await.map_err(trouble)?;
+        let made = collection_store::create_collection_in(&mut tx, user, json!({"title": question["title"], "trackIds": songs, "skipMissing": true})).await.map_err(|why| said((why.status, why.message)))?;
+        tx.commit().await.map_err(trouble)?;
+        Ok(made)
+    }).await?;
     Ok(json!({"id": made["id"], "title": made["title"]}))
 }
 

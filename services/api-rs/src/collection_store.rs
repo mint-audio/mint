@@ -7,7 +7,7 @@ use std::{collections::HashSet, time::Duration};
 use tokio::time::timeout;
 use uuid::Uuid;
 
-use super::song_sort::{entry_order, SongSort};
+use super::{happened::{self, Happened}, song_sort::{entry_order, SongSort}};
 
 const DEADLINE: Duration = Duration::from_secs(30);
 const MAX_ENTRIES: usize = 5000;
@@ -500,8 +500,11 @@ pub async fn create_collection_in(
             "skipMissing",
             "sourcePlaylistId",
             "sourceCollectionId",
+            "shown",
         ],
     )?;
+    // Every member can open a new playlist, unless whoever makes it says otherwise.
+    let shown = input.get("shown").map_or(Ok(true), |shown| shown.as_bool().ok_or_else(invalid))?;
     if input.contains_key("sourcePlaylistId") || input.contains_key("sourceCollectionId") {
         return Err(invalid());
     }
@@ -525,9 +528,10 @@ pub async fn create_collection_in(
     let skip = skip_missing(input)?;
     limits(tx).await?;
     let tracks = chosen_tracks(tx, user, tracks, skip).await?;
-    let row = sqlx::query(&format!("INSERT INTO music_collections(owner_id,title,description,rules) VALUES($1,$2,$3,$4) RETURNING {RECORD}"))
-        .bind(user).bind(title).bind(description).bind(rules).fetch_one(&mut **tx).await?;
+    let row = sqlx::query(&format!("INSERT INTO music_collections(owner_id,title,description,rules,on_profile) VALUES($1,$2,$3,$4,$5) RETURNING {RECORD}"))
+        .bind(user).bind(title).bind(description).bind(rules).bind(shown).fetch_one(&mut **tx).await?;
     insert_tracks(tx, row.get("id"), &tracks, 0).await?;
+    happened::note(Happened::Made { user, playlist: row.get("id") });
     record(&row)
 }
 
@@ -632,6 +636,7 @@ pub async fn create_browser_collection_in(
     let row = sqlx::query(&format!("INSERT INTO music_collections(owner_id,title,description) VALUES($1,$2,$3) RETURNING {RECORD}"))
         .bind(user).bind(title).bind(description).fetch_one(&mut **tx).await?;
     insert_tracks(tx, row.get("id"), &tracks, 0).await?;
+    happened::note(Happened::Made { user, playlist: row.get("id") });
     record(&row)
 }
 
@@ -803,13 +808,16 @@ pub async fn mutate_browser_collection_in(
                 },
             ));
         };
-        sqlx::query(
+        let invited = sqlx::query(
             "INSERT INTO music_members(collection_id,user_id) VALUES($1,$2) ON CONFLICT DO NOTHING",
         )
         .bind(id)
         .bind(invitee)
         .execute(&mut **tx)
         .await?;
+        if invited.rows_affected() > 0 {
+            happened::note(Happened::Shared { user, playlist: id, with: invitee });
+        }
     } else {
         let removed = sqlx::query("DELETE FROM music_members WHERE collection_id=$1 AND user_id=$2")
             .bind(id)
@@ -1111,6 +1119,9 @@ pub async fn mutate_collection_in(
                 .filter(|v| v.checked_add(track_ids.len() as i32 - 1).is_some())
                 .ok_or_else(invalid)?;
             insert_tracks(tx, id, &track_ids, start).await?;
+            if !track_ids.is_empty() {
+                happened::note(Happened::Extended { user, playlist: id, songs: track_ids });
+            }
         }
         "remove" => {
             let removed = sqlx::query("DELETE FROM music_entries WHERE collection_id=$1 AND id=$2")

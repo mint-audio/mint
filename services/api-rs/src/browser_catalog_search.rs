@@ -1292,6 +1292,7 @@ mod tests {
             trust_proxy: false,
             programs: Default::default(),
             stem: None,
+            links: Default::default(),
         };
         let app = router(state);
         for (method, uri) in [

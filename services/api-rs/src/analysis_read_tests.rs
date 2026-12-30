@@ -185,6 +185,7 @@ pub(crate) fn state(pool: PgPool, directory: &FsPath) -> State {
         trust_proxy: false,
         programs: Default::default(),
         stem: None,
+        links: Default::default(),
     }
 }
 
