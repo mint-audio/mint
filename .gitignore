@@ -10,3 +10,6 @@ existing-library/
 .impeccable/
 /.agent-memory/
 /.mint-ci/
+# A copy that is the same in every Apothecary app, so nothing of Mint's own lies in it.
+/services/link-rs/Cargo.lock
+/services/link-rs/target/

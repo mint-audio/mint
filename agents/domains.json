@@ -609,7 +609,7 @@
         "services/source-rs/**"
       ],
       "validate": [
-        "cargo test --locked --manifest-path services/link-rs/Cargo.toml",
+        "cargo test --manifest-path services/link-rs/Cargo.toml",
         "cargo test --locked --manifest-path services/plugin-rs/Cargo.toml",
         "cargo test --locked --manifest-path services/source-rs/Cargo.toml",
         "npm run check:core"

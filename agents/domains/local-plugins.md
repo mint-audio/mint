@@ -20,9 +20,9 @@ The launcher starts plugins before mintd and writes `run/plugins.json` (`service
 - **Imported by:** none
 - **Live detail:** `npm run agents -- map local-plugins` (exports, line counts, cross-domain import edges).
 
-### Owned files (44)
+### Owned files (42)
 
-- `services/link-rs/` `.gitignore`, `Cargo.lock`, `Cargo.toml`, `LICENSE`, `README.md`
+- `services/link-rs/` `Cargo.toml`, `LICENSE`, `README.md`
 - `services/link-rs/src/` `fake.rs`, `host.rs`, `keep.rs`, `lib.rs`, `wire.rs`
 - `services/link-rs/tests/` `link.rs`
 - `services/plugin-rs/` `.gitignore`, `Cargo.lock`, `Cargo.toml`, `README.md`
@@ -37,7 +37,7 @@ The launcher starts plugins before mintd and writes `run/plugins.json` (`service
 No owned automated tests; add focused tests with behavior changes.
 
 ```bash
-cargo test --locked --manifest-path services/link-rs/Cargo.toml
+cargo test --manifest-path services/link-rs/Cargo.toml
 cargo test --locked --manifest-path services/plugin-rs/Cargo.toml
 cargo test --locked --manifest-path services/source-rs/Cargo.toml
 npm run check:core
