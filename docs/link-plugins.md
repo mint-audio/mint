@@ -71,7 +71,7 @@ All of them are done for a member (`"who": "person"`), with a session of that me
 | `player.pause` | Pauses the music. It is fine if nothing plays | – | `paused` (whether there was something to pause), `title`, `artist`, `device` |
 | `player.resume` | Goes on where a plugin paused it | `always` (switch, optional): also if no plugin paused it | `playing`, `title`, `artist`, `device` |
 | `song.play` | Plays a song | `song` (text): `Artist – Title` or only the title; `queue` (switch, optional): after the song that plays now | `song`, `title`, `artist`, `link`, `device` |
-| `playlist.list` | Their own playlists and those they share, the newest first | – | `items` with `id`, `title`, `text`, `link` |
+| `playlist.list` | Their own playlists and those they share, the newest first | – | `items` with `id`, `title`, `link`, and `text` where there is something to say |
 | `playlist.play` | Plays a playlist | `playlist` (from `playlist.list`), `shuffle` (switch, optional) | `title`, `songs`, `link`, `device` |
 | `playlist.create` | Makes a playlist | `title` (text), `songs` (long, optional): one a line, as `Artist – Title`; `description` (text, optional), `private` (switch, optional) | `playlist`, `title`, `link`, `added`, `missing` |
 | `playlist.add` | Adds songs to a playlist that they may change | `playlist` (from `playlist.list`), `songs` (long) | `playlist`, `title`, `link`, `added`, `missing` |

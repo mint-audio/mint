@@ -47,7 +47,9 @@ impl Hand {
         let items: Vec<Value> = all.into_iter().map(|list| {
             let about: String = list["description"].as_str().unwrap_or_default().chars().take(200).collect();
             let text = if about.is_empty() && list["role"] != "owner" { "Shared with them".to_owned() } else { about };
-            json!({"id": list["id"], "title": list["title"], "text": text, "link": self.state.links.page(&format!("/app/collection/{}", list["id"].as_str().unwrap_or_default()))})
+            let mut item = json!({"id": list["id"], "title": list["title"], "link": self.state.links.page(&format!("/app/collection/{}", list["id"].as_str().unwrap_or_default()))});
+            if !text.is_empty() { item["text"] = text.into(); }
+            item
         }).take_while(|item| room.checked_sub(item.to_string().len() + 1).map(|left| room = left).is_some()).collect();
         Ok(json!({"items": items}))
     }

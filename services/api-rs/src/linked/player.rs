@@ -8,6 +8,9 @@ use std::{collections::HashSet, time::Instant};
 const REMEMBERED: Duration = Duration::from_secs(12 * 3600);
 /// Seconds that may lie between where the music was paused and where it stands, or somebody went on with it since.
 const SAME_PLACE: f64 = 5.0;
+/// A device with Mint open asks what to do every ten seconds. One that is quiet for so many milliseconds was closed, or is
+/// about to be forgotten.
+const QUIET: i64 = 15_000;
 /// The longest list that is played.
 const LONGEST: usize = 5_000;
 
@@ -16,7 +19,7 @@ pub(super) struct Paused { at: Instant, places: Vec<(Uuid, Option<Uuid>, f64)> }
 
 /// A device with Mint open.
 #[derive(Clone, Debug)]
-struct Device { id: Uuid, name: String, playing: bool, song: Option<Uuid>, time: f64, seconds: f64, queue: u64 }
+struct Device { id: Uuid, name: String, quiet: bool, playing: bool, song: Option<Uuid>, time: f64, seconds: f64, queue: u64 }
 
 impl Device {
     /// None for one that sleeps, or that only plays what another one of theirs does.
@@ -29,18 +32,20 @@ impl Device {
         let since = device["lastSeenAt"].as_str().and_then(|at| at.parse::<DateTime<Utc>>().ok()).map_or(0, |at| (Utc::now() - at).num_milliseconds());
         let time = if playing && time < seconds { (time + since.max(0) as f64 / 1000.0).min(seconds) } else { time };
         let id = |value: &Value| value.as_str().and_then(|id| id.parse().ok());
-        Some(Self { id: id(&device["id"])?, name: device["name"].as_str()?.to_owned(), playing, song: id(&state["trackId"]), time, seconds, queue: state["queueLength"].as_u64().unwrap_or_default() })
+        Some(Self { id: id(&device["id"])?, name: device["name"].as_str()?.to_owned(), quiet: since > QUIET, playing, song: id(&state["trackId"]), time, seconds, queue: state["queueLength"].as_u64().unwrap_or_default() })
     }
 
     fn stands_at(&self, song: Option<Uuid>, time: f64) -> bool { self.song == song && (self.time - time).abs() <= SAME_PLACE }
 }
+
+fn gone(device: &Device) -> Refusal { Refusal::later(format!("“{}” isn’t there any more", device.name)) }
 
 impl Hand {
     /// Devices with Mint open: what plays comes first, then the one that was heard of last.
     async fn devices(&self) -> Result<Vec<Device>, Refusal> {
         let devices = self.api.get("/api/devices", &[]).await.map_err(refusal)?;
         let mut devices: Vec<Device> = devices.as_array().into_iter().flatten().filter_map(Device::read).collect();
-        devices.sort_by_key(|device| !device.playing);
+        devices.sort_by_key(|device| (device.quiet, !device.playing));
         Ok(devices)
     }
 
@@ -51,11 +56,13 @@ impl Hand {
 
     async fn as_it_is_now(&self, device: &Device) -> Result<Device, Refusal> {
         let found = self.devices().await?.into_iter().find(|other| other.id == device.id);
-        found.ok_or_else(|| Refusal::later(format!("“{}” isn’t there any more", device.name)))
+        found.ok_or_else(|| gone(device))
     }
 
     /// Presses a button on a device and waits until it was done there.
     async fn press(&self, device: &Device, command: Value) -> Result<(), Refusal> {
+        // Mint was closed there. That takes some seconds to notice, and may happen while this waits.
+        let refusal = |error: ApiError| if error.status == 404 { gone(device) } else { refusal(error) };
         let mut told = self.api.post(&format!("/api/devices/{}/commands", device.id), command).await.map_err(refusal)?;
         let at = format!("/api/devices/commands/{}", told["id"].as_str().unwrap_or_default());
         // An answer comes within ten seconds, and a command is over after twenty.
@@ -111,15 +118,19 @@ impl Hand {
         let Some(first) = playing.first() else { return Ok(json!({"paused": false})) };
         let presses = futures_util::future::join_all(playing.iter().map(|device| self.press(device, json!({"action": "pause"})))).await;
         let ids: HashSet<Uuid> = playing.iter().zip(&presses).filter(|(_, press)| press.is_ok()).map(|(device, _)| device.id).collect();
+        let open = self.devices().await?;
         // Where it really stopped.
-        let stopped: Vec<Device> = self.devices().await?.into_iter().filter(|device| ids.contains(&device.id) && !device.playing).collect();
+        let stopped: Vec<&Device> = open.iter().filter(|device| ids.contains(&device.id) && !device.playing).collect();
         if !stopped.is_empty() {
             let mut all = self.paused();
             all.retain(|_, paused| paused.at.elapsed() < REMEMBERED);
             all.insert(self.user, Paused { at: Instant::now(), places: stopped.iter().map(|device| (device.id, device.song, device.time)).collect() });
         }
-        if let Some(why) = presses.into_iter().find_map(Result::err) { return Err(why); }
-        self.told(stopped.first().unwrap_or(first), json!({"paused": true})).await
+        // Where Mint was closed in the meantime, nothing plays any more.
+        let why = playing.iter().zip(presses).filter(|(device, _)| open.iter().any(|other| other.id == device.id)).find_map(|(_, press)| press.err());
+        if let Some(why) = why { return Err(why); }
+        if ids.is_empty() { return Ok(json!({"paused": false})); }
+        self.told(stopped.first().copied().unwrap_or(first), json!({"paused": true})).await
     }
 
     fn paused(&self) -> std::sync::MutexGuard<'_, HashMap<Uuid, Paused>> { self.state.links.0.paused.lock().unwrap_or_else(|e| e.into_inner()) }
@@ -151,23 +162,33 @@ impl Hand {
         self.told(&now, json!({"playing": true})).await
     }
 
-    /// Plays songs on a device, from the first one on.
-    async fn play(&self, device: &Device, songs: &[Uuid]) -> Result<Device, Refusal> {
+    /// Plays songs on a device, from the first one on, or puts them behind what plays there.
+    async fn put(&self, device: &Device, songs: &[Uuid], after: bool) -> Result<(), Refusal> {
+        if after && device.queue > 0 {
+            for song in songs { self.press(device, json!({"action": "queue-edit", "edit": {"action": "append", "trackId": song, "next": true}})).await?; }
+            return Ok(());
+        }
         self.press(device, json!({"action": "queue", "trackIds": songs, "currentIndex": 0})).await?;
-        let now = self.go_on(device).await?;
+        self.go_on(device).await?;
         self.paused().remove(&self.user);
-        Ok(now)
+        Ok(())
+    }
+
+    /// Where it was done.
+    async fn play(&self, songs: &[Uuid], after: bool) -> Result<Device, Refusal> {
+        let device = self.device().await?;
+        let Err(why) = self.put(&device, songs, after).await else { return Ok(device) };
+        if self.as_it_is_now(&device).await.is_ok() { return Err(why); }
+        // They closed Mint there a moment ago. It may be open somewhere else.
+        let other = self.device().await?;
+        self.put(&other, songs, after).await?;
+        Ok(other)
     }
 
     pub async fn song(&self, wanted: &str, after: bool) -> Result<Value, Refusal> {
-        let device = self.device().await?;
         let songs = self.songs().await?;
         let song = songs.line(wanted).ok_or_else(|| Refusal::missing(format!("“{}” isn’t in Mint", wanted.trim())))?;
-        if after && device.queue > 0 {
-            self.press(&device, json!({"action": "queue-edit", "edit": {"action": "append", "trackId": song.id, "next": true}})).await?;
-        } else {
-            self.play(&device, &[song.id]).await?;
-        }
+        let device = self.play(&[song.id], after).await?;
         Ok(json!({"song": song.id, "title": song.title, "artist": song.artist, "link": self.state.links.page(&format!("/app/song/{}", song.id)), "device": device.name}))
     }
 
@@ -183,10 +204,9 @@ impl Hand {
             Err(why) if why.status == 400 => return Err(Refusal::refused(format!("“{title}” has no song that can be played"))),
             Err(why) => return Err(refusal(ApiError { status: why.status, message: why.message.into() })),
         };
-        let device = self.device().await?;
         if shuffle { songs.shuffle(&mut OsRng); }
         songs.truncate(LONGEST);
-        self.play(&device, &songs).await?;
+        let device = self.play(&songs, false).await?;
         Ok(json!({"title": title, "songs": songs.len(), "link": self.state.links.page(&format!("/app/collection/{id}")), "device": device.name}))
     }
 }

@@ -279,7 +279,7 @@ async fn a_plugin_makes_and_fills_playlists() -> Result<()> {
 
     let lists = world.done("playlist.list", json!({}), "ada").await?;
     let names = |lists: &Value| lists["items"].as_array().map(|items| items.iter().map(|item| item["title"].as_str().unwrap_or_default().to_owned()).collect::<Vec<_>>());
-    ensure!(names(&lists) == Some(vec!["Diary".into(), "Standup".into()]) && lists["items"][1]["text"] == "Before nine", "{lists}");
+    ensure!(names(&lists) == Some(vec!["Diary".into(), "Standup".into()]) && lists["items"][1]["text"] == "Before nine" && lists["items"][0].get("text").is_none(), "{lists}");
     ensure!(names(&world.done("playlist.list", json!({}), "bea").await?) == Some(vec![]), "only their own and those they share");
 
     // Somebody else's song, a playlist they can't open, and one they may only listen to.
@@ -491,6 +491,31 @@ async fn a_plugin_plays_songs_and_playlists() -> Result<()> {
     let empty = world.done("playlist.create", json!({"title": "Empty"}), "ada").await?["playlist"].clone();
     let (code, why) = world.refused("playlist.play", json!({"playlist": empty}), "ada").await?;
     ensure!(code == Code::Refused && why == "“Empty” has no song that can be played", "{why}");
+
+    // She closed Mint in the car while it played, and nobody has noticed yet.
+    phone.set("playing", json!(false));
+    drop(Phone::start(&world, "ada", "Car", Some(MORNING), false).await?);
+    phone.told().await;
+    sqlx::query("UPDATE connected_devices SET last_seen_at=now()-interval '17 seconds' WHERE name='Car'").execute(&world.db).await?;
+    ensure!(world.done("player.now", json!({}), "ada").await?["device"] == "Kitchen");
+    ensure!(world.done("song.play", json!({"song": "Blue Morning"}), "ada").await?["device"] == "Kitchen" && phone.get("playing") == true);
+    // Or she closes it in this very moment.
+    let closes = || async {
+        sqlx::query("UPDATE connected_devices SET last_seen_at=now() WHERE name='Car'").execute(&world.db).await?;
+        let forgotten = async {
+            tokio::time::sleep(Duration::from_millis(600)).await;
+            sqlx::query("DELETE FROM connected_devices WHERE name='Car'").execute(&world.db).await
+        };
+        Ok::<_, anyhow::Error>(forgotten)
+    };
+    phone.set("playing", json!(false));
+    phone.told().await;
+    let (song, forgotten) = tokio::join!(world.done("song.play", json!({"song": "Slow River"}), "ada"), closes().await?);
+    ensure!(forgotten?.rows_affected() == 1 && song?["device"] == "Kitchen" && phone.get("queue") == json!([uuid(RIVER)]) && phone.get("playing") == true);
+    drop(Phone::start(&world, "ada", "Car", Some(MORNING), false).await?);
+    phone.told().await;
+    let (paused, forgotten) = tokio::join!(world.done("player.pause", json!({}), "ada"), closes().await?);
+    ensure!(forgotten?.rows_affected() == 1 && paused?["device"] == "Kitchen" && phone.get("playing") == false);
 
     let _page = Phone::start(&world, "bea", "Browser", None, true).await?;
     let (code, why) = world.refused("playlist.play", json!({"playlist": list}), "bea").await?;
